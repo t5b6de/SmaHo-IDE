@@ -17,7 +17,7 @@ namespace SmaHo_C_IDE.Helper
             if (value is IEnumerable<Point> points)
                 return new PointCollection(points);
 
-            return null;
+            return DependencyProperty.UnsetValue;
         }
 
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)

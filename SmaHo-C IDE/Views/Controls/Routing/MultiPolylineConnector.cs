@@ -1,205 +1,453 @@
-﻿using SmaHo_C_IDE.EventHandler;
-using SmaHo_C_IDE.Helper;
-using SmaHo_C_IDE.Models;
-using SmaHo_C_IDE.Models.Routing;
+﻿using SmaHo_C_IDE.Helper;
 using SmaHo_C_IDE.ViewModels;
 using SmaHo_C_IDE.ViewModels.Routing;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
-/*
- * Überlegung insgesamt:
- * Realisierung über Graph, Ajazenzliste, mit den Knoten, linien sind die Kanten.
- * Funktionen implementieren wie isreachable
- * Algorithmen: BFS oder DFS
- * 
- * 
-*/
-
-
 namespace SmaHo_C_IDE.Views.Controls.Routing
 {
     /// <summary>
-    /// Klasse zur Interaktionslogik und Sammlung multipler Verbindungslinien (single input multiple output)
-    /// ToDo, ggf. kann man hierüber auch Verbindung Seitenübergreifend bauen.
+    /// Repräsentiert ein zusammenhängendes elektrisches Netz (Graph aus Pin-/Verzweigungsknoten und Leitungssegmenten)
+    /// auf einem <see cref="Canvas"/>. Ein Netz darf maximal einen Ausgang (Treiber) und bis zu 15 Eingänge besitzen.
     /// </summary>
-    public class MultiPolylineConnector
+    public class MultiPolylineConnector : IDisposable
     {
-        private List<GateConnectionViewModel> _GateConnections;
-        private List<Polyline> _Lines;
+        public const int MaxOutputUsage = 15;
 
+        private static readonly Brush DrivenBrush = Brushes.Black;
+        private static readonly Brush UndrivenBrush = Brushes.DarkOrange;
+        private static readonly Brush FeedbackBrush = Brushes.DarkGoldenrod;
+        private static readonly DoubleCollection UndrivenDashArray = [5, 3];
 
-        private Canvas _Canvas;
-        private const int cMaxOutputUsage = 15;
+        private readonly Canvas _canvas;
+        private readonly HashSet<NetNode> _nodes = [];
+        private readonly List<NetSegment> _segments = [];
+        private readonly Dictionary<NetSegment, Polyline> _segmentLines = [];
+        private readonly Dictionary<JunctionNetNode, Ellipse> _junctionDots = [];
+        private readonly Dictionary<JunctionNetNode, System.ComponentModel.PropertyChangedEventHandler> _junctionHandlers = [];
 
-        public event GateConnectionAddedEventHandler ConnectionAdded;
+        public IReadOnlyCollection<NetNode> Nodes => _nodes;
+        public IReadOnlyList<NetSegment> Segments => _segments;
 
-        public LogicGateBaseViewModel FromViewModel
+        public IReadOnlyList<PinNetNode> OutputPins => _nodes.OfType<PinNetNode>().Where(p => p.IsOutput).ToList();
+        public IReadOnlyList<PinNetNode> InputPins => _nodes.OfType<PinNetNode>().Where(p => !p.IsOutput).ToList();
+
+        public PinNetNode? DriverPin => OutputPins.FirstOrDefault();
+        public bool IsDriven => OutputPins.Count == 1;
+        public bool HasFeedbackCycle { get; set; }
+
+        public MultiPolylineConnector(Canvas canvas)
         {
-            get
+            _canvas = canvas;
+        }
+
+        public void AddNode(NetNode node)
+        {
+            if (_nodes.Add(node) && node is JunctionNetNode junction)
             {
-                return _GateConnections[0].FromViewModel;
+                AttachJunctionVisual(junction);
             }
         }
 
-        public LogicGateBaseViewModel[] ToViewModels
+        public void AddSegment(NetSegment segment)
         {
-            get
-            {
-                List<LogicGateBaseViewModel> ret = [];
-                foreach (var gateConnectionViewModel in _GateConnections)
-                    ret.Add(gateConnectionViewModel.ToViewModel);
+            if (!_nodes.Contains(segment.NodeA))
+                AddNode(segment.NodeA);
+            if (!_nodes.Contains(segment.NodeB))
+                AddNode(segment.NodeB);
 
-                return [.. ret];
-            }
+            if (_segments.Contains(segment))
+                return;
+
+            _segments.Add(segment);
+            AttachSegmentVisual(segment);
+            UpdateJunctionVisibility();
+            UpdateVisualStyle();
         }
 
-        public MultiPolylineConnector(Canvas c)
+        public void RemoveSegment(NetSegment segment)
         {
-            _Canvas = c;
-            _Lines = new List<Polyline>();
-            _GateConnections = new List<GateConnectionViewModel>();
+            if (!_segments.Remove(segment))
+                return;
+
+            DetachSegmentVisual(segment);
+            segment.Dispose();
+            UpdateJunctionVisibility();
+        }
+
+        public bool HasDirectSegment(NetNode a, NetNode b)
+        {
+            return _segments.Any(s =>
+                (ReferenceEquals(s.NodeA, a) && ReferenceEquals(s.NodeB, b)) ||
+                (ReferenceEquals(s.NodeA, b) && ReferenceEquals(s.NodeB, a)));
+        }
+
+        public List<NetSegment> GetIncidentSegments(NetNode node)
+        {
+            return _segments.Where(s => s.Connects(node)).ToList();
         }
 
         /// <summary>
-        /// Entfernt betroffenen Teil vom Canvas. War dieses der letzte Teil, wird true zurückgegeben.
+        /// Teilt ein bestehendes Leitungssegment an der angegebenen Position durch Einfügen eines Verzweigungsknotens.
         /// </summary>
-        /// <param name="fromEp">start-Endpunkt</param>
-        /// <param name="toEp">Ziel-Endpunkt</param>
-        /// <returns>true, wenn alles entfernt, false, wenn noch verbleibende Linien vorhanden sind.</returns>
-        public bool RemovePartial(LogicGateBaseViewModel removedModel, List<GateConnectionViewModel> deleted = null)
+        public JunctionNetNode SplitSegment(NetSegment segment, Point position)
         {
-            List<GateConnectionViewModel> toDelete = [];
-            List<Polyline> toDeletePolys = [];
+            var nodeA = segment.NodeA;
+            var nodeB = segment.NodeB;
 
-            foreach (GateConnectionViewModel gcvm in _GateConnections)
-            {
-                if (gcvm.FromViewModel != removedModel && gcvm.ToViewModel != removedModel)
-                    continue;
+            RemoveSegment(segment);
 
-                toDelete.Add(gcvm);
+            var junction = new JunctionNetNode(position);
+            AddNode(junction);
+            AddSegment(new NetSegment(nodeA, junction));
+            AddSegment(new NetSegment(junction, nodeB));
 
-                if(deleted != null)
-                {
-                    deleted.Add(gcvm);
-                }
-
-                foreach (UIElement poly in _Canvas.Children)
-                {
-                    if (poly is Polyline l)
-                    {
-                        if (l.DataContext == gcvm)
-                            toDeletePolys.Add(l);
-                    }
-                }
-            }
-
-            foreach (var poly in toDeletePolys)
-                _Canvas.Children.Remove(poly);
-
-            foreach (var conn in toDelete)
-                _GateConnections.Remove(conn);
-
-            return _GateConnections.Count == 0;
+            return junction;
         }
 
-        // TOOD:
-        // Beim Verbinden weiterer Gates mit bestehender Verbindung:
-        // Verbindung nicht neu erstellen, sondern dieser hinzufügen, um unnötige Verbindungen zu vermeiden.
-        // Am Verbindungspunkt dann die Linie auftrennen und einen Verbindungs-Dot setzen.
-
-        public bool AddConnectionToNet(PreConnectedEndpoint fromEp, PreConnectedEndpoint toEp)
+        /// <summary>
+        /// Bereinigt überflüssige Verzweigungspunkte (Grad 0, Grad 1 oder Grad 2) nach dem Entfernen von Leitungen.
+        /// </summary>
+        public void PruneJunctions()
         {
-            // TODO: Zwischenstände zulassen, wie 2 Verbundene Eingänge, die dann durch eine weitere Linie mit
-            // einem Ausgang verbunden werden (evtl. rot einfärben), sonst ist das Zeichnen nicht sehr Intuitiv
-
-            // TODO: es müssen bestehende Netze miteinander verbunden werden.
-            // Aktuell ist es möglich zwei Ausgänge über einen gemeinsamen Eingang zu verbinden.
-            // an einem "Netz" darf nur ein Ausgang angeschlossen sein, sonst "Kurzschluss"
-
-            // Prüfung: 
-            if (fromEp.IsOutput && toEp.IsOutput) // zwei Ausgänge dürfen nicht miteinander verbunden werden
-                return false;
-
-            if(fromEp.IsConnectionLine && toEp.IsConnectionLine) // keine zwei ConnectionLines zusammen
-                return false;
-
-            // wenn einer der EPs ein Connectionline ist, dann darf es nur diese sein.
-            if (fromEp.IsConnectionLine && fromEp.ConnectionLine != null && fromEp.ConnectionLine != this)
-                return false;
-         
-            if (toEp.IsConnectionLine && toEp.ConnectionLine != null && toEp.ConnectionLine != this)
-                return false;
-
-            // direkte Rückkopplung (stand jetzt) möglich aber unerwünscht.
-            if (fromEp.ViewModel == toEp.ViewModel) 
-                return false;
-
-            int outCount = 0;
-
-            // grundsätzliche Prüfung, 1 Eingang darf nicht mit mehr als 1 Ausgang verbunden sein:
-            foreach (GateConnectionViewModel gcvm in _GateConnections)
+            bool changed;
+            do
             {
-                if (gcvm.Identical(toEp)) // Multibelegung Eingang - damit wird exakte Konfiguration ebenfalls unterbunden
-                    return false;
+                changed = false;
+                var junctions = _nodes.OfType<JunctionNetNode>().ToList();
 
-                // zählen wie oft Ausgang bereits verwendet, ist begrenzt:
-                if (gcvm.Identical(fromEp))
+                foreach (var junction in junctions)
                 {
-                    outCount++;
+                    var incident = GetIncidentSegments(junction);
 
-                    if (outCount >= cMaxOutputUsage)
-                        return false;
+                    if (incident.Count == 0)
+                    {
+                        RemoveNodeInternal(junction, dispose: true);
+                        changed = true;
+                    }
+                    else if (incident.Count == 1)
+                    {
+                        RemoveSegment(incident[0]);
+                        RemoveNodeInternal(junction, dispose: true);
+                        changed = true;
+                    }
+                    else if (incident.Count == 2)
+                    {
+                        var seg1 = incident[0];
+                        var seg2 = incident[1];
+                        var neighborA = seg1.GetOther(junction);
+                        var neighborB = seg2.GetOther(junction);
+
+                        RemoveSegment(seg1);
+                        RemoveSegment(seg2);
+                        RemoveNodeInternal(junction, dispose: true);
+
+                        if (!ReferenceEquals(neighborA, neighborB) && !HasDirectSegment(neighborA, neighborB))
+                        {
+                            AddSegment(new NetSegment(neighborA, neighborB));
+                        }
+
+                        changed = true;
+                    }
+                }
+            } while (changed);
+
+            UpdateJunctionVisibility();
+        }
+
+        /// <summary>
+        /// Zerlegt das Netz mittels BFS in seine Zusammenhangskomponenten.
+        /// Isolierte Knoten ohne Segmente werden entfernt und verworfen.
+        /// </summary>
+        public List<(List<NetNode> Nodes, List<NetSegment> Segments)> ExtractConnectedComponents()
+        {
+            var result = new List<(List<NetNode>, List<NetSegment>)>();
+            var visited = new HashSet<NetNode>();
+
+            foreach (var start in _nodes)
+            {
+                if (!visited.Add(start))
+                    continue;
+
+                var compNodes = new List<NetNode>();
+                var compSegments = new HashSet<NetSegment>();
+                var queue = new Queue<NetNode>();
+                queue.Enqueue(start);
+
+                while (queue.Count > 0)
+                {
+                    var current = queue.Dequeue();
+                    compNodes.Add(current);
+
+                    foreach (var seg in GetIncidentSegments(current))
+                    {
+                        compSegments.Add(seg);
+                        var other = seg.GetOther(current);
+                        if (visited.Add(other))
+                        {
+                            queue.Enqueue(other);
+                        }
+                    }
+                }
+
+                if (compSegments.Count == 0)
+                {
+                    start.Dispose();
+                    continue;
+                }
+
+                result.Add((compNodes, compSegments.ToList()));
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Übernimmt alle Knoten und Segmente eines anderen Netzes (für Netz-Zusammenführung).
+        /// </summary>
+        public void Absorb(MultiPolylineConnector other)
+        {
+            var nodes = other._nodes.ToList();
+            var segments = other._segments.ToList();
+
+            other.DetachAllVisualsWithoutDisposing();
+
+            foreach (var node in nodes)
+                AddNode(node);
+
+            foreach (var seg in segments)
+                AddSegment(seg);
+
+            UpdateJunctionVisibility();
+            UpdateVisualStyle();
+        }
+
+        /// <summary>
+        /// Entfernt die Canvas-Elemente dieses Netzes, ohne die zugrundeliegenden Knoten/Segmente zu verwerfen.
+        /// </summary>
+        public void DetachAllVisualsWithoutDisposing()
+        {
+            foreach (var line in _segmentLines.Values)
+                _canvas.Children.Remove(line);
+            _segmentLines.Clear();
+
+            foreach (var (junction, handler) in _junctionHandlers)
+                junction.PropertyChanged -= handler;
+            _junctionHandlers.Clear();
+
+            foreach (var dot in _junctionDots.Values)
+                _canvas.Children.Remove(dot);
+            _junctionDots.Clear();
+
+            _segments.Clear();
+            _nodes.Clear();
+        }
+
+        public void UpdateVisualStyle()
+        {
+            var (stroke, dash, tooltip) = GetCurrentStyle();
+
+            foreach (var line in _segmentLines.Values)
+            {
+                line.Stroke = stroke;
+                line.StrokeDashArray = dash;
+                line.StrokeThickness = 2;
+                line.ToolTip = tooltip;
+                Panel.SetZIndex(line, 1);
+            }
+
+            foreach (var dot in _junctionDots.Values)
+            {
+                dot.Fill = stroke;
+                Panel.SetZIndex(dot, 2);
+            }
+        }
+
+        public void HighlightSegment(NetSegment segment, Brush highlightBrush)
+        {
+            if (_segmentLines.TryGetValue(segment, out var line))
+            {
+                line.Stroke = highlightBrush;
+                line.StrokeThickness = 3;
+                Panel.SetZIndex(line, 5);
+            }
+        }
+
+        public (NetSegment? Segment, double Distance, Point ClosestPoint, int SubSegmentIndex, bool IsHorizontal) FindNearestSegment(Point point)
+        {
+            NetSegment? bestSeg = null;
+            double bestDist = double.MaxValue;
+            Point bestPt = default;
+            int bestSubIndex = 0;
+            bool bestIsHorizontal = true;
+
+            foreach (var seg in _segments)
+            {
+                var (dist, pt, subIdx, isHoriz) = seg.HitTest(point);
+                if (dist < bestDist)
+                {
+                    bestDist = dist;
+                    bestSeg = seg;
+                    bestPt = pt;
+                    bestSubIndex = subIdx;
+                    bestIsHorizontal = isHoriz;
                 }
             }
 
-            // TODO:
-            // wenn 2 netze (multipolyline) miteinander verbunden werden, müssen diese zu einem netz zusammengefasst werden.
-            // das Darf natürlich nur dann gehen, wenn nur ein Ausgang verbunden ist. Alternativ komplett blockieren,
-            // sodass netze nur mit ein/ausgängen verbunden werden können.
-            // Wie oben: ein Netz darf immer nur ein Ausgang an sich verbunden haben.
+            return (bestSeg, bestDist, bestPt, bestSubIndex, bestIsHorizontal);
+        }
 
+        public JunctionNetNode? FindNearestJunction(Point point, double radius)
+        {
+            JunctionNetNode? best = null;
+            double bestDistSq = radius * radius;
 
-            // Prüfung ende. Dann sollte (vorerst) alles so passen, nun die Models und Darstellung erzeugen.
-            GateConnectionModel gcm = new GateConnectionModel();
-
-            gcm.FromGateId = fromEp.ViewModel.Model.Id;
-            gcm.FromIndex = fromEp.Index;
-            gcm.ToGateId = toEp.ViewModel.Model.Id;
-            gcm.ToIndex = toEp.Index;
-
-            GateConnectionViewModel cvm = new GateConnectionViewModel(gcm, fromEp.ViewModel, toEp.ViewModel);
-
-            Polyline connLine = new Polyline
+            foreach (var junction in _nodes.OfType<JunctionNetNode>())
             {
-                Stroke = Brushes.Black,
+                double dx = point.X - junction.Position.X;
+                double dy = point.Y - junction.Position.Y;
+                double distSq = dx * dx + dy * dy;
+                if (distSq <= bestDistSq)
+                {
+                    bestDistSq = distSq;
+                    best = junction;
+                }
+            }
+
+            return best;
+        }
+
+        private (Brush Stroke, DoubleCollection? Dash, string? Tooltip) GetCurrentStyle()
+        {
+            if (!IsDriven)
+            {
+                return (UndrivenBrush, UndrivenDashArray, "Offenes Teilnetz: noch kein Ausgang angeschlossen.");
+            }
+
+            if (HasFeedbackCycle)
+            {
+                return (FeedbackBrush, null, "Hinweis: Rückkopplungsschleife erkannt (sequenzielle Tick-Ausführung).");
+            }
+
+            return (DrivenBrush, null, null);
+        }
+
+        private void AttachSegmentVisual(NetSegment segment)
+        {
+            var line = new Polyline
+            {
+                Stroke = DrivenBrush,
                 StrokeThickness = 2,
-                DataContext = cvm
+                DataContext = segment
             };
 
-            connLine.SetBinding(Polyline.PointsProperty, new Binding("Points")
+            line.SetBinding(Polyline.PointsProperty, new Binding(nameof(NetSegment.Points))
             {
-                Source = cvm,
+                Source = segment,
                 Converter = new PointsConverter(),
                 Mode = BindingMode.OneWay
             });
 
-            _Canvas.Children.Add(connLine);
-            _Lines.Add(connLine);
-            _GateConnections.Add(cvm);
-
-            ConnectionAdded?.Invoke(gcm);
-
-            return true;
+            Panel.SetZIndex(line, 1);
+            _canvas.Children.Add(line);
+            _segmentLines[segment] = line;
         }
 
+        private void DetachSegmentVisual(NetSegment segment)
+        {
+            if (_segmentLines.Remove(segment, out var line))
+            {
+                BindingOperations.ClearAllBindings(line);
+                _canvas.Children.Remove(line);
+            }
+        }
+
+        private void AttachJunctionVisual(JunctionNetNode junction)
+        {
+            var dot = new Ellipse
+            {
+                Width = 8,
+                Height = 8,
+                Fill = DrivenBrush,
+                IsHitTestVisible = false
+            };
+
+            PositionJunctionDot(dot, junction.Position);
+            Panel.SetZIndex(dot, 2);
+            _canvas.Children.Add(dot);
+            _junctionDots[junction] = dot;
+
+            System.ComponentModel.PropertyChangedEventHandler handler = (_, e) =>
+            {
+                if (e.PropertyName == nameof(NetNode.Position))
+                {
+                    PositionJunctionDot(dot, junction.Position);
+                }
+            };
+
+            junction.PropertyChanged += handler;
+            _junctionHandlers[junction] = handler;
+        }
+
+        private void UpdateJunctionVisibility()
+        {
+            foreach (var (junction, dot) in _junctionDots)
+            {
+                int degree = GetIncidentSegments(junction).Count;
+                dot.Visibility = degree >= 3 ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+
+        private static void PositionJunctionDot(Ellipse dot, Point position)
+        {
+            Canvas.SetLeft(dot, position.X - dot.Width / 2.0);
+            Canvas.SetTop(dot, position.Y - dot.Height / 2.0);
+        }
+
+        private void RemoveNodeInternal(NetNode node, bool dispose)
+        {
+            _nodes.Remove(node);
+
+            if (node is JunctionNetNode junction)
+            {
+                if (_junctionHandlers.Remove(junction, out var handler))
+                    junction.PropertyChanged -= handler;
+
+                if (_junctionDots.Remove(junction, out var dot))
+                    _canvas.Children.Remove(dot);
+            }
+
+            if (dispose)
+                node.Dispose();
+        }
+
+        public void Dispose()
+        {
+            foreach (var line in _segmentLines.Values)
+            {
+                BindingOperations.ClearAllBindings(line);
+                _canvas.Children.Remove(line);
+            }
+            _segmentLines.Clear();
+
+            foreach (var (junction, handler) in _junctionHandlers)
+                junction.PropertyChanged -= handler;
+            _junctionHandlers.Clear();
+
+            foreach (var dot in _junctionDots.Values)
+                _canvas.Children.Remove(dot);
+            _junctionDots.Clear();
+
+            foreach (var seg in _segments)
+                seg.Dispose();
+            _segments.Clear();
+
+            foreach (var node in _nodes)
+                node.Dispose();
+            _nodes.Clear();
+        }
     }
 }

@@ -32,11 +32,11 @@ namespace SmaHo_C_IDE.Helper
         {
             return gt switch
             {
-                GateType.And => new LogicAndGateControl(vm as StandardGateViewModel),
-                GateType.Or => new LogicOrGateControl(vm as StandardGateViewModel),
-                GateType.DIn => new DigitalInputGateControl(vm as  DigitalInputGateViewModel),
-                GateType.DOut => new DigitalOutputGateControl(vm as DigitalOutputGateViewModel),
-                _ => throw new NotImplementedException(),
+                GateType.And when vm is StandardGateViewModel std => new LogicAndGateControl(std),
+                GateType.Or when vm is StandardGateViewModel std => new LogicOrGateControl(std),
+                GateType.DIn when vm is DigitalInputGateViewModel din => new DigitalInputGateControl(din),
+                GateType.DOut when vm is DigitalOutputGateViewModel dout => new DigitalOutputGateControl(dout),
+                _ => throw new NotImplementedException($"Gate control for {gt} is not implemented yet."),
             };
         }
 
@@ -58,7 +58,7 @@ namespace SmaHo_C_IDE.Helper
                     return new VirtualInputGateViewModel(new VirtualInputGateModel(nextGateId));
 
                 case GateType.VOut:
-                    return new VirtualInputGateViewModel(new VirtualInputGateModel(nextGateId));
+                    return new VirtualOutputGateViewModel(new VirtualOutputGateModel(nextGateId));
 
                 case GateType.And:
                 case GateType.Or:

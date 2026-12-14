@@ -23,24 +23,21 @@ WPF desktop schematic editor (`.NET 8`, `net8.0-windows`) for a custom Smart Hom
 ## 3. Core Architecture (`SmaHo-C IDE`)
 Follows a pragmatic MVVM-like split coordinated by `Application/`:
 
-1. `MainWindow.xaml(.cs)` -> hosts top `Menu` (no handlers yet), left `EditMode` toolbar (`EnumToBoolConverter`), and `PagesTabControl`. Instantiates `SchematicEditor` as `DataContext`.
-2. `Application/SchematicEditor.cs` -> owns `IdManager`, `GateFactory`, `List<EditorPage>`, `List<LogicGateBaseModel>`, `List<GateConnectionModel>`, `CurrentEditMode`, and tab/page creation (`+` tab).
-3. `Application/EditorPage.cs` -> per-tab controller for one `Canvas` (`1600x1130`), `_GateViewModels`, `_GateConnections` (`MultiPolylineConnector`), mouse hit-testing (`cAnchorHitRadius = 8.0`), gate placement, and line dragging.
-4. `Helper/GateFactory.cs` & `IdManager.cs` -> allocates MCU-scoped gate IDs per category and creates `(Model, ViewModel, Control)` triples.
-5. `Views/Controls/LogicGateBaseControl.cs` -> handles `Select` (drag-move) and `Remove` (fires `DeletionRequested`). Subclasses register line anchors into `LogicGateBaseViewModel`.
-6. `Views/Controls/Routing/MultiPolylineConnector.cs` & `ViewModels/Routing/GateConnectionViewModel.cs` -> orthogonal 3-segment `Polyline` connections bound to gate `CurrentPosition`.
+1. `MainWindow.xaml(.cs)` -> hosts top `Menu` (no handlers yet), left `EditMode` toolbar with tooltips (`EnumToBoolConverter`), bottom `StatusBar` (`StatusText`, `StatusSeverity`, `PageStatsText`), and `PagesTabControl`. Instantiates `SchematicEditor` as `DataContext`.
+2. `Application/SchematicEditor.cs` -> owns `IdManager`, `GateFactory`, `List<EditorPage>`, `List<LogicGateBaseModel>`, aggregated `List<GateConnectionModel>`, `CurrentEditMode` (default `Select`), and tab/page creation (`+` tab).
+3. `Application/EditorPage.cs` -> per-tab controller for one `Canvas` (`1600x1130`), `_gateViewModels`, `NetGraphManager`, snap ring & live preview line, junction dragging, and wire/gate hit-testing (`cAnchorHitRadius = 10.0`, `cWireHitRadius = 8.0`).
+4. `Application/NetGraphManager.cs` -> page-wide net coordinator: validates/merges/splits `MultiPolylineConnector` nets, manages `_pinOwnership`, derives `LogicalConnections` (`GateConnectionModel`), and detects feedback cycles via BFS (`IsReachable`).
+5. `Helper/GateFactory.cs` & `IdManager.cs` -> allocates MCU-scoped gate IDs per category and creates `(Model, ViewModel, Control)` triples.
+6. `Views/Controls/LogicGateBaseControl.cs` -> handles `Select` (drag-move) and `Remove` (fires `DeletionRequested`). Subclasses register line anchors into `LogicGateBaseViewModel`.
+7. `Views/Controls/Routing/MultiPolylineConnector.cs` & `ViewModels/Routing/NetNode.cs`, `NetSegment.cs` -> graph-backed nets (`PinNetNode` / `JunctionNetNode` + orthogonal `NetSegment` `Polyline`s + junction dots, styled by driven/undriven/feedback state).
 
 ## 4. Current Status & Where Work Stopped
-- **Working**: Multi-tab canvases, toolbar mode switching, placing/dragging/deleting `DIn`, `DOut`, `And`, `Or` gates, ID reuse on deletion, 2-gate point-to-point wiring with live position tracking, `SmaHo-C Debugger` TCP client + CRC8.
-- **Incomplete / Stopped at**: Net & graph wiring (`MultiPolylineConnector` + `EditorPage.GetNearestAnchor`). Branching off existing lines, merging nets, normalizing input->output drag direction, deleting single wires, and cycle/short-circuit checks via graph/adjacency list are unfinished.
-- **Unimplemented**: Controls for 16 remaining `GateType`s (`Nand`, `Nor`, `Xor`, `Not` are in the UI menu and throw `NotImplementedException` when placed!), Undo/Redo, Save/Load, MCU upload/download integration, auto-layout.
+- **Working**: Multi-tab canvases, toolbar mode switching + tooltips + `Esc`/right-click cancel, status bar diagnostics, placing/dragging/deleting `DIn`, `DOut`, `And`, `Or` gates, ID reuse on deletion, full page-wide net wiring (pin-to-pin, pin-to-wire branching with solder dots, undriven input-to-input sub-nets, merging sub-nets, splitting/disconnecting single wire segments, BFS feedback cycle warnings), `SmaHo-C Debugger` TCP client + CRC8.
+- **Unimplemented**: Controls for 16 remaining `GateType`s (`Nand`, `Nor`, `Xor`, `Not` are disabled in the UI menu as `(geplant)`), gate property dialogs, cross-page virtual signals, Undo/Redo, Save/Load, MCU upload/download integration, auto-layout.
 
-## 5. Known Bugs in Existing Code (Verify Before Touching)
-- `Helper/IdManager.cs` (`GetId` & `FreeId`): `GateType.DIn` indexes `_DOut` and `GateType.DOut` indexes `_DIn` (swapped).
-- `Helper/GateFactory.cs`: `GateType.VOut` instantiates `VirtualInputGateViewModel`/`Model` instead of `VirtualOutput...`.
-- `ViewModels/LogicGateBaseViewModel.cs` (`GetSpecificAnchorFromIndex`): bounds check `(i - _InputAnchors.Length) > _OutputAnchors.Length` is off by one (should be `>=`).
-- `Views/Controls/Routing/MultiPolylineConnector.cs`: `FromViewModel` crashes if `_GateConnections` is empty; `AddConnectionToNet` only validates against its own list instead of page-wide nets, and assumes `fromEp` is always output -> `toEp` input.
-- `Application/SchematicEditor.cs`: `_CurrentPage.Title = ti.Name;` assigns empty string (`ti.Header` holds `"Seite N"`).
+## 5. Known Notes / Caveats
+- `GateFactory.CreateView` only implements `DIn`, `DOut`, `And`, `Or`; remaining `GateType` values throw `NotImplementedException` (guarded in `SchematicEditor.GatePlaced`).
+- `cMaxOutputUsage = 15` (`MultiPolylineConnector.MaxOutputUsage`) is enforced per net; verify exact MCU fanout limit when C-struct spec arrives.
 
 ## 6. Deep-Dive Docs (Load on Demand)
 - [docs/architecture.md](docs/architecture.md) — Detailed class map, anchor indexing, WPF bindings, and `SmaHo-C Debugger` MCU TCP/EEPROM protocol.

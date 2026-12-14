@@ -4,11 +4,13 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:SmaHo_C_IDE"
+        xmlns:app="clr-namespace:SmaHo_C_IDE.Application"
         xmlns:helper="clr-namespace:SmaHo_C_IDE.Helper"
         xmlns:icons="clr-namespace:SmaHo_C_IDE.Views.Controls.Icons"
         xmlns:models="clr-namespace:SmaHo_C_IDE.Models"
         xmlns:modes="clr-namespace:SmaHo_C_IDE.Services"
         mc:Ignorable="d"
+        PreviewKeyDown="Window_PreviewKeyDown"
         Title="SmaHo IDE" Height="800" Width="1200">
     <Window.Resources>
         <helper:EnumToBoolConverter x:Key="EnumToBoolConverter"/>
@@ -47,62 +49,94 @@
             </MenuItem>
         </Menu>
 
+        <!-- Statusleiste -->
+        <StatusBar DockPanel.Dock="Bottom" Background="#F3F3F3" BorderBrush="#D0D0D0" BorderThickness="0,1,0,0">
+            <StatusBarItem>
+                <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="#222222"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding StatusSeverity}" Value="{x:Static app:StatusSeverity.Warning}">
+                                    <Setter Property="Foreground" Value="#9A6700"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding StatusSeverity}" Value="{x:Static app:StatusSeverity.Error}">
+                                    <Setter Property="Foreground" Value="#C62828"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StatusBarItem>
+            <StatusBarItem HorizontalAlignment="Right">
+                <TextBlock Text="{Binding PageStatsText}" Foreground="#555555" Margin="0,0,6,0" />
+            </StatusBarItem>
+        </StatusBar>
 
         <!-- Linke Werkzeugleiste -->
         <StackPanel DockPanel.Dock="Left"
-                    Width="34"
+                    Width="36"
                     Background="#f0f0f0"
                     VerticalAlignment="Stretch"
                     HorizontalAlignment="Left">
 
             <ToggleButton
-                    Width="32" Height="32" Margin="1"
-                IsChecked="{Binding CurrentEditMode, 
-                Converter={StaticResource EnumToBoolConverter}, 
-                ConverterParameter={x:Static modes:EditMode.Select}}">
-                <TextBlock FontSize="15" Text="🖱️" HorizontalAlignment="Center" VerticalAlignment="Center"                           />
+                    Width="32" Height="32" Margin="2,2,2,1"
+                    ToolTip="Auswählen &amp; Verschieben (Esc): Gatter oder Verzweigungspunkte bewegen"
+                    IsChecked="{Binding CurrentEditMode, 
+                    Converter={StaticResource EnumToBoolConverter}, 
+                    ConverterParameter={x:Static modes:EditMode.Select}}">
+                <TextBlock FontSize="15" Text="🖱️" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </ToggleButton>
+
             <ToggleButton
-                    Width="32" Height="32" Margin="1" Padding="1"
-                IsChecked="{Binding CurrentEditMode, 
-                Converter={StaticResource EnumToBoolConverter}, 
-                ConverterParameter={x:Static modes:EditMode.AddGate}}"
-                                    ContextMenuService.IsEnabled="True"
-                     PreviewMouseLeftButtonDown="StandardGatterButton_Click" 
-                >
+                    Width="32" Height="32" Margin="2,1" Padding="1"
+                    ToolTip="Gatter hinzufügen: Gattertyp aus Menü wählen und auf Zeichenfläche klicken"
+                    IsChecked="{Binding CurrentEditMode, 
+                    Converter={StaticResource EnumToBoolConverter}, 
+                    ConverterParameter={x:Static modes:EditMode.AddGate}}"
+                    ContextMenuService.IsEnabled="True"
+                    PreviewMouseLeftButtonDown="StandardGatterButton_Click">
                 <ToggleButton.ContextMenu>
                     <ContextMenu>
-                        <MenuItem Header="Input" Click="AddGate" Tag="{x:Static models:GateType.DIn}"/>
-                        <MenuItem Header="Output" Click="AddGate" Tag="{x:Static models:GateType.DOut}"/>
-                        <MenuItem Header="AND" Click="AddGate" Tag="{x:Static models:GateType.And}"/>
-                        <MenuItem Header="NAND" Click="AddGate" Tag="{x:Static models:GateType.Nand}" />
-                        <MenuItem Header="OR" Click="AddGate" Tag="{x:Static models:GateType.Or}"/>
-                        <MenuItem Header="NOR" Click="AddGate" Tag="{x:Static models:GateType.Nor}"/>
-                        <MenuItem Header="XOR" Click="AddGate" Tag="{x:Static models:GateType.Xor}"/>
-                        <MenuItem Header="NOT" Click="AddGate" Tag="{x:Static models:GateType.Not}"/>
+                        <MenuItem Header="Input (DIn)" Click="AddGate" Tag="{x:Static models:GateType.DIn}"/>
+                        <MenuItem Header="Output (DOut)" Click="AddGate" Tag="{x:Static models:GateType.DOut}"/>
+                        <Separator/>
+                        <MenuItem Header="AND (&amp;)" Click="AddGate" Tag="{x:Static models:GateType.And}"/>
+                        <MenuItem Header="OR (≥1)" Click="AddGate" Tag="{x:Static models:GateType.Or}"/>
+                        <Separator/>
+                        <MenuItem Header="NAND (geplant)" IsEnabled="False" Tag="{x:Static models:GateType.Nand}" />
+                        <MenuItem Header="NOR (geplant)" IsEnabled="False" Tag="{x:Static models:GateType.Nor}"/>
+                        <MenuItem Header="XOR (geplant)" IsEnabled="False" Tag="{x:Static models:GateType.Xor}"/>
+                        <MenuItem Header="NOT (geplant)" IsEnabled="False" Tag="{x:Static models:GateType.Not}"/>
                     </ContextMenu>
                 </ToggleButton.ContextMenu>
                 <Viewbox Stretch="Uniform">
                     <icons:AddGateIcon Width="105" Height="105"/>
                 </Viewbox>
             </ToggleButton>
+
             <ToggleButton
-                    Width="32" Height="32" Margin="1" Padding="1"
-                IsChecked="{Binding CurrentEditMode, 
-                Converter={StaticResource EnumToBoolConverter}, 
-                ConverterParameter={x:Static modes:EditMode.Connect}}">
+                    Width="32" Height="32" Margin="2,1" Padding="1"
+                    ToolTip="Verbinden: Von Pin oder Leitung zu Pin/Leitung ziehen (Teilnetze verbinden &amp; verzweigen)"
+                    IsChecked="{Binding CurrentEditMode, 
+                    Converter={StaticResource EnumToBoolConverter}, 
+                    ConverterParameter={x:Static modes:EditMode.Connect}}">
                 <Viewbox Stretch="Uniform">
                     <icons:ConnectGateIcon Width="105" Height="105"/>
                 </Viewbox>
             </ToggleButton>
+
             <!-- Trenner -->
-            <Separator Margin="2"/>
+            <Separator Margin="3"/>
+
             <ToggleButton
-                    Width="32" Height="32" Margin="1"
-                IsChecked="{Binding CurrentEditMode, 
-                Converter={StaticResource EnumToBoolConverter}, 
-                ConverterParameter={x:Static modes:EditMode.Remove}}">
-                <TextBlock FontSize="15" Text="X" HorizontalAlignment="Center" VerticalAlignment="Center"                           />
+                    Width="32" Height="32" Margin="2,1"
+                    ToolTip="Löschen / Trennen: Auf Gatter klicken (löscht Gatter) oder auf Leitung klicken (trennt Netz)"
+                    IsChecked="{Binding CurrentEditMode, 
+                    Converter={StaticResource EnumToBoolConverter}, 
+                    ConverterParameter={x:Static modes:EditMode.Remove}}">
+                <TextBlock FontSize="15" FontWeight="Bold" Foreground="#C62828" Text="✕" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </ToggleButton>
         </StackPanel>
 

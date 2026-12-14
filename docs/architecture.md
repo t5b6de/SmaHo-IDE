@@ -6,19 +6,23 @@
 - `MainWindow.xaml` / `MainWindow.xaml.cs`:
   - `Menu` items (`Datei`, `Bearbeiten`, `Werkzeuge`, `Hilfe`) are UI placeholders without click/command bindings.
   - Left `StackPanel` binds `ToggleButton.IsChecked` to `SchematicEditor.CurrentEditMode` via `Helper/EnumToBoolConverter.cs`.
-  - `AddGate` button opens a `ContextMenu` with `MenuItem.Tag` = `GateType` (`DIn`, `DOut`, `And`, `Nand`, `Or`, `Nor`, `Xor`, `Not`). Clicking sets `_Editor.AddGateType(gateType)` and `CurrentEditMode = EditMode.AddGate`.
+  - `AddGate` button opens a `ContextMenu` with `MenuItem.Tag` = `GateType` (`DIn`, `DOut`, `And`, `Or` active; `Nand`, `Nor`, `Xor`, `Not` disabled until implemented). Clicking an active item sets `_Editor.AddGateType(gateType)` and `CurrentEditMode = EditMode.AddGate`.
+  - Bottom `StatusBar` displays `StatusText` (colored by `StatusSeverity`: `Info`, `Warning`, `Error`) and `PageStatsText`. `Esc` cancels active wire/junction drags or returns to `EditMode.Select`.
   - `Views/Toolbar/` and `Views/Pages/` exist in `.csproj` as empty folders.
 
 ### Application Layer (`Application/`)
 - `SchematicEditor.cs` (`INotifyPropertyChanged`):
-  - Holds global lists `_LogicGates` (`List<LogicGateBaseModel>`) and `_GateConnections` (`List<GateConnectionModel>`), plus `_Pages` (`List<EditorPage>`).
+  - Holds global `_logicGates` (`List<LogicGateBaseModel>`) and aggregated `_gateConnections` (`List<GateConnectionModel>`), plus `_pages` (`List<EditorPage>`).
   - Manages `TabControl`: keeps a trailing `"+"` `TabItem` to spawn new `EditorPage` instances (`1600x1130` `Canvas` inside `ScrollViewer`).
-  - Propagates `CurrentEditMode` and `IsActivated` to the active `EditorPage`.
+  - Propagates `CurrentEditMode` (default `EditMode.Select`) and `IsActivated` to the active `EditorPage`.
 - `EditorPage.cs`:
-  - Subscribes to `Canvas` `MouseLeftButtonDown`, `MouseMove`, `MouseLeftButtonUp`.
-  - `EditMode.AddGate`: invokes `GateRequested()`, attaches `EditState` and `DeletionRequested`, adds `ViewModel` to `_GateViewModels`, adds control to `_Canvas`, calls `SetPosition(x - w/2, y - h/2)`.
-  - `EditMode.Connect`: draws `_TemporaryLine` on drag; on `MouseUp` calls `GetNearestAnchor` (hit radius `8.0`) at start/end and calls `AddConnectionToPage`.
-  - Removing a gate removes its `LogicGateBaseViewModel` from `_GateViewModels`; `CollectionChanged` disposes the VM, notifies `SchematicEditor`, and calls `MultiPolylineConnector.RemovePartial`.
+  - Subscribes to `Canvas` `MouseLeftButtonDown`, `MouseMove`, `MouseLeftButtonUp`, `MouseRightButtonDown`, `MouseLeave`.
+  - `EditMode.Select`: drags `JunctionNetNode`s on canvas (gate dragging is handled by `LogicGateBaseControl`).
+  - `EditMode.AddGate`: invokes `GateRequested()`, attaches `EditState` and `DeletionRequested`, adds `ViewModel` to `_gateViewModels`, adds control to `_canvas`, calls `SetPosition(x - w/2, y - h/2)`.
+  - `EditMode.Connect`: magnetic snap ring (`cAnchorHitRadius = 10.0`, `cWireHitRadius = 8.0`), live preview line colored by `NetGraphManager.CanConnect`, delegates commit to `NetGraphManager.TryConnect`.
+  - `EditMode.Remove`: hovering highlights wire segments in `Crimson`; clicking a wire calls `NetGraphManager.RemoveSegment`. Deleting a gate triggers `CollectionChanged` -> `NetGraphManager.RemoveGate`.
+- `NetGraphManager.cs`:
+  - Page-level net & directed graph coordinator (merges, splits, junction pruning, cycle detection via BFS). See [docs/routing-and-nets.md](routing-and-nets.md).
 
 ### Gates (`Models/`, `ViewModels/`, `Views/Controls/`, `Helper/`)
 - **Base chain**: `LogicGateBaseModel (Id, GateType)` -> `LogicGateBaseViewModel (Model, CurrentPosition, Anchors)` -> `LogicGateBaseControl (UserControl, drag & delete)`.
@@ -35,7 +39,6 @@
 - **ID Pools (`Helper/IdManager.cs`)**:
   - Fixed arrays reflecting MCU constants: `DIn[256]`, `DOut[256]`, `VIn[64]`, `VOut[64]`, `DefaultGateIDs[250]`, `DelayGateIDs[30]`, `MdsGateIds[20]`.
   - Supports reserving next free (`id < 0`) or specific (`id >= 0`, for project loading).
-  - **Bug**: `DIn` and `DOut` pools are swapped in both `GetId` and `FreeId`.
 
 ---
 

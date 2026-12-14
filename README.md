@@ -20,7 +20,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 ### Bereits implementiert
 - **Hauptfenster & Navigation** (`MainWindow.xaml`)
   - Menüleiste angelegt (`Datei`, `Bearbeiten`, `Werkzeuge`, `Hilfe` – noch ohne hinterlegte Aktionen).
-  - Linke Werkzeugleiste mit Modus-Umschaltung (`Select`, `AddGate`, `Connect`, `Remove`) über `EditMode`-Binding.
+  - Linke Werkzeugleiste mit Modus-Umschaltung (`Select`, `AddGate`, `Connect`, `Remove`) inkl. Tooltips, `Esc`-Abbruch und Statusleiste mit Live-Diagnose & Seitenzählern.
   - Dynamische Mehrseiten-Zeichenfläche über Tabs (`PagesTabControl` mit `+`-Tab für neue Seiten à `1600 × 1130` px).
 - **Gatter-Verwaltung & Platzierung**
   - ID-Pool-Verwaltung je Gatterkategorie (`IdManager`) inkl. ID-Freigabe beim Löschen.
@@ -29,25 +29,22 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
     - Digitaler Ausgang (`DOut`, `O{id}`)
     - `AND` (`B{id}`, 4 Eingänge, 1 Ausgang)
     - `OR` (`B{id}`, 4 Eingänge, 1 Ausgang)
-  - Verschieben von Gattern auf der Zeichenfläche (`Select`-Modus) und Löschen von Gattern samt zugehöriger Verbindungen (`Remove`-Modus).
-- **Basis-Verbindungen**
-  - Zeichnen einer temporären Hilfslinie zwischen zwei Gatter-Ankern (`Connect`-Modus, Fangradius `8 px`).
-  - Orthogonale 3-Segment-Verbindungslinien (`GateConnectionViewModel`), die sich beim Verschieben der Gatter vertikal mitbewegen.
+  - Verschieben von Gattern, Verzweigungspunkten (Lötpunkten mit Fang-Ring) und einzelnen orthogonalen Leitungsteilstücken auf der Zeichenfläche (`Select`-Modus) sowie Löschen von Gattern oder einzelnen Leitungen (`Remove`-Modus mit hervorgehobener Oberlayer-Linie).
+- **Netz- & Graph-Verdrahtung (`NetGraphManager`, `MultiPolylineConnector`)**
+  - Seitenweite Netze: 1 Ausgang kann bis zu 15 Eingänge treiben; richtungsunabhängiges Verbinden von Pins, Knotenpunkten und bestehenden Leitungen (inkl. T-Abzweigungen mit Lötpunkt).
+  - Offene Teilnetze (mehrere verbundene Eingänge ohne Ausgang) werden gestrichelt in Orange dargestellt und lassen sich nachträglich mit einem Ausgang oder weiteren Teilnetzen zusammenführen.
+  - Kurzschluss-Schutz (maximal 1 Ausgang pro Netz) mit Live-Vorschau (Blau = gültig, Gold = Rückkopplungshinweis, Rot = ungültig).
+  - Trennen einzelner Leitungssegmente (`Remove`-Modus) inkl. Bereinigung überflüssiger Verzweigungspunkte und automatischer Aufspaltung in unabhängige Teilnetze per BFS.
+  - Rückkopplungs-/Zyklus-Erkennung im gerichteten Gatter-Graphen per BFS mit Warnhinweis.
 
 ### Noch unvollständig / offene Baustellen
-1. **Netz- und Verbindungslogik (`MultiPolylineConnector` & `EditorPage.GetNearestAnchor`)**:
-   - Abzweigen von bzw. Anschließen an bestehende Verbindungslinien (T-Verbindungen mit Verbindungspunkt) fehlt.
-   - Seitenweite Netz-Zusammenführung (1 Ausgang → bis zu 15 Eingänge) und Prüfung auf mehrere Ausgänge im selben Netz ("Kurzschluss") fehlen aktuell über mehrere `MultiPolylineConnector`-Instanzen hinweg.
-   - Zwischenzustände (z. B. zunächst zwei Eingänge verbinden, später mit einem Ausgang verknüpfen) und richtungsunabhängiges Ziehen (Eingang → Ausgang) fehlen.
-   - Rückkopplungs-/Zyklusprüfung (Graph / Adjazenzliste mit BFS/DFS) ist konzipiert, aber noch nicht umgesetzt.
-   - Einzelne Verbindungslinien direkt per Klick löschen (`Remove`-Modus) fehlt.
-2. **Fehlende Gatter-Controls**:
-   - Im Menü bereits auswählbar, aber noch ohne UI-Control (`NotImplementedException` bei Platzierung): `NAND`, `NOR`, `XOR`, `NOT`.
+1. **Fehlende Gatter-Controls**:
+   - Im Menü bereits als `(geplant)` deaktiviert: `NAND`, `NOR`, `XOR`, `NOT`.
    - Weitere in `GateType` definierte Typen noch ohne View: `VIn`, `VOut`, `RSFlipFlop`, `TFlipFlop`, `Mds`, `DelayOn`, `DelayOff`, `DelayOnOff`, `DelayStoreOn`, `DelayPulse`, `DelayTriggerPulse`, `DelayStairLight`.
-3. **Bekannte kleine Fehler im Bestand**:
-   - `IdManager`: `DIn` und `DOut` greifen vertauscht auf `_DOut` bzw. `_DIn` zu.
-   - `GateFactory`: `GateType.VOut` erzeugt derzeit `VirtualInputGateViewModel` statt `VirtualOutput...`.
-   - `LogicGateBaseViewModel.GetSpecificAnchorFromIndex`: Off-by-one in der Bereichsprüfung.
+2. **Eigenschaftsdialoge & seitenübergreifende Signale**:
+   - Dialoge zur Konfiguration von Gatter-Parametern und Benennung virtueller Ein-/Ausgänge über mehrere Tabs hinweg fehlen noch.
+3. **Undo/Redo, Projektdateien & Controller-Anbindung**:
+   - `Strg+Z` / `Strg+Y`, Speichern/Laden sowie C-Struct-Export/-Import stehen noch aus.
 
 ---
 

@@ -27,7 +27,7 @@ namespace SmaHo_C_IDE.Views.Controls
 
         public LogicGateBaseViewModel ViewModel { get; }
 
-        public event GateDeletionRequestedEventHandler DeletionRequested;
+        public event GateDeletionRequestedEventHandler? DeletionRequested;
 
         public LogicGateBaseControl(LogicGateBaseViewModel model, int inCount, int outCount)
         {
@@ -53,11 +53,13 @@ namespace SmaHo_C_IDE.Views.Controls
                 _DragOffset = e.GetPosition(this);
 
                 this.CaptureMouse();
+                e.Handled = true;
             }
 
             if (EditState.EditMode == Services.EditMode.Remove)
             {
                 DeletionRequested?.Invoke(this, ViewModel);
+                e.Handled = true;
             }
         }
 

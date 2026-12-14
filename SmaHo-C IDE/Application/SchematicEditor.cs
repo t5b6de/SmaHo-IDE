@@ -3,174 +3,260 @@ using SmaHo_C_IDE.Models;
 using SmaHo_C_IDE.Models.Routing;
 using SmaHo_C_IDE.Services;
 using SmaHo_C_IDE.ViewModels;
-using SmaHo_C_IDE.ViewModels.Routing;
 using SmaHo_C_IDE.Views.Controls;
-using System;
-using System.Collections.Generic;
 using System.ComponentModel;
-using System.Linq;
-using System.Security.Cryptography.X509Certificates;
-using System.Text;
-using System.Threading.Tasks;
-using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Shapes;
 
 namespace SmaHo_C_IDE.Application
 {
-
-    // enthält die eigentliche Logik des Editors, Quasi Model des Editors.
+    /// <summary>
+    /// Haupt-Koordinator des Schaltplaneditors über alle Seiten/Tabs.
+    /// </summary>
     public class SchematicEditor : INotifyPropertyChanged
     {
-        GateFactory _GateFactory;
-        IdManager _IdManager;
+        private readonly GateFactory _gateFactory;
+        private readonly IdManager _idManager;
+        private readonly List<EditorPage> _pages;
+        private readonly List<LogicGateBaseModel> _logicGates;
+        private readonly List<GateConnectionModel> _gateConnections;
+        private readonly TabControl _tabControl;
 
-        EditorPage? _CurrentPage;
-        List<EditorPage> _Pages;
+        private EditorPage? _currentPage;
+        private int _pageCounter;
+        private EditMode _currentMode;
+        private GateType _currentNewGateType;
 
-        List<LogicGateBaseModel> _LogicGates;
-
-        List<GateConnectionModel> _GateConnections;
-
-        TabControl _TabControl;
-
-        int _PageCounter = 0;
-
-        EditMode _CurrentMode;
-        GateType _CurrentNewGateType;
+        private string _statusText = "Bereit.";
+        private StatusSeverity _statusSeverity = StatusSeverity.Info;
+        private string _pageStatsText = string.Empty;
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
         public EditMode CurrentEditMode
         {
-            get { return _CurrentMode; }
+            get => _currentMode;
             set
             {
-                _CurrentMode = value;
-                if (_CurrentPage != null)
-                    _CurrentPage.EditState.EditMode = value;
-                PropertyChanged?.Invoke(this,new PropertyChangedEventArgs(nameof(CurrentEditMode)));
+                if (_currentMode == value)
+                    return;
+
+                _currentMode = value;
+                if (_currentPage != null)
+                {
+                    _currentPage.ClearTransientVisuals();
+                    _currentPage.EditState.EditMode = value;
+                }
+
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CurrentEditMode)));
+                UpdateDefaultModeStatus();
+            }
+        }
+
+        public string StatusText
+        {
+            get => _statusText;
+            private set
+            {
+                if (_statusText == value) return;
+                _statusText = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(StatusText)));
+            }
+        }
+
+        public StatusSeverity StatusSeverity
+        {
+            get => _statusSeverity;
+            private set
+            {
+                if (_statusSeverity == value) return;
+                _statusSeverity = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(StatusSeverity)));
+            }
+        }
+
+        public string PageStatsText
+        {
+            get => _pageStatsText;
+            private set
+            {
+                if (_pageStatsText == value) return;
+                _pageStatsText = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PageStatsText)));
             }
         }
 
         public SchematicEditor(TabControl tabControl)
         {
-            _IdManager = new IdManager();
-            _GateFactory = new GateFactory(_IdManager);
-            _Pages = new List<EditorPage>();
+            _idManager = new IdManager();
+            _gateFactory = new GateFactory(_idManager);
+            _pages = [];
+            _logicGates = [];
+            _gateConnections = [];
 
-            _LogicGates = new List<LogicGateBaseModel>();
-            _GateConnections = new List<GateConnectionModel>();
-
-            _TabControl = tabControl;
-            _CurrentMode = EditMode.None;
+            _tabControl = tabControl;
+            _currentMode = EditMode.Select;
 
             AddNewPage();
 
-            _TabControl.SelectionChanged += PageTabSelectChanged;
+            _tabControl.SelectionChanged += PageTabSelectChanged;
+            UpdateDefaultModeStatus();
+            RefreshStatsAndConnections();
         }
 
         public void AddGateType(GateType gateType)
         {
-            _CurrentNewGateType = gateType;
+            _currentNewGateType = gateType;
+        }
+
+        public void HandleEscape()
+        {
+            if (_currentPage != null && _currentPage.CancelActiveOperation())
+                return;
+
+            CurrentEditMode = EditMode.Select;
         }
 
         private void AddNewPage()
         {
-            TabItem ti = new TabItem();
-            ScrollViewer sv = new ScrollViewer();
+            var ti = new TabItem();
+            var sv = new ScrollViewer();
+            var c = new Canvas();
 
-            Canvas c = new Canvas();
-            // Todo Translations?
-            ti.Header = "Seite " + (_Pages.Count + 1);
+            string pageTitle = "Seite " + (_pages.Count + 1);
+            ti.Header = pageTitle;
             sv.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
             sv.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
 
-            // Todo: später konfigurierbar machen.
             c.Width = 1600;
             c.Height = 1130;
             c.Background = new SolidColorBrush(Color.FromArgb(0xff, 0xef, 0xef, 0xef));
 
             ti.Content = sv;
             sv.Content = c;
-            _CurrentPage = new EditorPage(_PageCounter++, c);
-            _CurrentPage.Title = ti.Name;
-            _CurrentPage.EditState.IsActivated = true;
-            _CurrentPage.GateRequested = GatePlaced;
-            _CurrentPage.ConnectionAdded += ConnectionAddedToPage;
 
-            _CurrentPage.GateViewModelDeleted += GateViewModelDeleted;
-            _CurrentPage.GateConnectionViewModelDeleted += GateConnectionViewModelDeleted;
-
-            _Pages.Add(_CurrentPage);
-
-            if (_TabControl.Items.Count > 0)
+            if (_currentPage != null)
             {
-                _TabControl.Items.RemoveAt(_TabControl.Items.Count - 1);
+                _currentPage.ClearTransientVisuals();
+                _currentPage.EditState.IsActivated = false;
             }
 
-            _TabControl.Items.Add(ti);
-            _TabControl.SelectedIndex = _TabControl.Items.Count - 1;
+            _currentPage = new EditorPage(_pageCounter++, c)
+            {
+                Title = pageTitle
+            };
+            _currentPage.EditState.IsActivated = true;
+            _currentPage.EditState.EditMode = _currentMode;
+            _currentPage.GateRequested = GatePlaced;
+            _currentPage.GateViewModelDeleted += GateViewModelDeleted;
+            _currentPage.GraphChanged += RefreshStatsAndConnections;
+            _currentPage.StatusChanged += OnPageStatusChanged;
 
-            ti = new TabItem();
-            ti.Header = "+";
-            _TabControl.Items.Add(ti);
+            _pages.Add(_currentPage);
+
+            if (_tabControl.Items.Count > 0)
+            {
+                _tabControl.Items.RemoveAt(_tabControl.Items.Count - 1);
+            }
+
+            _tabControl.Items.Add(ti);
+            _tabControl.SelectedIndex = _tabControl.Items.Count - 1;
+
+            var plusTab = new TabItem { Header = "+" };
+            _tabControl.Items.Add(plusTab);
+
+            RefreshStatsAndConnections();
         }
 
-        private void GateConnectionViewModelDeleted(GateConnectionViewModel viewModel, GateConnectionModel model)
+        private void OnPageStatusChanged(string message, StatusSeverity severity)
         {
-            _GateConnections.Remove(model);
+            StatusText = message;
+            StatusSeverity = severity;
+        }
+
+        private void RefreshStatsAndConnections()
+        {
+            _gateConnections.Clear();
+            foreach (var page in _pages)
+            {
+                _gateConnections.AddRange(page.LogicalConnections);
+            }
+
+            if (_currentPage != null)
+            {
+                PageStatsText =
+                    $"Gatter: {_currentPage.GateCount}  |  " +
+                    $"Netze: {_currentPage.NetCount}  |  " +
+                    $"Offene Teilnetze: {_currentPage.UndrivenNetCount}  |  " +
+                    $"Rückkopplungen: {_currentPage.FeedbackNetCount}";
+            }
         }
 
         private void GateViewModelDeleted(LogicGateBaseViewModel viewModel, LogicGateBaseModel model)
         {
-            _LogicGates.Remove(model);
-            _GateFactory.FreeId(model);
+            _logicGates.Remove(model);
+            _gateFactory.FreeId(model);
         }
 
-        private void ConnectionAddedToPage(GateConnectionModel obj)
+        private LogicGateBaseControl? GatePlaced()
         {
-            _GateConnections.Add(obj);
-            // ggf. Todo, diese Liste entfernen, die Connections direkt in die Gate-Models pflegen.
-        }
+            if (_currentNewGateType == GateType.None)
+            {
+                OnPageStatusChanged("Bitte zuerst ein Gatter über das Werkzeugmenü auswählen.", StatusSeverity.Warning);
+                return null;
+            }
 
-        private LogicGateBaseControl GatePlaced()
-        {
-            (LogicGateBaseModel m, LogicGateBaseControl ct) gate = _GateFactory.CreateGate(_CurrentNewGateType);
-
-            _LogicGates.Add(gate.m);
-            return gate.ct;
+            try
+            {
+                (LogicGateBaseModel m, LogicGateBaseControl ct) gate = _gateFactory.CreateGate(_currentNewGateType);
+                _logicGates.Add(gate.m);
+                return gate.ct;
+            }
+            catch (NotImplementedException ex)
+            {
+                OnPageStatusChanged(ex.Message, StatusSeverity.Error);
+                return null;
+            }
         }
 
         private void PageTabSelectChanged(object sender, SelectionChangedEventArgs e)
         {
-            TabControl s = (TabControl)sender;
+            if (sender is not TabControl s || s.SelectedIndex < 0 || s.SelectedIndex >= s.Items.Count)
+                return;
 
-            if (s != null && s.SelectedIndex >= 0 && s.SelectedIndex < s.Items.Count)
+            if (s.Items[s.SelectedIndex] is not TabItem ti)
+                return;
+
+            if (_currentPage != null)
             {
-                TabItem? ti = s.Items[s.SelectedIndex] as TabItem;
-
-                if (ti != null)
-                {
-                    if (_CurrentPage != null)
-                    {
-                        _CurrentPage.EditState.IsActivated = false;
-                    }
-
-                    if ((string)ti.Header == "+")
-                    {
-                        AddNewPage();
-                    }
-                    else if (_CurrentPage != null)
-                    {
-                        _CurrentPage = _Pages[s.SelectedIndex];
-                        _CurrentPage.EditState.IsActivated = true;
-                        _CurrentPage.EditState.EditMode = _CurrentMode;
-                    }
-                }
+                _currentPage.ClearTransientVisuals();
+                _currentPage.EditState.IsActivated = false;
             }
+
+            if (ti.Header as string == "+")
+            {
+                AddNewPage();
+            }
+            else if (s.SelectedIndex < _pages.Count)
+            {
+                _currentPage = _pages[s.SelectedIndex];
+                _currentPage.EditState.IsActivated = true;
+                _currentPage.EditState.EditMode = _currentMode;
+                RefreshStatsAndConnections();
+            }
+        }
+
+        private void UpdateDefaultModeStatus()
+        {
+            StatusSeverity = StatusSeverity.Info;
+            StatusText = _currentMode switch
+            {
+                EditMode.Select => "Auswählen: Gatter oder Verzweigungspunkte per Drag & Drop verschieben.",
+                EditMode.AddGate => $"Gatter platzieren ({_currentNewGateType}): Auf Zeichenfläche klicken (Esc = Zurück).",
+                EditMode.Connect => "Verbinden: Von Pin, Knotenpunkt oder Leitung zu Pin/Leitung ziehen (Rechtsklick/Esc = Abbrechen).",
+                EditMode.Remove => "Löschen / Trennen: Auf Gatter klicken (löscht Gatter) oder auf Leitung klicken (trennt Segment/Netz).",
+                _ => "Bereit."
+            };
         }
     }
 }

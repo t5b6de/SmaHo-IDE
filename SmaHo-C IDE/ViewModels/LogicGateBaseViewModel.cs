@@ -88,7 +88,7 @@ namespace SmaHo_C_IDE.ViewModels
         /// <exception cref="ArgumentOutOfRangeException"></exception>
         public (int index, bool isInput) GetSpecificAnchorFromIndex(int i)
         {
-            if (i < 0 || (i - _InputAnchors.Length) > _OutputAnchors.Length)
+            if (i < 0 || i >= _InputAnchors.Length + _OutputAnchors.Length)
             {
                 throw new ArgumentOutOfRangeException(nameof(i));
             }

@@ -34,6 +34,25 @@ namespace SmaHo_C_IDE.Helper
             _MdsGateIds = new bool[20];
         }
 
+        private bool[] GetPool(GateType type)
+        {
+            return type switch
+            {
+                GateType.DIn => _DIn,
+                GateType.DOut => _DOut,
+                GateType.VIn => _VIn,
+                GateType.VOut => _VOut,
+                GateType.And or GateType.Or or GateType.Xor or GateType.Not
+                    or GateType.Nand or GateType.Nor or GateType.RSFlipFlop
+                    or GateType.TFlipFlop => _DefaultGateIDs,
+                GateType.Mds => _MdsGateIds,
+                GateType.DelayOn or GateType.DelayOff or GateType.DelayOnOff
+                    or GateType.DelayStoreOn or GateType.DelayPulse
+                    or GateType.DelayTriggerPulse or GateType.DelayStairLight => _DelayGateIDs,
+                _ => throw new NotImplementedException(),
+            };
+        }
+
         /// <summary>
         /// Gibt eine freie ID für ein Gatter der angegebenen Art zurück
         /// </summary>
@@ -43,54 +62,7 @@ namespace SmaHo_C_IDE.Helper
         /// <exception cref="NotImplementedException">Wird geworfen, wenn GateType ungültig ist.</exception>
         public int GetId(int id, GateType type)
         {
-            bool[] dst;
-
-            switch (type)
-            {
-                case GateType.DIn:
-                    dst = _DOut;
-                    break;
-
-                case GateType.DOut:
-                    dst = _DIn;
-                    break;
-
-                case GateType.VIn:
-                    dst = _VIn;
-                    break;
-
-                case GateType.VOut:
-                    dst = _VOut;
-                    break;
-
-                case GateType.And:
-                case GateType.Or:
-                case GateType.Xor:
-                case GateType.Not:
-                case GateType.Nand:
-                case GateType.Nor:
-                case GateType.RSFlipFlop:
-                case GateType.TFlipFlop:
-                    dst = _DefaultGateIDs;
-                    break;
-
-                case GateType.Mds:
-                    dst = _MdsGateIds;
-                    break;
-
-                case GateType.DelayOn:
-                case GateType.DelayOff:
-                case GateType.DelayOnOff:
-                case GateType.DelayStoreOn:
-                case GateType.DelayPulse:
-                case GateType.DelayTriggerPulse:
-                case GateType.DelayStairLight:
-                    dst = _DelayGateIDs;
-                    break;
-
-                default:
-                    throw new NotImplementedException();
-            }
+            bool[] dst = GetPool(type);
 
             if (id < 0) // nächste Freie erhalten
             {
@@ -107,10 +79,7 @@ namespace SmaHo_C_IDE.Helper
             }
             else // Spezifische ID erhalten
             {
-                if (id >= dst.Length)
-                    return -1;
-
-                if (dst[id] == true)
+                if (id >= dst.Length || dst[id])
                     return -1;
 
                 dst[id] = true;
@@ -120,63 +89,12 @@ namespace SmaHo_C_IDE.Helper
 
         public bool FreeId(int id, GateType type)
         {
-            bool[] dst;
+            bool[] dst = GetPool(type);
 
-            switch (type)
-            {
-                case GateType.DIn:
-                    dst = _DOut;
-                    break;
-
-                case GateType.DOut:
-                    dst = _DIn;
-                    break;
-
-                case GateType.VIn:
-                    dst = _VIn;
-                    break;
-
-                case GateType.VOut:
-                    dst = _VOut;
-                    break;
-
-                case GateType.And:
-                case GateType.Or:
-                case GateType.Xor:
-                case GateType.Not:
-                case GateType.Nand:
-                case GateType.Nor:
-                case GateType.RSFlipFlop:
-                case GateType.TFlipFlop:
-                    dst = _DefaultGateIDs;
-                    break;
-
-                case GateType.Mds:
-                    dst = _MdsGateIds;
-                    break;
-
-                case GateType.DelayOn:
-                case GateType.DelayOff:
-                case GateType.DelayOnOff:
-                case GateType.DelayStoreOn:
-                case GateType.DelayPulse:
-                case GateType.DelayTriggerPulse:
-                case GateType.DelayStairLight:
-                    dst = _DelayGateIDs;
-                    break;
-
-                default:
-                    throw new NotImplementedException();
-            }
-
-            if (id >= dst.Length)
-                return false;
-
-            if (dst[id] == false)
+            if (id < 0 || id >= dst.Length || !dst[id])
                 return false;
 
             dst[id] = false;
-
             return true;
         }
     }
