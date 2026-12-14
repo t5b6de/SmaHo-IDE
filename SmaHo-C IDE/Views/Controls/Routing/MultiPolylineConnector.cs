@@ -15,6 +15,16 @@ using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
+/*
+ * Überlegung insgesamt:
+ * Realisierung über Graph, Ajazenzliste, mit den Knoten, linien sind die Kanten.
+ * Funktionen implementieren wie isreachable
+ * Algorithmen: BFS oder DFS
+ * 
+ * 
+*/
+
+
 namespace SmaHo_C_IDE.Views.Controls.Routing
 {
     /// <summary>
