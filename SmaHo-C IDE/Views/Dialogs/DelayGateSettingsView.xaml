@@ -1,0 +1,47 @@
+﻿<UserControl x:Class="SmaHo_C_IDE.Views.Dialogs.DelayGateSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:settings="clr-namespace:SmaHo_C_IDE.ViewModels.Settings"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=settings:DelayGateSettingsViewModel}">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    </UserControl.Resources>
+
+    <StackPanel>
+        <TextBlock Text="{Binding Description}" TextWrapping="Wrap" MaxWidth="360" Margin="0,0,0,12" />
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="100" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding Time1Label, StringFormat='{}{0}:'}"
+                       VerticalAlignment="Center" Margin="0,0,8,4" />
+            <TextBox x:Name="Time1Box" Grid.Row="0" Grid.Column="1" Margin="0,0,4,4"
+                     HorizontalContentAlignment="Right"
+                     Text="{Binding Time1Text, UpdateSourceTrigger=PropertyChanged}" />
+            <TextBlock Grid.Row="0" Grid.Column="2" Text="s" VerticalAlignment="Center" Margin="0,0,0,4" />
+
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding Time2Label, StringFormat='{}{0}:'}"
+                       VerticalAlignment="Center" Margin="0,0,8,4"
+                       Visibility="{Binding UsesTime2, Converter={StaticResource BoolToVisibility}}" />
+            <TextBox Grid.Row="1" Grid.Column="1" Margin="0,0,4,4"
+                     HorizontalContentAlignment="Right"
+                     Text="{Binding Time2Text, UpdateSourceTrigger=PropertyChanged}"
+                     Visibility="{Binding UsesTime2, Converter={StaticResource BoolToVisibility}}" />
+            <TextBlock Grid.Row="1" Grid.Column="2" Text="s" VerticalAlignment="Center" Margin="0,0,0,4"
+                       Visibility="{Binding UsesTime2, Converter={StaticResource BoolToVisibility}}" />
+        </Grid>
+
+        <TextBlock Text="{Binding RangeHint}" Foreground="#555555" FontSize="11" TextWrapping="Wrap" MaxWidth="360" Margin="0,4,0,0" />
+    </StackPanel>
+</UserControl>

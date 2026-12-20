@@ -220,7 +220,7 @@ namespace SmaHo_C_IDE.Application
                 _logicGates.Add(gate.m);
                 return gate.ct;
             }
-            catch (NotImplementedException ex)
+            catch (Exception ex) when (ex is NotImplementedException or InvalidOperationException)
             {
                 OnPageStatusChanged(ex.Message, StatusSeverity.Error);
                 return null;
@@ -259,8 +259,8 @@ namespace SmaHo_C_IDE.Application
             StatusSeverity = StatusSeverity.Info;
             StatusText = _currentMode switch
             {
-                EditMode.Select => "Auswählen: Gatter oder Verzweigungspunkte per Drag & Drop verschieben.",
-                EditMode.AddGate => $"Gatter platzieren ({_currentNewGateType}): Auf Zeichenfläche klicken (Esc = Zurück).",
+                EditMode.Select => "Auswählen: Gatter oder Verzweigungspunkte per Drag & Drop verschieben, Doppelklick öffnet Gattereinstellungen.",
+                EditMode.AddGate => $"Gatter platzieren ({GateTypeInfo.GetDisplayName(_currentNewGateType)}): Auf Zeichenfläche klicken (Esc = Zurück).",
                 EditMode.Connect => "Verbinden: Von Pin, Knotenpunkt oder Leitung zu Pin/Leitung ziehen (Rechtsklick/Esc = Abbrechen).",
                 EditMode.Remove => "Löschen / Trennen: Auf Gatter klicken (löscht Gatter) oder auf Leitung klicken (trennt Segment/Netz).",
                 _ => "Bereit."

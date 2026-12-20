@@ -1,4 +1,4 @@
-using SmaHo_C_IDE.Helper;
+﻿using SmaHo_C_IDE.Helper;
 using SmaHo_C_IDE.Models.Routing;
 using SmaHo_C_IDE.ViewModels;
 using SmaHo_C_IDE.ViewModels.Routing;
@@ -607,7 +607,8 @@ namespace SmaHo_C_IDE.Application
             foreach (var net in _nets)
             {
                 bool hasCycle = false;
-                if (net.DriverPin is { } driver)
+                // Rückkopplungen über Speicherglieder (FF, Verzögerung, MDS) sind unkritisch.
+                if (net.DriverPin is { } driver && !driver.Gate.Model.IsSequential)
                 {
                     hasCycle = net.InputPins.Any(inp =>
                         ReferenceEquals(inp.Gate, driver.Gate) ||
@@ -631,7 +632,7 @@ namespace SmaHo_C_IDE.Application
             MultiPolylineConnector? netB)
         {
             var driverGate = GetCandidateDriverGate(start, netA) ?? GetCandidateDriverGate(end, netB);
-            if (driverGate == null)
+            if (driverGate == null || driverGate.Model.IsSequential)
                 return false;
 
             var inputGates = new HashSet<LogicGateBaseViewModel>();
@@ -681,6 +682,11 @@ namespace SmaHo_C_IDE.Application
             while (queue.Count > 0)
             {
                 var current = queue.Dequeue();
+
+                // Speicherglieder entkoppeln Ein- und Ausgang: Pfade über sie bilden keine kombinatorische Schleife.
+                if (current.Model.IsSequential)
+                    continue;
+
                 if (!adj.TryGetValue(current, out var neighbors))
                     continue;
 

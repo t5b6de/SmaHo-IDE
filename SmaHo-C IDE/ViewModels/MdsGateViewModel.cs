@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace SmaHo_C_IDE.ViewModels
 {
-    class MdsGateViewModel : LogicGateBaseViewModel
+    public class MdsGateViewModel : LogicGateBaseViewModel
     {
         public MdsGateViewModel(MdsGateModel model)
             : base(model)

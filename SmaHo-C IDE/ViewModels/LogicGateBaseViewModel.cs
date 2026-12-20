@@ -1,4 +1,5 @@
 ﻿using SmaHo_C_IDE.Models;
+using SmaHo_C_IDE.ViewModels.Settings;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -48,6 +49,35 @@ namespace SmaHo_C_IDE.ViewModels
 
                 return _InputAnchors.Concat(_OutputAnchors).ToArray();
             }
+        }
+
+        /// <summary>
+        /// True, wenn das Gatter einen Einstellungsdialog besitzt (Doppelklick im Auswahlmodus).
+        /// </summary>
+        public virtual bool HasSettings => false;
+
+        /// <summary>
+        /// Erzeugt den Inhalt des Einstellungsdialogs (bearbeitbare Kopie der Modellwerte).
+        /// Gatter mit Einstellungen überschreiben diese Methode und <see cref="HasSettings"/>.
+        /// </summary>
+        public virtual GateSettingsViewModelBase? CreateSettingsViewModel() => null;
+
+        /// <summary>
+        /// Wird aufgerufen, nachdem Einstellungen ins Modell übernommen wurden.
+        /// Unterklassen aktualisieren hier ihre angezeigten Eigenschaften.
+        /// </summary>
+        public void NotifySettingsApplied()
+        {
+            OnSettingsApplied();
+        }
+
+        protected virtual void OnSettingsApplied()
+        {
+        }
+
+        protected void OnPropertyChanged(string propertyName)
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
         }
 
         public LogicGateBaseViewModel(LogicGateBaseModel model)

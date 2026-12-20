@@ -101,14 +101,28 @@
                     <ContextMenu>
                         <MenuItem Header="Input (DIn)" Click="AddGate" Tag="{x:Static models:GateType.DIn}"/>
                         <MenuItem Header="Output (DOut)" Click="AddGate" Tag="{x:Static models:GateType.DOut}"/>
+                        <MenuItem Header="Virtueller Input (VIn)" Click="AddGate" Tag="{x:Static models:GateType.VIn}"/>
+                        <MenuItem Header="Virtueller Output (VOut)" Click="AddGate" Tag="{x:Static models:GateType.VOut}"/>
                         <Separator/>
                         <MenuItem Header="AND (&amp;)" Click="AddGate" Tag="{x:Static models:GateType.And}"/>
                         <MenuItem Header="OR (≥1)" Click="AddGate" Tag="{x:Static models:GateType.Or}"/>
+                        <MenuItem Header="NAND (&amp;, negiert)" Click="AddGate" Tag="{x:Static models:GateType.Nand}" />
+                        <MenuItem Header="NOR (≥1, negiert)" Click="AddGate" Tag="{x:Static models:GateType.Nor}"/>
+                        <MenuItem Header="XOR (=1)" Click="AddGate" Tag="{x:Static models:GateType.Xor}"/>
+                        <MenuItem Header="NOT (1, negiert)" Click="AddGate" Tag="{x:Static models:GateType.Not}"/>
                         <Separator/>
-                        <MenuItem Header="NAND (geplant)" IsEnabled="False" Tag="{x:Static models:GateType.Nand}" />
-                        <MenuItem Header="NOR (geplant)" IsEnabled="False" Tag="{x:Static models:GateType.Nor}"/>
-                        <MenuItem Header="XOR (geplant)" IsEnabled="False" Tag="{x:Static models:GateType.Xor}"/>
-                        <MenuItem Header="NOT (geplant)" IsEnabled="False" Tag="{x:Static models:GateType.Not}"/>
+                        <MenuItem Header="RS-Flipflop (Selbsthaltung)" Click="AddGate" Tag="{x:Static models:GateType.RSFlipFlop}"/>
+                        <MenuItem Header="T-Flipflop (Stromstoßrelais)" Click="AddGate" Tag="{x:Static models:GateType.TFlipFlop}"/>
+                        <MenuItem Header="Zeitfunktionen">
+                            <MenuItem Header="Einschaltverzögerung" Click="AddGate" Tag="{x:Static models:GateType.DelayOn}"/>
+                            <MenuItem Header="Ausschaltverzögerung" Click="AddGate" Tag="{x:Static models:GateType.DelayOff}"/>
+                            <MenuItem Header="Ein-/Ausschaltverzögerung" Click="AddGate" Tag="{x:Static models:GateType.DelayOnOff}"/>
+                            <MenuItem Header="Speichernde Einschaltverzögerung" Click="AddGate" Tag="{x:Static models:GateType.DelayStoreOn}"/>
+                            <MenuItem Header="Wischrelais (Impuls)" Click="AddGate" Tag="{x:Static models:GateType.DelayPulse}"/>
+                            <MenuItem Header="Flankengetriggertes Wischrelais" Click="AddGate" Tag="{x:Static models:GateType.DelayTriggerPulse}"/>
+                            <MenuItem Header="Treppenlicht" Click="AddGate" Tag="{x:Static models:GateType.DelayStairLight}"/>
+                        </MenuItem>
+                        <MenuItem Header="Modus-Schalter (MDS, Hand/Auto)" Click="AddGate" Tag="{x:Static models:GateType.Mds}"/>
                     </ContextMenu>
                 </ToggleButton.ContextMenu>
                 <Viewbox Stretch="Uniform">

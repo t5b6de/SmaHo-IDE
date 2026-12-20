@@ -1,0 +1,35 @@
+﻿using SmaHo_C_IDE.Models;
+
+namespace SmaHo_C_IDE.Helper
+{
+    /// <summary>
+    /// Anzeigenamen der Gattertypen (Menü, Statusleiste, Dialogtitel).
+    /// </summary>
+    public static class GateTypeInfo
+    {
+        public static string GetDisplayName(GateType type) => type switch
+        {
+            GateType.DIn => "Eingang",
+            GateType.DOut => "Ausgang",
+            GateType.VIn => "Virtueller Eingang",
+            GateType.VOut => "Virtueller Ausgang",
+            GateType.And => "AND",
+            GateType.Nand => "NAND",
+            GateType.Or => "OR",
+            GateType.Nor => "NOR",
+            GateType.Xor => "XOR",
+            GateType.Not => "NOT",
+            GateType.RSFlipFlop => "RS-Flipflop (Selbsthaltung)",
+            GateType.TFlipFlop => "T-Flipflop (Stromstoßrelais)",
+            GateType.Mds => "Modus-Schalter (Hand/Auto)",
+            GateType.DelayOn => "Einschaltverzögerung",
+            GateType.DelayOff => "Ausschaltverzögerung",
+            GateType.DelayOnOff => "Ein-/Ausschaltverzögerung",
+            GateType.DelayStoreOn => "Speichernde Einschaltverzögerung",
+            GateType.DelayPulse => "Wischrelais (Impuls)",
+            GateType.DelayTriggerPulse => "Flankengetriggertes Wischrelais",
+            GateType.DelayStairLight => "Treppenlicht",
+            _ => type.ToString(),
+        };
+    }
+}

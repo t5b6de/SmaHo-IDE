@@ -1,0 +1,48 @@
+﻿<local:LogicGateBaseControl x:Class="SmaHo_C_IDE.Views.Controls.MdsGateControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="clr-namespace:SmaHo_C_IDE.Views.Controls"
+             mc:Ignorable="d"
+             Height="103" Width="80"
+             ToolTip="Modus-Schalter (Hand/Auto)&#x0a;In: Signal (nur im Modus AUTO an Out)&#x0a;+ / −: Flanke schaltet Modus AUTO → EIN → AUS&#x0a;Off / On: Modus AUS bzw. EIN aktiv">
+    <Canvas>
+        <!-- Rechteck-Gatterkörper -->
+        <Rectangle Width="60" Height="90"
+                   Fill="#FFE2F2D8"
+                   Stroke="Black" StrokeThickness="2"
+                   RadiusX="4" RadiusY="4"
+                   Canvas.Left="10" Canvas.Top="0" />
+
+        <!-- Eingänge: Pin 0 = In, Pin 1 = Modus +, Pin 2 = Modus − -->
+        <Line Name="In1" X1="0" Y1="15" X2="10" Y2="15" Stroke="Black" StrokeThickness="2"/>
+        <Line Name="In2" X1="0" Y1="55" X2="10" Y2="55" Stroke="Black" StrokeThickness="2"/>
+        <Line Name="In3" X1="0" Y1="75" X2="10" Y2="75" Stroke="Black" StrokeThickness="2"/>
+
+        <!-- Ausgänge: 0 = Out, 1 = Off, 2 = On -->
+        <Line Name="Out1" X1="70" Y1="15" X2="80" Y2="15" Stroke="Black" StrokeThickness="2"/>
+        <Line Name="Out2" X1="70" Y1="55" X2="80" Y2="55" Stroke="Black" StrokeThickness="2"/>
+        <Line Name="Out3" X1="70" Y1="75" X2="80" Y2="75" Stroke="Black" StrokeThickness="2"/>
+
+        <!-- Pinbeschriftung -->
+        <TextBlock Text="In" FontSize="9" Canvas.Left="13" Canvas.Top="8" />
+        <TextBlock Text="+" FontSize="9" Canvas.Left="13" Canvas.Top="48" />
+        <TextBlock Text="−" FontSize="9" Canvas.Left="13" Canvas.Top="68" />
+        <TextBlock Text="Out" FontSize="9" Canvas.Left="10" Canvas.Top="8" Width="57" TextAlignment="Right" />
+        <TextBlock Text="Off" FontSize="9" Canvas.Left="10" Canvas.Top="48" Width="57" TextAlignment="Right" />
+        <TextBlock Text="On" FontSize="9" Canvas.Left="10" Canvas.Top="68" Width="57" TextAlignment="Right" />
+
+        <!-- Symbol -->
+        <TextBlock Text="MDS"
+                   FontWeight="Bold"
+                   FontSize="14"
+                   Canvas.Left="13" Canvas.Top="24"
+                   TextAlignment="Center" Width="54" />
+
+        <TextBlock Text="{Binding Model.Id, StringFormat='M{0}'}"
+                   FontSize="10"
+                   Canvas.Left="10" Canvas.Top="88"
+                   TextAlignment="Left" Width="60" />
+    </Canvas>
+</local:LogicGateBaseControl>

@@ -6,6 +6,7 @@ using SmaHo_C_IDE.ViewModels;
 using SmaHo_C_IDE.ViewModels.Routing;
 using SmaHo_C_IDE.Views.Controls;
 using SmaHo_C_IDE.Views.Controls.Routing;
+using SmaHo_C_IDE.Views.Dialogs;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Windows;
@@ -343,6 +344,7 @@ namespace SmaHo_C_IDE.Application
 
             control.EditState = EditState;
             control.DeletionRequested += GateDeletionHandler;
+            control.SettingsRequested += GateSettingsHandler;
 
             _gateViewModels.Add(control.ViewModel);
             _canvas.Children.Add(control);
@@ -605,8 +607,20 @@ namespace SmaHo_C_IDE.Application
                 _netManager.ClearSegmentHighlight();
         }
 
+        private void GateSettingsHandler(LogicGateBaseControl sender, LogicGateBaseViewModel viewModel)
+        {
+            // TODO Undo/Redo: Übernahme der Einstellungen als Kommando kapseln.
+            if (GateSettingsDialog.ShowFor(viewModel, Window.GetWindow(_canvas)))
+            {
+                GraphChanged?.Invoke();
+                StatusChanged?.Invoke("Gattereinstellungen übernommen.", StatusSeverity.Info);
+            }
+        }
+
         private void GateDeletionHandler(LogicGateBaseControl sender, LogicGateBaseViewModel viewModel)
         {
+            sender.DeletionRequested -= GateDeletionHandler;
+            sender.SettingsRequested -= GateSettingsHandler;
             _canvas.Children.Remove(sender);
             _gateViewModels.Remove(viewModel);
             StatusChanged?.Invoke("Gatter gelöscht.", StatusSeverity.Info);

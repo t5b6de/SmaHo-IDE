@@ -29,6 +29,12 @@ namespace SmaHo_C_IDE.Views.Controls
 
         public event GateDeletionRequestedEventHandler? DeletionRequested;
 
+        /// <summary>
+        /// Wird bei Doppelklick im Auswahlmodus ausgelöst, sofern das Gatter Einstellungen besitzt.
+        /// Das Öffnen des Dialogs übernimmt der Besitzer (<c>EditorPage</c>).
+        /// </summary>
+        public event GateSettingsRequestedEventHandler? SettingsRequested;
+
         public LogicGateBaseControl(LogicGateBaseViewModel model, int inCount, int outCount)
         {
 
@@ -49,6 +55,14 @@ namespace SmaHo_C_IDE.Views.Controls
 
             if (EditState.EditMode == Services.EditMode.Select)
             {
+                if (e.ClickCount >= 2 && ViewModel.HasSettings)
+                {
+                    EndDrag();
+                    SettingsRequested?.Invoke(this, ViewModel);
+                    e.Handled = true;
+                    return;
+                }
+
                 IsDragging = true;
                 _DragOffset = e.GetPosition(this);
 
@@ -101,11 +115,16 @@ namespace SmaHo_C_IDE.Views.Controls
 
             if (EditState.EditMode == Services.EditMode.Select)
             {
-                if (IsDragging)
-                {
-                    IsDragging = false;
-                    this.ReleaseMouseCapture();
-                }
+                EndDrag();
+            }
+        }
+
+        private void EndDrag()
+        {
+            if (IsDragging)
+            {
+                IsDragging = false;
+                this.ReleaseMouseCapture();
             }
         }
 
