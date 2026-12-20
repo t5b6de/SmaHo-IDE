@@ -93,6 +93,20 @@ namespace SmaHo_C_IDE.Application
             out string statusMessage,
             out StatusSeverity severity)
         {
+            return TryConnect(start, end, null, out statusMessage, out severity);
+        }
+
+        /// <summary>
+        /// Verbindet zwei Anschlusspunkte. Mit <paramref name="manualRoute"/> wird die vom Benutzer per Klick
+        /// gezeichnete Linienführung (Start, Ecken, Ziel) übernommen, sonst automatisch geroutet.
+        /// </summary>
+        public bool TryConnect(
+            PreConnectedEndpoint start,
+            PreConnectedEndpoint end,
+            IReadOnlyList<Point>? manualRoute,
+            out string statusMessage,
+            out StatusSeverity severity)
+        {
             if (!CanConnect(start, end, out bool hasFeedbackWarning, out string reason))
             {
                 statusMessage = reason;
@@ -132,7 +146,7 @@ namespace SmaHo_C_IDE.Application
                 targetNet.AddNode(nodeB);
             }
 
-            targetNet.AddSegment(new NetSegment(nodeA, nodeB));
+            AddRoutedSegment(targetNet, nodeA, nodeB, manualRoute);
             RebuildOwnershipAndGraphState();
 
             if (hasFeedbackWarning)
@@ -317,6 +331,156 @@ namespace SmaHo_C_IDE.Application
                 prevNet.UpdateVisualStyle();
                 _highlightedSegment = null;
             }
+        }
+
+        /// <summary>
+        /// Berechnet die Vorschau-Linienführung für eine Verbindung, die gerade gezogen wird.
+        /// </summary>
+        public List<Point> PreviewRoute(PreConnectedEndpoint start, Point endPoint, PreConnectedEndpoint? endTarget)
+        {
+            return OrthogonalRouter.Route(
+                start.SnapPoint,
+                GetRouteHint(start),
+                endTarget?.SnapPoint ?? endPoint,
+                endTarget != null ? GetRouteHint(endTarget) : RouteEndHint.Free,
+                AllWirePoints());
+        }
+
+        /// <summary>
+        /// Rechtwinkliges Teilstück (max. eine Ecke) für das Zeichnen per Klick vom letzten Eckpunkt zur Maus bzw. zum Ziel.
+        /// </summary>
+        public List<Point> PreviewElbow(Point from, LegOrientation? preferredFirst, Point to, PreConnectedEndpoint? endTarget)
+        {
+            return OrthogonalRouter.RouteElbow(
+                from,
+                preferredFirst,
+                endTarget?.SnapPoint ?? to,
+                endTarget != null ? GetRouteHint(endTarget) : RouteEndHint.Free,
+                AllWirePoints());
+        }
+
+        /// <summary>
+        /// Fügt ein neues, überlappungsfrei geroutetes Segment zwischen zwei Knoten ein.
+        /// Lässt sich eine Überdeckung mit einer bereits am Knoten angeschlossenen Leitung nicht vermeiden
+        /// (z. B. zweite Leitung vom selben Pin), wird der Abzweig an den tatsächlichen Trennpunkt verlegt,
+        /// sodass dort ein sichtbarer Verbindungspunkt entsteht.
+        /// </summary>
+        private void AddRoutedSegment(MultiPolylineConnector net, NetNode nodeA, NetNode nodeB, IReadOnlyList<Point>? manualRoute)
+        {
+            var route = manualRoute is { Count: >= 2 }
+                ? FitRouteToNodes(manualRoute, nodeA.Position, nodeB.Position)
+                : OrthogonalRouter.Route(
+                    nodeA.Position,
+                    GetRouteHint(nodeA),
+                    nodeB.Position,
+                    GetRouteHint(nodeB),
+                    AllWirePoints());
+
+            (nodeA, route) = ReattachAtDivergence(net, nodeA, route);
+            route.Reverse();
+            (nodeB, route) = ReattachAtDivergence(net, nodeB, route);
+            route.Reverse();
+
+            if (!ReferenceEquals(nodeA, nodeB) && !net.HasDirectSegment(nodeA, nodeB))
+            {
+                net.AddSegment(new NetSegment(nodeA, nodeB, route));
+            }
+
+            // Ggf. überflüssig gewordene Durchgangs-Knoten (Grad 2) wieder entfernen
+            net.PruneJunctions();
+        }
+
+        private (NetNode Node, List<Point> Route) ReattachAtDivergence(MultiPolylineConnector net, NetNode node, List<Point> route)
+        {
+            for (int guard = 0; guard < 32; guard++)
+            {
+                NetSegment? bestSeg = null;
+                double bestShared = OrthogonalRouter.Epsilon;
+
+                foreach (var seg in net.GetIncidentSegments(node))
+                {
+                    double shared = OrthogonalRouter.SharedPrefixLength(route, seg.GetPointsFrom(node));
+                    if (shared > bestShared)
+                    {
+                        bestShared = shared;
+                        bestSeg = seg;
+                    }
+                }
+
+                if (bestSeg == null)
+                    break;
+
+                // Neue Leitung würde vollständig auf der bestehenden liegen -> nichts umzuhängen
+                if (bestShared >= OrthogonalRouter.Length(route) - OrthogonalRouter.Epsilon)
+                    break;
+
+                var segPoints = bestSeg.GetPointsFrom(node);
+                NetNode newNode;
+                if (bestShared >= OrthogonalRouter.Length(segPoints) - OrthogonalRouter.Epsilon)
+                {
+                    newNode = bestSeg.GetOther(node);
+                }
+                else
+                {
+                    var splitPoint = OrthogonalRouter.PointAtDistance(segPoints, bestShared);
+                    newNode = net.SplitSegment(bestSeg, splitPoint);
+                }
+
+                route = OrthogonalRouter.TrimStart(route, bestShared);
+                route[0] = newNode.Position;
+                node = newNode;
+            }
+
+            return (node, route);
+        }
+
+        /// <summary>
+        /// Setzt Start/Ende einer manuell gezeichneten Route auf die tatsächlichen Knotenpositionen
+        /// (z. B. nach Einrasten auf einen nahen Verbindungspunkt) und hält die Führung dabei orthogonal.
+        /// </summary>
+        private static List<Point> FitRouteToNodes(IReadOnlyList<Point> manualRoute, Point start, Point end)
+        {
+            var route = new List<Point>(manualRoute);
+            OrthogonalRouter.Simplify(route);
+
+            ReplaceEndpointOrthogonally(route, start);
+            route.Reverse();
+            ReplaceEndpointOrthogonally(route, end);
+            route.Reverse();
+
+            OrthogonalRouter.Simplify(route);
+            return route;
+        }
+
+        private static void ReplaceEndpointOrthogonally(List<Point> route, Point newPos)
+        {
+            if ((route[0] - newPos).Length <= OrthogonalRouter.Epsilon)
+            {
+                route[0] = newPos;
+                return;
+            }
+
+            route[0] = newPos;
+            Point next = route[1];
+            bool orthogonal = Math.Abs(next.X - newPos.X) < OrthogonalRouter.Epsilon
+                || Math.Abs(next.Y - newPos.Y) < OrthogonalRouter.Epsilon;
+            if (!orthogonal)
+                route.Insert(1, new Point(next.X, newPos.Y));
+        }
+
+        private IEnumerable<IReadOnlyList<Point>> AllWirePoints()
+        {
+            return _nets.SelectMany(n => n.Segments).Select(s => s.Points).ToList();
+        }
+
+        private static RouteEndHint GetRouteHint(NetNode node)
+        {
+            return node is PinNetNode pin ? RouteEndHint.ForPin(pin.IsOutput) : RouteEndHint.Free;
+        }
+
+        private static RouteEndHint GetRouteHint(PreConnectedEndpoint ep)
+        {
+            return ep.Kind == EndpointKind.Pin ? RouteEndHint.ForPin(ep.IsOutput) : RouteEndHint.Free;
         }
 
         private (MultiPolylineConnector? Net, NetNode Node) MaterializeNode(PreConnectedEndpoint ep)

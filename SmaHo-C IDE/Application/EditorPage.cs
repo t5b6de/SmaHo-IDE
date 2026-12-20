@@ -39,16 +39,21 @@ namespace SmaHo_C_IDE.Application
         private readonly NetGraphManager _netManager;
         private readonly Canvas _canvas;
 
+        private const double cClickTolerance = 4.0;
+
         private bool _isDraggingWire;
         private PreConnectedEndpoint? _dragStartTarget;
+        private Point _wireMouseDownPos;
+
+        // Zeichnen per Klick (KiCad-/Eagle-Stil): Klick setzt Ecke, Doppelklick auf Ziel beendet
+        private bool _isClickRouting;
+        private readonly List<Point> _wirePoints = [];
+        private readonly Stack<int> _wireCornerHistory = new();
         private JunctionNetNode? _draggingJunction;
 
-        private NetSegment? _draggingSegment;
-        private MultiPolylineConnector? _draggingSegmentNet;
-        private int _draggingSubIndex;
-        private bool _draggingSubIsHorizontal;
+        private SegmentDragSession? _segmentDrag;
 
-        private readonly Line _temporaryLine;
+        private readonly Polyline _temporaryLine;
         private readonly Ellipse _snapIndicator;
 
         public IReadOnlyList<GateConnectionModel> LogicalConnections => _netManager.LogicalConnections;
@@ -75,7 +80,7 @@ namespace SmaHo_C_IDE.Application
 
             _gateViewModels.CollectionChanged += GateViewModels_CollectionChanged;
 
-            _temporaryLine = new Line
+            _temporaryLine = new Polyline
             {
                 StrokeThickness = 2,
                 Stroke = Brushes.DodgerBlue,
@@ -105,7 +110,13 @@ namespace SmaHo_C_IDE.Application
                 _canvas.Children.Remove(_temporaryLine);
                 _isDraggingWire = false;
                 _dragStartTarget = null;
+                if (_canvas.IsMouseCaptured)
+                    _canvas.ReleaseMouseCapture();
             }
+
+            _isClickRouting = false;
+            _wirePoints.Clear();
+            _wireCornerHistory.Clear();
 
             if (_draggingJunction != null)
             {
@@ -114,11 +125,10 @@ namespace SmaHo_C_IDE.Application
                     _canvas.ReleaseMouseCapture();
             }
 
-            if (_draggingSegment != null)
+            if (_segmentDrag != null)
             {
-                _draggingSegment.EndSubSegmentDrag();
-                _draggingSegment = null;
-                _draggingSegmentNet = null;
+                _segmentDrag.End();
+                _segmentDrag = null;
                 if (_canvas.IsMouseCaptured)
                     _canvas.ReleaseMouseCapture();
             }
@@ -130,7 +140,7 @@ namespace SmaHo_C_IDE.Application
 
         public bool CancelActiveOperation()
         {
-            bool hadOperation = _isDraggingWire || _draggingJunction != null || _draggingSegment != null;
+            bool hadOperation = _isDraggingWire || _draggingJunction != null || _segmentDrag != null;
             ClearTransientVisuals();
             if (hadOperation)
                 StatusChanged?.Invoke("Aktion abgebrochen.", StatusSeverity.Info);
@@ -170,7 +180,18 @@ namespace SmaHo_C_IDE.Application
                     break;
 
                 case EditMode.Connect:
-                    HandleStartWireDrag(pos);
+                    if (_isClickRouting)
+                    {
+                        if (e.ClickCount >= 2)
+                            FinishClickRouting(pos);
+                        else
+                            AddClickCorner(pos);
+                    }
+                    else if (e.ClickCount < 2)
+                    {
+                        // Doppelklick nach abgeschlossener Verbindung startet keine neue Leitung
+                        HandleStartWireDrag(pos);
+                    }
                     break;
 
                 case EditMode.Remove:
@@ -199,9 +220,9 @@ namespace SmaHo_C_IDE.Application
                     return;
                 }
 
-                if (_draggingSegment != null)
+                if (_segmentDrag != null)
                 {
-                    _draggingSegment.MoveSubSegment(_draggingSubIndex, _draggingSubIsHorizontal, pos);
+                    _segmentDrag.Move(pos);
                     return;
                 }
 
@@ -238,11 +259,10 @@ namespace SmaHo_C_IDE.Application
                 return;
             }
 
-            if (_draggingSegment != null)
+            if (_segmentDrag != null)
             {
-                _draggingSegment.EndSubSegmentDrag();
-                _draggingSegment = null;
-                _draggingSegmentNet = null;
+                _segmentDrag.End();
+                _segmentDrag = null;
                 _netManager.ClearSegmentHighlight();
                 _canvas.Cursor = null;
                 if (_canvas.IsMouseCaptured)
@@ -251,10 +271,23 @@ namespace SmaHo_C_IDE.Application
                 return;
             }
 
-            if (!_isDraggingWire)
+            if (!_isDraggingWire || _isClickRouting)
                 return;
 
             var endPos = e.GetPosition(_canvas);
+
+            // Nur geklickt (nicht gezogen) -> Zeichnen per Klick beginnen
+            if ((endPos - _wireMouseDownPos).Length < cClickTolerance)
+            {
+                _isClickRouting = true;
+                if (_canvas.IsMouseCaptured)
+                    _canvas.ReleaseMouseCapture();
+                StatusChanged?.Invoke(
+                    "Leitung zeichnen: Klick setzt Ecke, Doppelklick auf Pin/Knoten/Leitung beendet, Rücktaste entfernt letzte Ecke, Esc/Rechtsklick bricht ab.",
+                    StatusSeverity.Info);
+                return;
+            }
+
             var endTarget = _netManager.FindConnectTarget(endPos, _gateViewModels, cAnchorHitRadius, cWireHitRadius);
             var startTarget = _dragStartTarget;
 
@@ -294,7 +327,7 @@ namespace SmaHo_C_IDE.Application
 
         private void CanvasOnMouseLeave(object sender, MouseEventArgs e)
         {
-            if (!_isDraggingWire && _draggingJunction == null && _draggingSegment == null)
+            if (!_isDraggingWire && _draggingJunction == null && _segmentDrag == null)
             {
                 _snapIndicator.Visibility = Visibility.Collapsed;
                 _netManager.ClearSegmentHighlight();
@@ -330,11 +363,12 @@ namespace SmaHo_C_IDE.Application
 
             _dragStartTarget = startTarget;
             _isDraggingWire = true;
+            _wireMouseDownPos = pos;
+            _wirePoints.Clear();
+            _wirePoints.Add(startTarget.SnapPoint);
+            _wireCornerHistory.Clear();
 
-            _temporaryLine.X1 = startTarget.SnapPoint.X;
-            _temporaryLine.Y1 = startTarget.SnapPoint.Y;
-            _temporaryLine.X2 = startTarget.SnapPoint.X;
-            _temporaryLine.Y2 = startTarget.SnapPoint.Y;
+            _temporaryLine.Points = [startTarget.SnapPoint, startTarget.SnapPoint];
             _temporaryLine.Stroke = Brushes.DodgerBlue;
 
             if (!_canvas.Children.Contains(_temporaryLine))
@@ -370,11 +404,9 @@ namespace SmaHo_C_IDE.Application
             var segHit = _netManager.FindNearestSegment(pos, cWireHitRadius);
             if (segHit != null)
             {
-                _draggingSegment = segHit.Value.Segment;
-                _draggingSegmentNet = segHit.Value.Net;
-                (_draggingSubIndex, _draggingSubIsHorizontal) = _draggingSegment.BeginSubSegmentDrag(segHit.Value.SubSegmentIndex);
-                _netManager.SetSegmentHighlight(_draggingSegmentNet, _draggingSegment, Brushes.DodgerBlue);
-                _canvas.Cursor = _draggingSubIsHorizontal ? Cursors.SizeNS : Cursors.SizeWE;
+                _segmentDrag = SegmentDragSession.Begin(segHit.Value.Net, segHit.Value.Segment, segHit.Value.SubSegmentIndex);
+                _netManager.SetSegmentHighlight(_segmentDrag.Net, _segmentDrag.Segment, Brushes.DodgerBlue);
+                _canvas.Cursor = _segmentDrag.IsHorizontal ? Cursors.SizeNS : Cursors.SizeWE;
                 _canvas.CaptureMouse();
             }
         }
@@ -434,8 +466,7 @@ namespace SmaHo_C_IDE.Application
             {
                 if (target != null)
                 {
-                    _temporaryLine.X2 = target.SnapPoint.X;
-                    _temporaryLine.Y2 = target.SnapPoint.Y;
+                    _temporaryLine.Points = new PointCollection(BuildPendingRoute(pos, target));
 
                     bool valid = _netManager.CanConnect(_dragStartTarget, target, out bool hasFeedback, out string msg);
                     Brush previewBrush = !valid
@@ -449,8 +480,7 @@ namespace SmaHo_C_IDE.Application
                 }
                 else
                 {
-                    _temporaryLine.X2 = pos.X;
-                    _temporaryLine.Y2 = pos.Y;
+                    _temporaryLine.Points = new PointCollection(BuildPendingRoute(pos, null));
                     _temporaryLine.Stroke = Brushes.DodgerBlue;
                     _snapIndicator.Visibility = Visibility.Collapsed;
                     _netManager.ClearSegmentHighlight();
@@ -469,6 +499,94 @@ namespace SmaHo_C_IDE.Application
                     _netManager.ClearSegmentHighlight();
                 }
             }
+        }
+
+        /// <summary>
+        /// Vorschau-/Endroute: im Ziehen-Modus automatisch geroutet, im Klick-Modus die gesetzten Ecken
+        /// plus ein rechtwinkliges Teilstück zur aktuellen Mausposition bzw. zum Ziel.
+        /// </summary>
+        private List<Point> BuildPendingRoute(Point pos, PreConnectedEndpoint? target)
+        {
+            if (!_isClickRouting || _dragStartTarget == null || _wirePoints.Count == 0)
+                return _netManager.PreviewRoute(_dragStartTarget!, pos, target);
+
+            LegOrientation? preferredFirst;
+            if (_wirePoints.Count == 1)
+            {
+                // Pins werden waagerecht verlassen; an Leitungen/Knoten entscheidet der Router
+                preferredFirst = _dragStartTarget.Kind == EndpointKind.Pin ? LegOrientation.Horizontal : null;
+            }
+            else
+            {
+                // Nach einer Ecke rechtwinklig weiterzeichnen
+                var lastLeg = OrthogonalRouter.GetEndOrientation(_wirePoints, fromEnd: true);
+                preferredFirst = lastLeg switch
+                {
+                    LegOrientation.Horizontal => LegOrientation.Vertical,
+                    LegOrientation.Vertical => LegOrientation.Horizontal,
+                    _ => null
+                };
+            }
+
+            var elbow = _netManager.PreviewElbow(_wirePoints[^1], preferredFirst, pos, target);
+            var route = new List<Point>(_wirePoints);
+            route.AddRange(elbow.Skip(1));
+            return route;
+        }
+
+        private void AddClickCorner(Point pos)
+        {
+            var target = _netManager.FindConnectTarget(pos, _gateViewModels, cAnchorHitRadius, cWireHitRadius);
+            var route = BuildPendingRoute(pos, target);
+
+            _wireCornerHistory.Push(_wirePoints.Count);
+            _wirePoints.Clear();
+            _wirePoints.AddRange(route);
+            OrthogonalRouter.Simplify(_wirePoints);
+
+            _temporaryLine.Points = new PointCollection(_wirePoints);
+        }
+
+        /// <summary>
+        /// Entfernt die zuletzt per Klick gesetzte Ecke (Rücktaste).
+        /// </summary>
+        public bool RemoveLastCorner()
+        {
+            if (!_isClickRouting || _wireCornerHistory.Count == 0)
+                return false;
+
+            int count = Math.Max(1, _wireCornerHistory.Pop());
+            if (count < _wirePoints.Count)
+                _wirePoints.RemoveRange(count, _wirePoints.Count - count);
+
+            _temporaryLine.Points = new PointCollection(_wirePoints);
+            StatusChanged?.Invoke("Letzte Ecke entfernt.", StatusSeverity.Info);
+            return true;
+        }
+
+        private void FinishClickRouting(Point pos)
+        {
+            var endTarget = _netManager.FindConnectTarget(pos, _gateViewModels, cAnchorHitRadius, cWireHitRadius);
+            if (endTarget == null || _dragStartTarget == null)
+            {
+                StatusChanged?.Invoke("Zum Beenden doppelt auf einen Pin, Knotenpunkt oder eine Leitung klicken.", StatusSeverity.Info);
+                return;
+            }
+
+            // Der erste Klick des Doppelklicks hat bereits eine Ecke am Ziel gesetzt -> Route bis zum Ziel vervollständigen
+            var route = BuildPendingRoute(pos, endTarget);
+            route[^1] = endTarget.SnapPoint;
+
+            if (!_netManager.TryConnect(_dragStartTarget, endTarget, route, out string msg, out StatusSeverity severity))
+            {
+                // Ungültiges Ziel: Zeichnen fortsetzen, damit ein anderes Ziel gewählt werden kann
+                StatusChanged?.Invoke(msg, severity);
+                return;
+            }
+
+            ClearTransientVisuals();
+            GraphChanged?.Invoke();
+            StatusChanged?.Invoke(msg, severity);
         }
 
         private void ShowSnapIndicator(Point center, Brush stroke)

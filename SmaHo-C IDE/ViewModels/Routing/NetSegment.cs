@@ -18,8 +18,16 @@ namespace SmaHo_C_IDE.ViewModels.Routing
 
         private List<Point> _points;
         private bool _hasCustomRoute;
+        private LegOrientation _startOrientation = LegOrientation.Horizontal;
+        private LegOrientation _endOrientation = LegOrientation.Horizontal;
 
         public IReadOnlyList<Point> Points => _points;
+
+        /// <summary>Ausrichtung der Teillinie an <see cref="NodeA"/>.</summary>
+        public LegOrientation StartOrientation => _startOrientation;
+
+        /// <summary>Ausrichtung der Teillinie an <see cref="NodeB"/>.</summary>
+        public LegOrientation EndOrientation => _endOrientation;
 
         public NetSegment(NetNode nodeA, NetNode nodeB)
         {
@@ -29,6 +37,61 @@ namespace SmaHo_C_IDE.ViewModels.Routing
 
             NodeA.PropertyChanged += OnEndpointChanged;
             NodeB.PropertyChanged += OnEndpointChanged;
+        }
+
+        /// <summary>
+        /// Erstellt ein Segment mit vorgegebener Linienführung (z. B. vom Router oder beim Teilen/Zusammenfügen
+        /// bestehender Leitungen, damit die sichtbare Geometrie erhalten bleibt).
+        /// Die Ausrichtungen an den Enden werden aus der Linienführung abgeleitet und bei späteren
+        /// Knotenbewegungen beibehalten.
+        /// </summary>
+        public NetSegment(NetNode nodeA, NetNode nodeB, IReadOnlyList<Point> points)
+        {
+            NodeA = nodeA;
+            NodeB = nodeB;
+
+            _points = points.Count >= 2 ? [.. points] : [nodeA.Position, nodeB.Position];
+            _points[0] = nodeA.Position;
+            _points[^1] = nodeB.Position;
+            OrthogonalRouter.Simplify(_points);
+            UpdateOrientationsFromPoints();
+            _hasCustomRoute = !OrthogonalRouter.AreEqual(_points, BuildOrthogonalPoints(nodeA.Position, nodeB.Position));
+
+            NodeA.PropertyChanged += OnEndpointChanged;
+            NodeB.PropertyChanged += OnEndpointChanged;
+        }
+
+        /// <summary>
+        /// Liefert die Stützpunkte ausgehend vom angegebenen Endknoten.
+        /// </summary>
+        public List<Point> GetPointsFrom(NetNode node)
+        {
+            var pts = new List<Point>(_points);
+            if (ReferenceEquals(node, NodeB))
+                pts.Reverse();
+            else if (!ReferenceEquals(node, NodeA))
+                throw new ArgumentException("Knoten gehört nicht zu diesem Segment.", nameof(node));
+            return pts;
+        }
+
+        /// <summary>
+        /// Teilt die Linienführung an einem Punkt auf der Polyline in zwei Teile (NodeA -> Punkt, Punkt -> NodeB),
+        /// ohne die sichtbare Geometrie zu verändern.
+        /// </summary>
+        public (List<Point> First, List<Point> Second) SplitPointsAt(Point splitPoint)
+        {
+            var (_, closest, subIndex, _) = HitTest(splitPoint);
+
+            var first = new List<Point>();
+            for (int i = 0; i <= subIndex; i++)
+                first.Add(_points[i]);
+            first.Add(closest);
+
+            var second = new List<Point> { closest };
+            for (int i = subIndex + 1; i < _points.Count; i++)
+                second.Add(_points[i]);
+
+            return (first, second);
         }
 
         public bool Connects(NetNode node) => ReferenceEquals(NodeA, node) || ReferenceEquals(NodeB, node);
@@ -111,6 +174,33 @@ namespace SmaHo_C_IDE.ViewModels.Routing
         /// </summary>
         public void MoveSubSegment(int activeIndex, bool isHorizontal, Point targetPoint)
         {
+            double coordinate = ResolveDragCoordinate(isHorizontal, targetPoint, startSlides: false, endSlides: false);
+            SetSubSegmentCoordinate(activeIndex, isHorizontal, coordinate);
+        }
+
+        /// <summary>
+        /// Ermittelt die Zielkoordinate (Y bei waagerechter, X bei senkrechter Teillinie) inkl. Einrasten
+        /// auf die Achse feststehender Endpunkte. Mitlaufende Endpunkte (verschobene Verbindungspunkte) werden
+        /// beim Einrasten ignoriert.
+        /// </summary>
+        public double ResolveDragCoordinate(bool isHorizontal, Point targetPoint, bool startSlides, bool endSlides)
+        {
+            double value = isHorizontal ? targetPoint.Y : targetPoint.X;
+            double refA = isHorizontal ? _points[0].Y : _points[0].X;
+            double refB = isHorizontal ? _points[^1].Y : _points[^1].X;
+
+            if (!startSlides && Math.Abs(value - refA) <= SnapAlignmentTolerance)
+                return refA;
+            if (!endSlides && Math.Abs(value - refB) <= SnapAlignmentTolerance)
+                return refB;
+            return value;
+        }
+
+        /// <summary>
+        /// Setzt die aktive (innere) Teillinie auf die angegebene Koordinate.
+        /// </summary>
+        public void SetSubSegmentCoordinate(int activeIndex, bool isHorizontal, double coordinate)
+        {
             if (activeIndex <= 0 || activeIndex >= _points.Count - 2)
                 return;
 
@@ -119,17 +209,35 @@ namespace SmaHo_C_IDE.ViewModels.Routing
 
             if (isHorizontal)
             {
-                double newY = SnapCoordinate(targetPoint.Y, _points[0].Y, _points[^1].Y);
-                _points[activeIndex] = new Point(pA.X, newY);
-                _points[activeIndex + 1] = new Point(pB.X, newY);
+                _points[activeIndex] = new Point(pA.X, coordinate);
+                _points[activeIndex + 1] = new Point(pB.X, coordinate);
             }
             else
             {
-                double newX = SnapCoordinate(targetPoint.X, _points[0].X, _points[^1].X);
-                _points[activeIndex] = new Point(newX, pA.Y);
-                _points[activeIndex + 1] = new Point(newX, pB.Y);
+                _points[activeIndex] = new Point(coordinate, pA.Y);
+                _points[activeIndex + 1] = new Point(coordinate, pB.Y);
             }
 
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Points)));
+        }
+
+        /// <summary>
+        /// Fixiert die aktuelle Linienführung: bei Knotenbewegungen werden nur noch die angrenzenden
+        /// Stützpunkte nachgeführt, statt die Leitung komplett neu zu routen.
+        /// </summary>
+        public void FreezeRoute()
+        {
+            if (_points.Count > 2)
+                _hasCustomRoute = true;
+        }
+
+        /// <summary>
+        /// Bereinigt die Linienführung (deckungsgleiche/kollineare Punkte) und aktualisiert die End-Ausrichtungen.
+        /// </summary>
+        public void NormalizeRoute()
+        {
+            OrthogonalRouter.Simplify(_points);
+            UpdateOrientationsFromPoints();
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Points)));
         }
 
@@ -138,72 +246,18 @@ namespace SmaHo_C_IDE.ViewModels.Routing
         /// </summary>
         public void EndSubSegmentDrag()
         {
-            SimplifyOrthogonalPoints();
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Points)));
+            NormalizeRoute();
         }
 
-        private void SimplifyOrthogonalPoints()
+        private List<Point> BuildOrthogonalPoints(Point start, Point end)
         {
-            if (_points.Count <= 2)
-                return;
-
-            // Deckungsgleiche Punkte zusammenfassen (Endpunkte bleiben erhalten)
-            for (int i = _points.Count - 2; i >= 1; i--)
-            {
-                if ((_points[i] - _points[i + 1]).Length < 1.0 || (_points[i] - _points[i - 1]).Length < 1.0)
-                {
-                    _points.RemoveAt(i);
-                }
-            }
-
-            // Kollineare Zwischenpunkte entfernen
-            bool removed;
-            do
-            {
-                removed = false;
-                for (int i = 1; i < _points.Count - 1; i++)
-                {
-                    Point prev = _points[i - 1];
-                    Point curr = _points[i];
-                    Point next = _points[i + 1];
-
-                    bool sameX = Math.Abs(prev.X - curr.X) < 0.5 && Math.Abs(curr.X - next.X) < 0.5;
-                    bool sameY = Math.Abs(prev.Y - curr.Y) < 0.5 && Math.Abs(curr.Y - next.Y) < 0.5;
-
-                    if (sameX || sameY)
-                    {
-                        _points.RemoveAt(i);
-                        removed = true;
-                        break;
-                    }
-                }
-            } while (removed && _points.Count > 2);
+            return OrthogonalRouter.Build(start, end, _startOrientation, _endOrientation);
         }
 
-        private static double SnapCoordinate(double value, double refA, double refB)
+        private void UpdateOrientationsFromPoints()
         {
-            if (Math.Abs(value - refA) <= SnapAlignmentTolerance)
-                return refA;
-            if (Math.Abs(value - refB) <= SnapAlignmentTolerance)
-                return refB;
-            return value;
-        }
-
-        private static List<Point> BuildOrthogonalPoints(Point start, Point end)
-        {
-            if (Math.Abs(start.X - end.X) < 0.5 || Math.Abs(start.Y - end.Y) < 0.5)
-            {
-                return [start, end];
-            }
-
-            double midX = start.X + (end.X - start.X) / 2.0;
-            return
-            [
-                start,
-                new Point(midX, start.Y),
-                new Point(midX, end.Y),
-                end
-            ];
+            _startOrientation = OrthogonalRouter.GetEndOrientation(_points, fromEnd: false) ?? _startOrientation;
+            _endOrientation = OrthogonalRouter.GetEndOrientation(_points, fromEnd: true) ?? _endOrientation;
         }
 
         private static Point ProjectPointToLineSegment(Point p, Point a, Point b)
@@ -247,8 +301,8 @@ namespace SmaHo_C_IDE.ViewModels.Routing
             }
             else
             {
-                bool firstIsHorizontal = Math.Abs(_points[0].Y - _points[1].Y) <= Math.Abs(_points[0].X - _points[1].X);
-                bool lastIsHorizontal = Math.Abs(_points[^1].Y - _points[^2].Y) <= Math.Abs(_points[^1].X - _points[^2].X);
+                bool firstIsHorizontal = _startOrientation == LegOrientation.Horizontal;
+                bool lastIsHorizontal = _endOrientation == LegOrientation.Horizontal;
 
                 _points[0] = newStart;
                 _points[1] = firstIsHorizontal

@@ -109,6 +109,14 @@ namespace SmaHo_C_IDE.Application
             _currentNewGateType = gateType;
         }
 
+        /// <summary>
+        /// Entfernt beim Zeichnen per Klick die zuletzt gesetzte Ecke. Gibt false zurück, wenn nichts zu tun war.
+        /// </summary>
+        public bool HandleBackspace()
+        {
+            return _currentPage != null && _currentPage.RemoveLastCorner();
+        }
+
         public void HandleEscape()
         {
             if (_currentPage != null && _currentPage.CancelActiveOperation())

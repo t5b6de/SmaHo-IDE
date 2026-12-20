@@ -49,6 +49,10 @@ namespace SmaHo_C_IDE
                 _Editor.HandleEscape();
                 e.Handled = true;
             }
+            else if (e.Key == Key.Back && _Editor.HandleBackspace())
+            {
+                e.Handled = true;
+            }
         }
     }
 }

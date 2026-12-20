@@ -98,12 +98,15 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
             var nodeA = segment.NodeA;
             var nodeB = segment.NodeB;
 
+            // Linienführung exakt am Trennpunkt aufteilen, damit die bestehende Leitung ihre Form behält
+            var (firstPoints, secondPoints) = segment.SplitPointsAt(position);
+            var junction = new JunctionNetNode(firstPoints[^1]);
+
             RemoveSegment(segment);
 
-            var junction = new JunctionNetNode(position);
             AddNode(junction);
-            AddSegment(new NetSegment(nodeA, junction));
-            AddSegment(new NetSegment(junction, nodeB));
+            AddSegment(new NetSegment(nodeA, junction, firstPoints));
+            AddSegment(new NetSegment(junction, nodeB, secondPoints));
 
             return junction;
         }
@@ -141,13 +144,17 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
                         var neighborA = seg1.GetOther(junction);
                         var neighborB = seg2.GetOther(junction);
 
+                        // Linienführung beider Teilstücke zusammensetzen (Form der Restleitung bleibt erhalten)
+                        var mergedPoints = seg1.GetPointsFrom(neighborA);
+                        mergedPoints.AddRange(seg2.GetPointsFrom(junction).Skip(1));
+
                         RemoveSegment(seg1);
                         RemoveSegment(seg2);
                         RemoveNodeInternal(junction, dispose: true);
 
                         if (!ReferenceEquals(neighborA, neighborB) && !HasDirectSegment(neighborA, neighborB))
                         {
-                            AddSegment(new NetSegment(neighborA, neighborB));
+                            AddSegment(new NetSegment(neighborA, neighborB, mergedPoints));
                         }
 
                         changed = true;

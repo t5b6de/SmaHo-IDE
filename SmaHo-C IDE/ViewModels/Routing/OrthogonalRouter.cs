@@ -1,0 +1,406 @@
+using System.Windows;
+
+namespace SmaHo_C_IDE.ViewModels.Routing
+{
+    /// <summary>
+    /// Ausrichtung der ersten bzw. letzten Teillinie eines orthogonalen Leitungssegments an einem Knoten.
+    /// </summary>
+    public enum LegOrientation
+    {
+        Horizontal,
+        Vertical
+    }
+
+    /// <summary>
+    /// Hinweis für das Routing an einem Segment-Ende (z. B. Pins verlassen das Gatter horizontal zur Außenseite).
+    /// </summary>
+    public readonly record struct RouteEndHint(bool IsPin, double PreferredDirectionX)
+    {
+        public static RouteEndHint Free => new(false, 0);
+        public static RouteEndHint ForPin(bool isOutput) => new(true, isOutput ? 1.0 : -1.0);
+    }
+
+    /// <summary>
+    /// Einfacher orthogonaler Router: wählt zwischen den Varianten H-V-H, V-H-V, H-V (L) und V-H (L)
+    /// diejenige, die keine bestehenden Leitungen überdeckt (kollineare Überlappung) und Pins horizontal verlässt.
+    /// Dadurch treffen Abzweige rechtwinklig (T-förmig) auf bestehende Leitungen und Verbindungspunkte bleiben sichtbar.
+    /// </summary>
+    public static class OrthogonalRouter
+    {
+        public const double Epsilon = 0.5;
+
+        private const double OverlapBasePenalty = 1000.0;
+        private const double OverlapLengthPenalty = 10.0;
+        private const double SharedStubPenalty = 100.0;
+        private const double PinVerticalPenalty = 200.0;
+        private const double PinWrongSidePenalty = 50.0;
+        private const double PreferredOrientationPenalty = 30.0;
+        private const double BendPenalty = 5.0;
+        private const double LengthPenalty = 0.01;
+
+        private static readonly (LegOrientation Start, LegOrientation End)[] Variants =
+        [
+            (LegOrientation.Horizontal, LegOrientation.Horizontal),
+            (LegOrientation.Horizontal, LegOrientation.Vertical),
+            (LegOrientation.Vertical, LegOrientation.Horizontal),
+            (LegOrientation.Vertical, LegOrientation.Vertical)
+        ];
+
+        /// <summary>
+        /// Baut eine orthogonale Linienführung mit vorgegebener Ausrichtung an Start und Ende.
+        /// </summary>
+        public static List<Point> Build(Point start, Point end, LegOrientation startOrientation, LegOrientation endOrientation)
+        {
+            if (Math.Abs(start.X - end.X) < Epsilon || Math.Abs(start.Y - end.Y) < Epsilon)
+                return [start, end];
+
+            return (startOrientation, endOrientation) switch
+            {
+                (LegOrientation.Horizontal, LegOrientation.Horizontal) =>
+                [
+                    start,
+                    new Point(start.X + (end.X - start.X) / 2.0, start.Y),
+                    new Point(start.X + (end.X - start.X) / 2.0, end.Y),
+                    end
+                ],
+                (LegOrientation.Vertical, LegOrientation.Vertical) =>
+                [
+                    start,
+                    new Point(start.X, start.Y + (end.Y - start.Y) / 2.0),
+                    new Point(end.X, start.Y + (end.Y - start.Y) / 2.0),
+                    end
+                ],
+                (LegOrientation.Horizontal, LegOrientation.Vertical) =>
+                [
+                    start,
+                    new Point(end.X, start.Y),
+                    end
+                ],
+                _ =>
+                [
+                    start,
+                    new Point(start.X, end.Y),
+                    end
+                ]
+            };
+        }
+
+        /// <summary>
+        /// Ermittelt die beste orthogonale Route zwischen zwei Punkten unter Berücksichtigung vorhandener Leitungen.
+        /// </summary>
+        public static List<Point> Route(
+            Point start,
+            RouteEndHint startHint,
+            Point end,
+            RouteEndHint endHint,
+            IEnumerable<IReadOnlyList<Point>> existingWires)
+        {
+            var wires = existingWires.ToList();
+            List<Point>? best = null;
+            double bestScore = double.MaxValue;
+
+            foreach (var (so, eo) in Variants)
+            {
+                var candidate = Build(start, end, so, eo);
+                double score = Score(candidate, startHint, endHint, wires);
+                if (score < bestScore - 1e-6)
+                {
+                    bestScore = score;
+                    best = candidate;
+                }
+            }
+
+            return best ?? [start, end];
+        }
+
+        /// <summary>
+        /// Rechtwinkliger Verbinder mit höchstens einer Ecke (L-Form) für das Zeichnen per Klick.
+        /// Bevorzugt die angegebene Ausrichtung der ersten Teillinie und vermeidet Überdeckungen.
+        /// </summary>
+        public static List<Point> RouteElbow(
+            Point start,
+            LegOrientation? preferredFirst,
+            Point end,
+            RouteEndHint endHint,
+            IEnumerable<IReadOnlyList<Point>> existingWires)
+        {
+            var wires = existingWires.ToList();
+            List<Point>? best = null;
+            double bestScore = double.MaxValue;
+
+            foreach (var first in new[] { LegOrientation.Horizontal, LegOrientation.Vertical })
+            {
+                var second = first == LegOrientation.Horizontal ? LegOrientation.Vertical : LegOrientation.Horizontal;
+                var candidate = Build(start, end, first, second);
+                double score = Score(candidate, RouteEndHint.Free, endHint, wires);
+
+                var actualFirst = GetEndOrientation(candidate, fromEnd: false);
+                if (preferredFirst != null && actualFirst != null && actualFirst != preferredFirst)
+                    score += PreferredOrientationPenalty;
+
+                if (score < bestScore - 1e-6)
+                {
+                    bestScore = score;
+                    best = candidate;
+                }
+            }
+
+            return best ?? [start, end];
+        }
+
+        private static double Score(List<Point> route, RouteEndHint startHint, RouteEndHint endHint, List<IReadOnlyList<Point>> wires)
+        {
+            double score = 0;
+
+            // "Harte" Überlappung: Leitung liegt irgendwo auf einer fremden/anderen Leitung (wirkt wie Verbindung).
+            // "Weiche" Überlappung: gemeinsames Anfangs-/Endstück mit einer Leitung, die am selben Knoten beginnt;
+            // diese wird nach dem Routing in einen echten Abzweig (Verbindungspunkt) umgewandelt.
+            double hardOverlap = 0;
+            double softOverlap = 0;
+            var reversed = route.AsEnumerable().Reverse().ToList();
+
+            foreach (var wire in wires)
+            {
+                double overlap = OverlapLength(route, wire);
+                if (overlap <= Epsilon)
+                    continue;
+
+                double shared = SharedWithWireAt(route, wire) + SharedWithWireAt(reversed, wire);
+                softOverlap += Math.Min(shared, overlap);
+                hardOverlap += Math.Max(0, overlap - shared);
+            }
+
+            if (hardOverlap > Epsilon)
+                score += OverlapBasePenalty + hardOverlap * OverlapLengthPenalty;
+            if (softOverlap > Epsilon)
+                score += SharedStubPenalty + softOverlap * LengthPenalty;
+
+            score += PinPenalty(route[0], route[1], startHint);
+            score += PinPenalty(route[^1], route[^2], endHint);
+
+            score += (route.Count - 2) * BendPenalty;
+            score += Length(route) * LengthPenalty;
+            return score;
+        }
+
+        private static double SharedWithWireAt(IReadOnlyList<Point> route, IReadOnlyList<Point> wire)
+        {
+            Point start = route[0];
+            if ((wire[0] - start).Length <= Epsilon)
+                return SharedPrefixLength(route, wire);
+            if ((wire[^1] - start).Length <= Epsilon)
+                return SharedPrefixLength(route, wire.Reverse().ToList());
+            return 0;
+        }
+
+        private static double PinPenalty(Point pin, Point next, RouteEndHint hint)
+        {
+            if (!hint.IsPin)
+                return 0;
+
+            double dx = next.X - pin.X;
+            double dy = next.Y - pin.Y;
+            if (Math.Abs(dy) > Epsilon && Math.Abs(dx) < Epsilon)
+                return PinVerticalPenalty;
+            if (hint.PreferredDirectionX != 0 && dx * hint.PreferredDirectionX < 0)
+                return PinWrongSidePenalty;
+            return 0;
+        }
+
+        /// <summary>
+        /// Summe der kollinearen Überlappungslängen zweier orthogonaler Polylinien (reine Berührungspunkte zählen nicht).
+        /// </summary>
+        public static double OverlapLength(IReadOnlyList<Point> a, IReadOnlyList<Point> b)
+        {
+            double total = 0;
+            for (int i = 0; i < a.Count - 1; i++)
+            {
+                for (int j = 0; j < b.Count - 1; j++)
+                {
+                    total += LegOverlap(a[i], a[i + 1], b[j], b[j + 1]);
+                }
+            }
+
+            return total;
+        }
+
+        private static double LegOverlap(Point a1, Point a2, Point b1, Point b2)
+        {
+            bool aHoriz = Math.Abs(a1.Y - a2.Y) < Epsilon;
+            bool aVert = Math.Abs(a1.X - a2.X) < Epsilon;
+            bool bHoriz = Math.Abs(b1.Y - b2.Y) < Epsilon;
+            bool bVert = Math.Abs(b1.X - b2.X) < Epsilon;
+
+            if (aHoriz && bHoriz && !(aVert && bVert) && Math.Abs(a1.Y - b1.Y) < Epsilon)
+            {
+                double lo = Math.Max(Math.Min(a1.X, a2.X), Math.Min(b1.X, b2.X));
+                double hi = Math.Min(Math.Max(a1.X, a2.X), Math.Max(b1.X, b2.X));
+                return Math.Max(0, hi - lo);
+            }
+
+            if (aVert && bVert && !(aHoriz && bHoriz) && Math.Abs(a1.X - b1.X) < Epsilon)
+            {
+                double lo = Math.Max(Math.Min(a1.Y, a2.Y), Math.Min(b1.Y, b2.Y));
+                double hi = Math.Min(Math.Max(a1.Y, a2.Y), Math.Max(b1.Y, b2.Y));
+                return Math.Max(0, hi - lo);
+            }
+
+            return 0;
+        }
+
+        /// <summary>
+        /// Länge des gemeinsamen Anfangsstücks zweier Polylinien, die am selben Punkt beginnen
+        /// (beide laufen deckungsgleich in dieselbe Richtung).
+        /// </summary>
+        public static double SharedPrefixLength(IReadOnlyList<Point> a, IReadOnlyList<Point> b)
+        {
+            if (a.Count < 2 || b.Count < 2 || (a[0] - b[0]).Length > Epsilon)
+                return 0;
+
+            double shared = 0;
+            int i = 0, j = 0;
+            Point pa = a[0], pb = b[0];
+
+            while (i < a.Count - 1 && j < b.Count - 1)
+            {
+                Vector da = a[i + 1] - pa;
+                Vector db = b[j + 1] - pb;
+                double la = da.Length;
+                double lb = db.Length;
+
+                if (la < Epsilon) { i++; pa = a[i]; continue; }
+                if (lb < Epsilon) { j++; pb = b[j]; continue; }
+
+                Vector ua = da / la;
+                Vector ub = db / lb;
+                if ((ua - ub).Length > 1e-3)
+                    break;
+
+                double step = Math.Min(la, lb);
+                shared += step;
+                pa += ua * step;
+                pb += ub * step;
+
+                if (la - step < Epsilon) { i++; pa = a[i]; }
+                if (lb - step < Epsilon) { j++; pb = b[j]; }
+            }
+
+            return shared;
+        }
+
+        public static double Length(IReadOnlyList<Point> points)
+        {
+            double len = 0;
+            for (int i = 0; i < points.Count - 1; i++)
+                len += (points[i + 1] - points[i]).Length;
+            return len;
+        }
+
+        public static Point PointAtDistance(IReadOnlyList<Point> points, double distance)
+        {
+            double remaining = distance;
+            for (int i = 0; i < points.Count - 1; i++)
+            {
+                Vector d = points[i + 1] - points[i];
+                double len = d.Length;
+                if (remaining <= len)
+                    return len < 1e-9 ? points[i] : points[i] + d * (remaining / len);
+                remaining -= len;
+            }
+
+            return points[^1];
+        }
+
+        /// <summary>
+        /// Schneidet die ersten <paramref name="distance"/> Längeneinheiten einer Polyline ab.
+        /// </summary>
+        public static List<Point> TrimStart(IReadOnlyList<Point> points, double distance)
+        {
+            double remaining = distance;
+            for (int i = 0; i < points.Count - 1; i++)
+            {
+                Vector d = points[i + 1] - points[i];
+                double len = d.Length;
+                if (remaining < len - Epsilon)
+                {
+                    var result = new List<Point> { len < 1e-9 ? points[i] : points[i] + d * (remaining / len) };
+                    for (int k = i + 1; k < points.Count; k++)
+                        result.Add(points[k]);
+                    return result;
+                }
+
+                remaining -= len;
+            }
+
+            return [points[^1]];
+        }
+
+        /// <summary>
+        /// Entfernt deckungsgleiche und kollineare Zwischenpunkte (Endpunkte bleiben erhalten).
+        /// </summary>
+        public static void Simplify(List<Point> points)
+        {
+            if (points.Count <= 2)
+                return;
+
+            for (int i = points.Count - 2; i >= 1; i--)
+            {
+                if ((points[i] - points[i + 1]).Length < 1.0 || (points[i] - points[i - 1]).Length < 1.0)
+                    points.RemoveAt(i);
+            }
+
+            bool removed;
+            do
+            {
+                removed = false;
+                for (int i = 1; i < points.Count - 1; i++)
+                {
+                    Point prev = points[i - 1];
+                    Point curr = points[i];
+                    Point next = points[i + 1];
+
+                    bool sameX = Math.Abs(prev.X - curr.X) < Epsilon && Math.Abs(curr.X - next.X) < Epsilon;
+                    bool sameY = Math.Abs(prev.Y - curr.Y) < Epsilon && Math.Abs(curr.Y - next.Y) < Epsilon;
+
+                    if (sameX || sameY)
+                    {
+                        points.RemoveAt(i);
+                        removed = true;
+                        break;
+                    }
+                }
+            } while (removed && points.Count > 2);
+        }
+
+        /// <summary>
+        /// Ausrichtung der ersten nicht-degenerierten Teillinie (vom Anfang oder vom Ende her betrachtet).
+        /// </summary>
+        public static LegOrientation? GetEndOrientation(IReadOnlyList<Point> points, bool fromEnd)
+        {
+            for (int k = 0; k < points.Count - 1; k++)
+            {
+                Point a = fromEnd ? points[points.Count - 1 - k] : points[k];
+                Point b = fromEnd ? points[points.Count - 2 - k] : points[k + 1];
+                double dx = Math.Abs(a.X - b.X);
+                double dy = Math.Abs(a.Y - b.Y);
+                if (dx < Epsilon && dy < Epsilon)
+                    continue;
+                return dy <= dx ? LegOrientation.Horizontal : LegOrientation.Vertical;
+            }
+
+            return null;
+        }
+
+        public static bool AreEqual(IReadOnlyList<Point> a, IReadOnlyList<Point> b)
+        {
+            if (a.Count != b.Count)
+                return false;
+            for (int i = 0; i < a.Count; i++)
+            {
+                if ((a[i] - b[i]).Length > Epsilon)
+                    return false;
+            }
+            return true;
+        }
+    }
+}
