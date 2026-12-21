@@ -16,32 +16,48 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 - Settings: delays have a dialog (Time1/Time2 in 0.1 s, 0–5400 s); `Mds` and standard gates have no firmware parameters.
 
 ## 2. Editing Features & Cross-Page Signals
-- **Gate Property Dialogs (infrastructure done, see AGENTS.md §3.8)**:
-  - Gates will receive property/configuration dialogs (e.g., timing parameters for `Delay*` gates, `Mds` settings, I/O identifiers/names, and cross-page signal selection).
+- **Gate Property Dialogs (infrastructure and `Delay*` dialog done, see AGENTS.md §3.8)**:
+  - Still open: I/O gates (port number = gate ID, 32-byte names for physical I/Os) and cross-page signal selection.
 - **TODO – Graphical gate symbols (LOGO!Soft-like)**:
   - Gate bodies currently show text labels (`&`, `≥1`, `RS`, `Ein-V`, `Trepp.`, `MDS`, …). Replace them with drawn symbols similar to LOGO!Soft Comfort (e.g. timing-diagram pictograms for `Delay*`, flip-flop/relay symbols, MDS switch symbol), ideally as shared XAML resources/`DrawingImage`s reused by all gate controls.
 - **Cross-Page Signal Routing (Planned)**:
   - Large schematics are split across multiple `EditorPage` tabs. Instead of drawing wires across tabs, a signal can be assigned to a **named virtual gate / off-page connector** on one page and picked up on other pages via a counterpart gate using a dropdown/property dialog.
-  - *Open design detail*: Clarify once the C-struct spec arrives whether cross-page connectors compile away as pure IDE net aliases or map directly to MCU virtual I/Os (`VIn`/`VOut`) / flags.
+  - *Open design detail*: Decide whether cross-page connectors compile away as pure IDE net aliases. The firmware has no flags/markers, and its `VIn`/`VOut` are the interface to the host (set via `VINP_SET`, reported via `VOUT_CHG`), not an internal link from `VOut` to `VIn`.
 - **Undo / Redo (`Ctrl+Z` / `Ctrl+Y`)**:
   - Required for all schematic mutations: add/delete gate, move gate (commit on `MouseUp`, not every `MouseMove`), add/delete connection, change gate parameters/IDs, add/remove page.
+  - Applying gate settings is already centralized (`GateSettingsDialog.ShowFor` -> `Apply()`), so it can be wrapped in one command.
   - Best implemented via a Command stack (`IUndoableCommand` with `Execute()` / `Undo()`) inside `SchematicEditor` or per `EditorPage`.
 - **Copy / Paste**: Intentionally omitted for now (design direction not yet decided).
 - **Project File Persistence (Save / Open)**:
   - Must store **editor-only metadata** not present on the MCU: page tabs, gate `(X, Y)` canvas positions, wire routing/intermediate points, comments/labels.
+  - `IdManager.GetId(id, type)` can already reserve specific IDs for loading; `GateFactory.CreateGate` does not pass one through yet.
 
-## 3. MCU Binary Compilation & Upload (Placeholder — Spec Pending)
-- Target microcontroller runs logic defined by **C structs** packed into **128-byte EEPROM pages** (see `SmaHo-C Debugger`: `ENTER_CFG = 0xCC`, `WRITE_EE = 0xBA` with 2-byte page ID + 128-byte data + CRC-8 `0x8C`, `CFG_COMMIT = 0x0F`).
-- **Execution & Feedback Semantics**: The MCU processes the logic sequentially in ticks. Feedback loops do not cause runtime errors on the MCU, but can produce workload-dependent oscillation (e.g. `NOT` self-feedback acting as a tick-rate clock) and non-deterministic states — document/warn accordingly in IDE & controller docs.
-- **Pending from user**: Exact C struct definitions, endianness, pin encoding, page layout, and gate parameter binary formats.
-- **Compiler pipeline (to build once spec arrives)**:
-  1. Validate schematic (no undriven nets, valid IDs, feedback/cycle warnings).
-  2. Topological sort / gate indexing (handling feedback edges cleanly).
-  3. Serialize gates + connections + parameters into byte pages + CRC-8.
-  4. Transmit over TCP using the `0x5A` framing protocol from `SmaHo-C Debugger`.
+## 3. MCU Binary Compilation & Upload (Specified, Not Implemented)
+The format is no longer pending. Sources of truth in the firmware repo (firmware >= 2.1): `../SmahoC-Firmware/docs/eeprom-speicherlayout.md` (structs, addresses, IDs, compiler algorithm, worked example) and `uart-protokoll.md` (packets). Summary for orientation:
 
-## 4. Reverse Flow: MCU Download -> Auto-Layout Schematic (Placeholder)
-- Read EEPROM pages from controller via `READ_EE` (`0x0A`) / `DATA_EE` (`0xAA`).
-- Deserialize C structs back into `LogicGateBaseModel` + `GateConnectionModel` graph.
+- **Format**: 64 KiB EEPROM, 128-byte pages, packed structs, **little endian**, `0xFF` = unconfigured.
+
+  | Area | Start | Entries × size | Struct |
+  |---|---|---|---|
+  | Physical inputs | `0x0000` | 256 × 2 | `gatecfg_input` |
+  | Virtual inputs | `0x0200` | 64 × 2 | `gatecfg_input` |
+  | Standard gates | `0x0280` | 250 × 3 | `gatecfg_std` |
+  | Delays | `0x056E` | 30 × 7 | `gatecfg_delay` |
+  | MDS | `0x0640` | 20 × 6 | `gatecfg_mds` |
+  | Lists | `0x06B8` | 30 × 33 | `gatecfg_list` |
+  | Input / output names | `0xC000` / `0xE000` | 256 × 32 each | text |
+- **Connections** are stored in the source only: each source holds one 16-bit target `gateInputId = (gateId << 2) | pin`. Global `gateId` = standard gate n, delay 250 + n, MDS 280 + n, list 300 + n; virtual output m = `0xF800 + m`, physical output k = `0xFC00 + k`, not connected = `0xFFFF`.
+- **Execution**: event-driven, 32-entry queue; full queues drop events silently. Combinational loops can block the logic permanently.
+- **Compiler pipeline (to build)**:
+  1. Validate: one driver per net, valid IDs and pins, times 0–54000, **reject** combinational feedback loops, check pool capacities.
+  2. Resolve nets: 0 sinks -> `0xFFFF`, 1 sink -> its ID, 2–16 sinks -> list gate, more -> chained lists. No topological sort is needed.
+  3. Serialize into a `0xFF`-filled image. Unused `time2` must be 0, otherwise the firmware ignores the delay.
+  4. Upload: check `INFO_RES` for version >= 2.1, `ENTER_CFG`, `WRITE_EE` per changed page (compare the `DATA_EE` echo), `CFG_COMMIT`.
+- **Prerequisite in the IDE**: `GateConnectionModel` needs an unambiguous gate reference and pin index first (see AGENTS.md §5).
+
+## 4. Reverse Flow: MCU Download -> Auto-Layout Schematic (Not Implemented)
+- Read EEPROM pages from controller via `READ_EE` (`0x0A`) / `DATA_EE` (`0xAA`): pages 0–21 for the logic, 384–511 for the names. Works outside programming mode.
+- Deserialize the structs back into a `LogicGateBaseModel` + `GateConnectionModel` graph; list gates collapse back into nets with several sinks.
 - **Auto-layout requirement**: Controller binary contains **no `(X, Y)` positions**. IDE must compute clean layered/left-to-right coordinates (e.g., Sugiyama-style topological layering: Inputs on left -> logic layers -> Outputs on right) and route wires cleanly.
+- The firmware docs suggest storing IDE layout data in the free EEPROM area `0x0A96`–`0xBFFF`, which the firmware ignores (idea, not decided).
 - Coordinates are only persisted once the user saves a `.smaho` (project) file.

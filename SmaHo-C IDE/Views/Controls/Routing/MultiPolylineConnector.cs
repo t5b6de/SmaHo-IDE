@@ -336,7 +336,7 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
 
             if (HasFeedbackCycle)
             {
-                return (FeedbackBrush, null, "Hinweis: Rückkopplungsschleife erkannt (sequenzielle Tick-Ausführung).");
+                return (FeedbackBrush, null, "Warnung: Rückkopplung ohne Speicherglied (Flipflop, Zeitfunktion, MDS) – kann die Logik des Controllers blockieren.");
             }
 
             return (DrivenBrush, null, null);

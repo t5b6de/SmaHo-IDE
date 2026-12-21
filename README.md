@@ -2,7 +2,7 @@
 
 Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Home-Steuerung auf Mikrocontroller-Basis (Logikgatter-Programmierung ähnlich Siemens LOGO!).
 
-> **Projektstatus**: **Work in Progress (unvollständig)** – Grundfunktionen der UI und des Gatter-Editors sind angelegt; die Netz-/Verbindungslogik, fehlende Gattertypen, Undo/Redo, Projektdateien sowie der Mikrocontroller-Export/-Import befinden sich noch im Aufbau.
+> **Projektstatus**: **Work in Progress (unvollständig)** – Schaltpläne lassen sich mit allen Gattertypen der Firmware zeichnen und verdrahten, aber noch nicht speichern oder an den Controller übertragen. Undo/Redo, Projektdateien und der Controller-Export/-Import fehlen noch.
 
 ---
 
@@ -24,27 +24,32 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
   - Dynamische Mehrseiten-Zeichenfläche über Tabs (`PagesTabControl` mit `+`-Tab für neue Seiten à `1600 × 1130` px).
 - **Gatter-Verwaltung & Platzierung**
   - ID-Pool-Verwaltung je Gatterkategorie (`IdManager`) inkl. ID-Freigabe beim Löschen.
-  - Implementierte Gatter-Controls mit Ein-/Ausgangs-Ankern und ID-Anzeige:
-    - Digitaler Eingang (`DIn`, `I{id}`)
-    - Digitaler Ausgang (`DOut`, `O{id}`)
-    - `AND` (`B{id}`, 4 Eingänge, 1 Ausgang)
-    - `OR` (`B{id}`, 4 Eingänge, 1 Ausgang)
+  - Alle Gattertypen der Firmware sind platzierbar, mit Ein-/Ausgangs-Ankern und ID-Anzeige:
+
+    | Gruppe | Gatter | ID-Anzeige |
+    |---|---|---|
+    | Ein-/Ausgänge | `DIn`, `DOut`, `VIn`, `VOut` | `I`, `O`, `VI`, `VQ` |
+    | Grundgatter | `AND`, `OR`, `NAND`, `NOR` (je 4 Eingänge), `XOR` (2), `NOT` (1) | `B` |
+    | Flipflops | RS-Flipflop (Selbsthaltung), T-Flipflop (Stromstoßrelais) | `B` |
+    | Zeitfunktionen | Einschalt-, Ausschalt-, Ein-/Ausschalt- und speichernde Einschaltverzögerung, Wischrelais, flankengetriggertes Wischrelais, Treppenlicht | `D` |
+    | Modus-Schalter | MDS (Hand/Auto) mit 3 Eingängen und 3 Ausgängen | `M` |
+  - Einstellungsdialog für Zeitfunktionen per Doppelklick im `Select`-Modus (0–5400 s, Auflösung 0,1 s); die eingestellte Zeit steht im Gatter.
+  - Fehlermeldung, wenn die Kapazität des Controllers für eine Gatterart erschöpft ist.
   - Verschieben von Gattern, Verzweigungspunkten (Lötpunkten mit Fang-Ring) und einzelnen orthogonalen Leitungsteilstücken auf der Zeichenfläche (`Select`-Modus) sowie Löschen von Gattern oder einzelnen Leitungen (`Remove`-Modus mit hervorgehobener Oberlayer-Linie).
 - **Netz- & Graph-Verdrahtung (`NetGraphManager`, `MultiPolylineConnector`)**
   - Seitenweite Netze: 1 Ausgang kann bis zu 15 Eingänge treiben; richtungsunabhängiges Verbinden von Pins, Knotenpunkten und bestehenden Leitungen (inkl. T-Abzweigungen mit Lötpunkt).
+  - Automatische rechtwinklige Leitungsführung, die Überlappungen mit bestehenden Leitungen möglichst vermeidet.
+  - Verbinden per Ziehen oder Zeichnen per Klick (KiCad-/Eagle-Stil): Klick setzt eine Ecke, Doppelklick auf das Ziel beendet, Rücktaste entfernt die letzte Ecke, `Esc`/Rechtsklick bricht ab.
   - Offene Teilnetze (mehrere verbundene Eingänge ohne Ausgang) werden gestrichelt in Orange dargestellt und lassen sich nachträglich mit einem Ausgang oder weiteren Teilnetzen zusammenführen.
   - Kurzschluss-Schutz (maximal 1 Ausgang pro Netz) mit Live-Vorschau (Blau = gültig, Gold = Rückkopplungshinweis, Rot = ungültig).
   - Trennen einzelner Leitungssegmente (`Remove`-Modus) inkl. Bereinigung überflüssiger Verzweigungspunkte und automatischer Aufspaltung in unabhängige Teilnetze per BFS.
-  - Rückkopplungs-/Zyklus-Erkennung im gerichteten Gatter-Graphen per BFS mit Warnhinweis.
+  - Rückkopplungs-/Zyklus-Erkennung im gerichteten Gatter-Graphen per BFS mit Warnhinweis. Schleifen über Flipflops, Zeitfunktionen und Modus-Schalter sind unkritisch und werden nicht gemeldet.
 
 ### Noch unvollständig / offene Baustellen
-1. **Fehlende Gatter-Controls**:
-   - Im Menü bereits als `(geplant)` deaktiviert: `NAND`, `NOR`, `XOR`, `NOT`.
-   - Weitere in `GateType` definierte Typen noch ohne View: `VIn`, `VOut`, `RSFlipFlop`, `TFlipFlop`, `Mds`, `DelayOn`, `DelayOff`, `DelayOnOff`, `DelayStoreOn`, `DelayPulse`, `DelayTriggerPulse`, `DelayStairLight`.
-2. **Eigenschaftsdialoge & seitenübergreifende Signale**:
-   - Dialoge zur Konfiguration von Gatter-Parametern und Benennung virtueller Ein-/Ausgänge über mehrere Tabs hinweg fehlen noch.
-3. **Undo/Redo, Projektdateien & Controller-Anbindung**:
-   - `Strg+Z` / `Strg+Y`, Speichern/Laden sowie C-Struct-Export/-Import stehen noch aus.
+1. **Grafische Gattersymbole**: Die Gatter zeigen bisher nur Textkürzel; geplant sind gezeichnete Symbole im Stil von LOGO!Soft.
+2. **Weitere Einstellungsdialoge & seitenübergreifende Signale**: Portnummer und Namen der Ein-/Ausgänge sowie Signale über mehrere Tabs hinweg fehlen noch.
+3. **Undo/Redo, Projektdateien & Controller-Anbindung**: `Strg+Z` / `Strg+Y`, Speichern/Laden sowie Übertragen zum und Lesen vom Controller stehen noch aus. Die zugehörigen Menüeinträge sind noch ohne Funktion.
+4. **Leitungsführung**: Leitungen weichen Gattern nicht aus, und Kreuzungen werden noch nicht besonders gekennzeichnet.
 
 ---
 
@@ -52,13 +57,13 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 
 - **Vollständige Bearbeitungsfunktionen**:
   - `Strg+Z` (Rückgängig) und `Strg+Y` (Wiederholen) für alle Schaltplan-Aktionen. *(Copy/Paste vorerst nicht vorgesehen.)*
-  - **Eigenschaftsdialoge** für Gatter (z. B. Zeitparameter bei Verzögerungsgliedern, Spezialgatter-Einstellungen).
+  - **Weitere Eigenschaftsdialoge** (Portnummer und Namen der Ein-/Ausgänge).
   - **Seitenübergreifende Signale** über benannte virtuelle Gatter / Querverweise (Signal auf Seite A auf einen Bezeichner legen und auf anderen Seiten per Auswahl/Dialog wieder abgreifen).
 - **Projekt-Speicherung**:
   - Speichern und Laden von Projektdateien inkl. Seitenstruktur und Gatter-Positionen.
 - **Controller-Kompilierung & Upload**:
-  - Übersetzen des Schaltplans in die C-Struct-/Binärstruktur des Mikrocontrollers (128-Byte-EEPROM-Pages mit CRC-8, Protokollanalogie in `SmaHo-C Debugger`). *(Genaue Binärspezifikation folgt.)*
-  - **Hinweis zu Rückkopplungen**: Der Mikrocontroller arbeitet Gatter sequenziell in Ticks ab. Rückkopplungen (z. B. ein rückgekoppeltes `NOT`-Gatter als Taktgeber) führen zu keinem Laufzeitfehler, erzeugen jedoch lastabhängige Frequenzen und potenziell nicht deterministische Zwischenzustände (Warnung/Hinweis in IDE & Doku vorgesehen).
+  - Übersetzen des Schaltplans in das EEPROM-Abbild des Mikrocontrollers (128-Byte-Seiten mit CRC-8, Protokollanalogie in `SmaHo-C Debugger`). Format und Protokoll sind im Firmware-Repository `SmahoC-Firmware` unter `docs/` beschrieben (Firmware ab 2.1).
+  - **Hinweis zu Rückkopplungen**: Der Mikrocontroller arbeitet ereignisgesteuert und reicht nur Signaländerungen weiter. Eine schwingende Rückkopplung ohne Speicherglied (z. B. ein `NOT`-Gatter auf den eigenen Eingang) erzeugt endlos Ereignisse und blockiert die Logik dauerhaft. Der Editor warnt davor; der Compiler soll solche Schleifen ablehnen.
 - **Rücklesen & Auto-Layout**:
   - Auslesen der aktiven Logik vom Controller und automatische Generierung eines Schaltplans ohne gespeicherte Koordinaten (Auto-Layout).
 
@@ -70,5 +75,5 @@ Für eine kompakte Einarbeitung von Sprachmodellen liegen strukturierte Projektz
 
 - [AGENTS.md](AGENTS.md) – Schlanker Einstiegspunkt mit Architektur, Status und bekannten Stolperstellen.
 - [docs/architecture.md](docs/architecture.md) – Klassenübersicht, Anchor-System und `SmaHo-C Debugger`-Protokoll.
-- [docs/routing-and-nets.md](docs/routing-and-nets.md) – Analyse der Verbindungs-/Netz-Logik und geplantes Graph-Modell.
-- [docs/roadmap-and-specs.md](docs/roadmap-and-specs.md) – Fehlende Gattertypen, Undo/Redo, C-Binärformat und Auto-Layout.
+- [docs/routing-and-nets.md](docs/routing-and-nets.md) – Netz-Graph, Leitungsführung, Verdrahtungsbedienung und Rückkopplungserkennung.
+- [docs/roadmap-and-specs.md](docs/roadmap-and-specs.md) – Gattertypen, Undo/Redo, EEPROM-Format/Compiler und Auto-Layout.

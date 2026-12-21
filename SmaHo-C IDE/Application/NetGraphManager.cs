@@ -82,7 +82,7 @@ namespace SmaHo_C_IDE.Application
 
             hasFeedbackWarning = WouldCreateCycle(start, netA, end, netB);
             message = hasFeedbackWarning
-                ? "Warnung: Verbindung erzeugt eine Rückkopplungsschleife (Tick-abhängig)."
+                ? "Warnung: Rückkopplung ohne Speicherglied – kann die Logik des Controllers blockieren."
                 : "Gültige Verbindung.";
             return true;
         }
@@ -151,7 +151,7 @@ namespace SmaHo_C_IDE.Application
 
             if (hasFeedbackWarning)
             {
-                statusMessage = "Verbunden (Hinweis: Rückkopplungsschleife – sequenzielle Tick-Ausführung).";
+                statusMessage = "Verbunden (Warnung: Rückkopplung ohne Speicherglied – kann die Logik des Controllers blockieren).";
                 severity = StatusSeverity.Warning;
             }
             else if (!targetNet.IsDriven)

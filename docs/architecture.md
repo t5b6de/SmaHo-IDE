@@ -6,66 +6,87 @@
 - `MainWindow.xaml` / `MainWindow.xaml.cs`:
   - `Menu` items (`Datei`, `Bearbeiten`, `Werkzeuge`, `Hilfe`) are UI placeholders without click/command bindings.
   - Left `StackPanel` binds `ToggleButton.IsChecked` to `SchematicEditor.CurrentEditMode` via `Helper/EnumToBoolConverter.cs`.
-  - `AddGate` button opens a `ContextMenu` with `MenuItem.Tag` = `GateType` (`DIn`, `DOut`, `And`, `Or` active; `Nand`, `Nor`, `Xor`, `Not` disabled until implemented). Clicking an active item sets `_Editor.AddGateType(gateType)` and `CurrentEditMode = EditMode.AddGate`.
-  - Bottom `StatusBar` displays `StatusText` (colored by `StatusSeverity`: `Info`, `Warning`, `Error`) and `PageStatsText`. `Esc` cancels active wire/junction drags or returns to `EditMode.Select`.
+  - `AddGate` button opens a `ContextMenu` with `MenuItem.Tag` = `GateType`, covering all gate types (I/O, basic gates, flip-flops, submenu `Zeitfunktionen` for the 7 delays, MDS). Clicking an item sets `_Editor.AddGateType(gateType)` and `CurrentEditMode = EditMode.AddGate`.
+  - Bottom `StatusBar` displays `StatusText` (colored by `StatusSeverity`: `Info`, `Warning`, `Error`) and `PageStatsText`. `Esc` cancels the active wire/junction/leg operation or else returns to `EditMode.Select`; `Backspace` removes the last corner while click drawing.
   - `Views/Toolbar/` and `Views/Pages/` exist in `.csproj` as empty folders.
 
 ### Application Layer (`Application/`)
 - `SchematicEditor.cs` (`INotifyPropertyChanged`):
   - Holds global `_logicGates` (`List<LogicGateBaseModel>`) and aggregated `_gateConnections` (`List<GateConnectionModel>`), plus `_pages` (`List<EditorPage>`).
   - Manages `TabControl`: keeps a trailing `"+"` `TabItem` to spawn new `EditorPage` instances (`1600x1130` `Canvas` inside `ScrollViewer`).
+  - `RefreshStatsAndConnections()` rebuilds `_gateConnections` from all pages and updates `PageStatsText` whenever a page raises `GraphChanged`.
   - Propagates `CurrentEditMode` (default `EditMode.Select`) and `IsActivated` to the active `EditorPage`.
 - `EditorPage.cs`:
   - Subscribes to `Canvas` `MouseLeftButtonDown`, `MouseMove`, `MouseLeftButtonUp`, `MouseRightButtonDown`, `MouseLeave`.
-  - `EditMode.Select`: drags `JunctionNetNode`s on canvas (gate dragging is handled by `LogicGateBaseControl`).
-  - `EditMode.AddGate`: invokes `GateRequested()`, attaches `EditState` and `DeletionRequested`, adds `ViewModel` to `_gateViewModels`, adds control to `_canvas`, calls `SetPosition(x - w/2, y - h/2)`.
-  - `EditMode.Connect`: magnetic snap ring (`cAnchorHitRadius = 10.0`, `cWireHitRadius = 8.0`), live preview line colored by `NetGraphManager.CanConnect`, delegates commit to `NetGraphManager.TryConnect`.
+  - `EditMode.Select`: drags `JunctionNetNode`s and single wire legs (`SegmentDragSession`) on the canvas; gate dragging is handled by `LogicGateBaseControl`.
+  - `EditMode.AddGate`: invokes `GateRequested()`, attaches `EditState`, `DeletionRequested` and `SettingsRequested`, adds `ViewModel` to `_gateViewModels`, adds control to `_canvas`, calls `SetPosition(x - w/2, y - h/2)`.
+  - `EditMode.Connect`: magnetic snap ring (`cAnchorHitRadius = 10.0`, `cWireHitRadius = 8.0`), live preview of the real route (`Polyline`) colored by `NetGraphManager.CanConnect`, wiring by drag or by click drawing, delegates commit to `NetGraphManager.TryConnect`.
   - `EditMode.Remove`: hovering highlights wire segments in `Crimson`; clicking a wire calls `NetGraphManager.RemoveSegment`. Deleting a gate triggers `CollectionChanged` -> `NetGraphManager.RemoveGate`.
 - `NetGraphManager.cs`:
-  - Page-level net & directed graph coordinator (merges, splits, junction pruning, cycle detection via BFS). See [docs/routing-and-nets.md](routing-and-nets.md).
+  - Page-level net & directed graph coordinator (merges, splits, junction pruning, cycle detection via BFS). See [routing-and-nets.md](routing-and-nets.md).
+- `SegmentDragSession.cs`:
+  - One drag of a wire leg, including junctions that slide along with it.
 
 ### Gates (`Models/`, `ViewModels/`, `Views/Controls/`, `Helper/`)
-- **Base chain**: `LogicGateBaseModel (Id, GateType)` -> `LogicGateBaseViewModel (Model, CurrentPosition, Anchors)` -> `LogicGateBaseControl (UserControl, drag & delete)`.
+- **Base chain**: `LogicGateBaseModel (Id, GateType)` -> `LogicGateBaseViewModel (Model, CurrentPosition, Anchors)` -> `LogicGateBaseControl (UserControl, drag, delete & settings request)`.
 - **Anchor indexing (`LogicGateBaseViewModel`)**:
   - `InitializePoints(inCount, outCount)` allocates `_InputAnchors` and `_OutputAnchors`.
   - `AddAnchorFromLine(Line, index, isInput)` reads `(X1, Y1)` for inputs and `(X2, Y2)` for outputs.
   - `Anchors` returns `_InputAnchors` concatenated with `_OutputAnchors`.
   - `GetSpecificAnchorFromIndex(i)` maps global anchor index back to `(localIndex, isInput)`.
-- **Implemented Controls (all `80x103`, body `60x90`, ID label below)**:
-  - `DigitalInputGateControl` (`0 in`, `1 out`, label `I{Id}`)
-  - `DigitalOutputGateControl` (`1 in`, `0 out`, label `O{Id}`)
-  - `LogicAndGateControl` (`4 in`, `1 out`, label `B{Id}`, symbol `&`)
-  - `LogicOrGateControl` (`4 in`, `1 out`, label `B{Id}`, symbol `≥1`)
+- **Controls (all `80x103`, body `60x90`, ID label below)** — `Views/Controls/`:
+
+  | Control | In / Out | ID label | Body text |
+  |---|---|---|---|
+  | `DigitalInputGateControl` / `DigitalOutputGateControl` | 0/1, 1/0 | `I{Id}` / `O{Id}` | `IN` / `OUT` |
+  | `VirtualInputGateControl` / `VirtualOutputGateControl` | 0/1, 1/0 | `VI{Id}` / `VQ{Id}` | `VIN` / `VOUT` |
+  | `LogicAndGateControl` / `LogicOrGateControl` (file `LogicOrGate.xaml`) | 4/1 | `B{Id}` | `&` / `≥1` |
+  | `LogicNandGateControl` / `LogicNorGateControl` | 4/1 | `B{Id}` | `&` / `≥1` + negation circle |
+  | `LogicXorGateControl` / `LogicNotGateControl` | 2/1, 1/1 | `B{Id}` | `=1` / `1` + negation circle |
+  | `RsFlipFlopGateControl` / `TFlipFlopGateControl` | 2/1, 1/1 | `B{Id}` | `RS` / `T-FF` |
+  | `DelayGateControl` (all 7 `Delay*` types) | 1 or 2 (`HasResetInput`) / 1 | `D{Id}` | `SymbolText` + `TimeText` |
+  | `MdsGateControl` | 3/3 | `M{Id}` | `MDS` |
+- **Models**: `StandardGateModel` (8 types) and `DelayGateModel` (7 types) carry `FirmwareTypeCode`; `StandardGateModel.InputCount`, `DelayGateModel.HasResetInput` / `UsesTime2` describe the pins and times. `LogicGateBaseModel.IsSequential` marks gates that break feedback cycles.
+- **Creation (`Helper/GateFactory.cs`)**: `CreateGate(GateType)` reserves an ID and returns `(Model, Control)`; an exhausted pool throws `InvalidOperationException`, shown as an error in the status bar by `SchematicEditor`. `FreeId` releases the ID on deletion.
+- **Helpers**: `GateTypeInfo.GetDisplayName` (German display names), `TimeFormat` (100-ms units <-> text, accepts comma or dot).
 - **ID Pools (`Helper/IdManager.cs`)**:
   - Fixed arrays reflecting MCU constants: `DIn[256]`, `DOut[256]`, `VIn[64]`, `VOut[64]`, `DefaultGateIDs[250]`, `DelayGateIDs[30]`, `MdsGateIds[20]`.
   - Supports reserving next free (`id < 0`) or specific (`id >= 0`, for project loading).
+
+### Gate Settings Dialogs (`ViewModels/Settings/`, `Views/Dialogs/`)
+1. Double-click in `EditMode.Select` -> `LogicGateBaseControl.SettingsRequested` (only if `ViewModel.HasSettings`).
+2. `EditorPage.GateSettingsHandler` calls `GateSettingsDialog.ShowFor(viewModel, owner)`.
+3. `CreateSettingsViewModel()` returns a `GateSettingsViewModelBase` holding an editable copy of the model values; a `DataTemplate` in `GateSettingsDialog.xaml` selects the view.
+4. OK runs `Validate()`; an error text keeps the dialog open. When valid, `ShowFor` calls `Apply()` (writes to the model) and then `NotifySettingsApplied()` (refreshes the gate's display). Cancel discards the copy.
+
+Only `DelayGateViewModel` has settings so far: `DelayGateSettingsViewModel` + `DelayGateSettingsView` (Time 1 / Time 2 in seconds, 0–5400 s, 0.1 s resolution).
 
 ---
 
 ## 2. `SmaHo-C Debugger` & MCU Wire Protocol
 
-Located in `SmaHo-C Debugger/`. Functional WPF TCP client (default `10.0.10.145:8234`) useful as the reference for future IDE <-> MCU communication.
+Located in `SmaHo-C Debugger/`. Functional WPF TCP client (default `10.0.10.145:8234`) useful as the reference for future IDE <-> MCU communication. The authoritative protocol description is `../SmahoC-Firmware/docs/uart-protokoll.md` (firmware repo); it describes the UART side, the Debugger sends the same packets over TCP.
 
 ### Frame Format (`Packet.cs`, `MainWindow.xaml.cs`)
 ```
 [0x5A Sync] [Length = 1 + Payload.Length] [Command (1 byte)] [Payload (N bytes)]
 ```
-- Max frame length checked on receive: `1 <= Length <= 150` (MCU buffer limit).
+- The firmware accepts `1 <= Length <= 149`; the Debugger's receive check still allows 150. There is no packet checksum and no escaping.
 - **CRC-8** (`crc8()` in `SmaHo-C Debugger/MainWindow.xaml.cs`): Reflected polynomial `0x8C` (LSB-first, init `0x00`). For `WRITE_EE`, `payload[0x82] = crc8(payload, offset: 2, len: 0x80)` (2-byte page/block ID + 128 data bytes + 1 CRC byte).
 
 ### Known Commands (`ShcCommand.cs`)
 | Hex | Name | Notes |
 |---|---|---|
-| `0xFF` | `ST` | Status |
-| `0xFE` | `INFO` | Info |
+| `0xFF` | `ST` | Status, 1 byte: `G` ok, `F` expander failure, `I` invalid command, `M` missing data, `P` invalid parameter/CRC, `R` controller was reset |
+| `0xFE` | `INFO` | ASCII text message |
 | `0x01` | `PING` | Returns `ST+OK` |
 | `0x02` / `0xA2` / `0xB2` | `OUT` / `OUT_CHG` / `VOUT_CHG` | `(portnum, state)` |
 | `0x03` | `IN_CHG` | Input change |
 | `0x04` / `0xA4` / `0xB4` | `STATE_REQ` / `MCP_STATE_RES` / `VIO_STATE_RES` | Port/expander state |
 | `0x05` / `0xA5` | `INFO_REQ` / `INFO_RES` | Device info |
-| `0x06` / `0xA6` / `0xB6` | `CFG_RNAME` / `CFG_ANAME` / `CFG_WNAME` | I/O pin names `(flag i/o, num, ...)` |
+| `0x06` / `0xA6` / `0xB6` | `CFG_RNAME` / `CFG_ANAME` / `CFG_WNAME` | I/O pin names `(flag i/o, num, ...)`; **not implemented in the firmware**, access names via the EEPROM pages instead |
 | `0x0D` | `VINP_SET` | Virtual input trigger `(index, state)` |
 | `0x0E` | `LED_CTR` | LED control `(index, state)` |
-| `0xCC` | `ENTER_CFG` | Enter programming mode (static logic) |
-| `0x0A` / `0xAA` / `0xBA` | `READ_EE` / `DATA_EE` / `WRITE_EE` | EEPROM 128-byte page read/write + 2-byte page ID (+ CRC) |
-| `0x0F` | `CFG_COMMIT` | Reload config / soft reboot |
+| `0xCC` | `ENTER_CFG` | Enter programming mode; the logic keeps running, but only `PING`, `READ_EE`, `WRITE_EE`, `CFG_COMMIT` are accepted |
+| `0x0A` / `0xAA` / `0xBA` | `READ_EE` / `DATA_EE` / `WRITE_EE` | EEPROM 128-byte page read/write + 2-byte page number (big endian, 0–511) + CRC; `WRITE_EE` only in programming mode, answered with a `DATA_EE` echo |
+| `0x0F` | `CFG_COMMIT` | Leave programming mode; re-initializes the logic if pages were written |
