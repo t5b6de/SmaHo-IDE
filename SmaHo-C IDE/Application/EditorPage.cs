@@ -18,13 +18,16 @@ using System.Windows.Shapes;
 namespace SmaHo_C_IDE.Application
 {
     /// <summary>
-    /// Controller einer einzelnen Zeichenfläche (<see cref="Canvas"/>).
+    /// Controller einer einzelnen Zeichenfläche (<see cref="SchematicViewport"/>).
     /// Verwaltet platzierte Gatter, Benutzerinteraktionen und delegiert Netz-/Graph-Operationen an <see cref="NetGraphManager"/>.
     /// </summary>
     public class EditorPage
     {
+        // Fangradien in Bildschirmeinheiten (siehe HitScale)
         private const double cAnchorHitRadius = 10.0;
         private const double cWireHitRadius = 8.0;
+        private const double cSnapIndicatorSize = 12.0;
+        private const double cMaxHitScale = 2.0;
 
         public int Id { get; }
         public string Title { get; set; }
@@ -38,7 +41,9 @@ namespace SmaHo_C_IDE.Application
 
         private readonly ObservableCollection<LogicGateBaseViewModel> _gateViewModels = [];
         private readonly NetGraphManager _netManager;
+        private readonly SchematicViewport _viewport;
         private readonly Canvas _canvas;
+        private readonly FrameworkElement _surface;
 
         private const double cClickTolerance = 4.0;
 
@@ -57,24 +62,36 @@ namespace SmaHo_C_IDE.Application
         private readonly Polyline _temporaryLine;
         private readonly Ellipse _snapIndicator;
 
+        /// <summary>
+        /// Umrechnung von Bildschirm- in Zeichenmaß, damit sich das Fangen bei jedem Zoom gleich anfühlt.
+        /// Beim Herauszoomen begrenzt, damit sich die Fangbereiche benachbarter Pins nicht zu weit überlagern.
+        /// </summary>
+        private double HitScale => Math.Min(1.0 / _viewport.Zoom, cMaxHitScale);
+        private double AnchorHitRadius => cAnchorHitRadius * HitScale;
+        private double WireHitRadius => cWireHitRadius * HitScale;
+
+        public double Zoom => _viewport.Zoom;
+
         public IReadOnlyList<GateConnectionModel> LogicalConnections => _netManager.LogicalConnections;
         public int GateCount => _gateViewModels.Count;
         public int NetCount => _netManager.Nets.Count;
         public int UndrivenNetCount => _netManager.Nets.Count(n => !n.IsDriven);
         public int FeedbackNetCount => _netManager.FeedbackCycleNetCount;
 
-        public EditorPage(int id, Canvas canvas)
+        public EditorPage(int id, SchematicViewport viewport)
         {
-            _canvas = canvas;
+            _viewport = viewport;
+            _canvas = viewport.Canvas;
+            _surface = viewport.Surface;
             Id = id;
             EditState = new EditState();
             _netManager = new NetGraphManager(_canvas);
 
-            _canvas.MouseLeftButtonDown += CanvasOnMouseDown;
-            _canvas.MouseMove += CanvasOnMouseMove;
-            _canvas.MouseLeftButtonUp += CanvasOnMouseUp;
-            _canvas.MouseRightButtonDown += CanvasOnMouseRightButtonDown;
-            _canvas.MouseLeave += CanvasOnMouseLeave;
+            _surface.MouseLeftButtonDown += CanvasOnMouseDown;
+            _surface.MouseMove += CanvasOnMouseMove;
+            _surface.MouseLeftButtonUp += CanvasOnMouseUp;
+            _surface.MouseRightButtonDown += CanvasOnMouseRightButtonDown;
+            _surface.MouseLeave += CanvasOnMouseLeave;
 
             Title = string.Empty;
             Description = string.Empty;
@@ -92,8 +109,8 @@ namespace SmaHo_C_IDE.Application
 
             _snapIndicator = new Ellipse
             {
-                Width = 12,
-                Height = 12,
+                Width = cSnapIndicatorSize,
+                Height = cSnapIndicatorSize,
                 StrokeThickness = 2,
                 Stroke = Brushes.DodgerBlue,
                 Fill = Brushes.Transparent,
@@ -102,6 +119,22 @@ namespace SmaHo_C_IDE.Application
             };
             Panel.SetZIndex(_snapIndicator, 10);
             _canvas.Children.Add(_snapIndicator);
+
+            GraphChanged += _viewport.InvalidateExtent;
+        }
+
+        public void ZoomToFit() => _viewport.ZoomToFit();
+
+        public void ZoomToOriginalSize() => _viewport.ZoomToCenter(1.0);
+
+        /// <summary>Waagerechtes Mausrad; wirkt nur, wenn sich die Maus über der Zeichenfläche befindet.</summary>
+        public bool HandleHorizontalWheel(int delta)
+        {
+            if (!_viewport.IsMouseOver)
+                return false;
+
+            _viewport.ScrollHorizontallyByWheel(delta);
+            return true;
         }
 
         public void ClearTransientVisuals()
@@ -111,8 +144,8 @@ namespace SmaHo_C_IDE.Application
                 _canvas.Children.Remove(_temporaryLine);
                 _isDraggingWire = false;
                 _dragStartTarget = null;
-                if (_canvas.IsMouseCaptured)
-                    _canvas.ReleaseMouseCapture();
+                if (_surface.IsMouseCaptured)
+                    _surface.ReleaseMouseCapture();
             }
 
             _isClickRouting = false;
@@ -122,19 +155,19 @@ namespace SmaHo_C_IDE.Application
             if (_draggingJunction != null)
             {
                 _draggingJunction = null;
-                if (_canvas.IsMouseCaptured)
-                    _canvas.ReleaseMouseCapture();
+                if (_surface.IsMouseCaptured)
+                    _surface.ReleaseMouseCapture();
             }
 
             if (_segmentDrag != null)
             {
                 _segmentDrag.End();
                 _segmentDrag = null;
-                if (_canvas.IsMouseCaptured)
-                    _canvas.ReleaseMouseCapture();
+                if (_surface.IsMouseCaptured)
+                    _surface.ReleaseMouseCapture();
             }
 
-            _canvas.Cursor = null;
+            _surface.Cursor = null;
             _snapIndicator.Visibility = Visibility.Collapsed;
             _netManager.ClearSegmentHighlight();
         }
@@ -239,7 +272,7 @@ namespace SmaHo_C_IDE.Application
 
             if (EditState.EditMode == EditMode.Remove)
             {
-                var hit = _netManager.FindNearestSegment(pos, cWireHitRadius);
+                var hit = _netManager.FindNearestSegment(pos, WireHitRadius);
                 _netManager.SetSegmentHighlight(hit?.Net, hit?.Segment, hit != null ? Brushes.Crimson : null);
             }
         }
@@ -253,9 +286,9 @@ namespace SmaHo_C_IDE.Application
             {
                 _draggingJunction = null;
                 _snapIndicator.Visibility = Visibility.Collapsed;
-                _canvas.Cursor = null;
-                if (_canvas.IsMouseCaptured)
-                    _canvas.ReleaseMouseCapture();
+                _surface.Cursor = null;
+                if (_surface.IsMouseCaptured)
+                    _surface.ReleaseMouseCapture();
                 StatusChanged?.Invoke("Verzweigungspunkt verschoben.", StatusSeverity.Info);
                 return;
             }
@@ -265,9 +298,9 @@ namespace SmaHo_C_IDE.Application
                 _segmentDrag.End();
                 _segmentDrag = null;
                 _netManager.ClearSegmentHighlight();
-                _canvas.Cursor = null;
-                if (_canvas.IsMouseCaptured)
-                    _canvas.ReleaseMouseCapture();
+                _surface.Cursor = null;
+                if (_surface.IsMouseCaptured)
+                    _surface.ReleaseMouseCapture();
                 StatusChanged?.Invoke("Leitungsführung angepasst.", StatusSeverity.Info);
                 return;
             }
@@ -278,18 +311,18 @@ namespace SmaHo_C_IDE.Application
             var endPos = e.GetPosition(_canvas);
 
             // Nur geklickt (nicht gezogen) -> Zeichnen per Klick beginnen
-            if ((endPos - _wireMouseDownPos).Length < cClickTolerance)
+            if ((endPos - _wireMouseDownPos).Length * _viewport.Zoom < cClickTolerance)
             {
                 _isClickRouting = true;
-                if (_canvas.IsMouseCaptured)
-                    _canvas.ReleaseMouseCapture();
+                if (_surface.IsMouseCaptured)
+                    _surface.ReleaseMouseCapture();
                 StatusChanged?.Invoke(
                     "Leitung zeichnen: Klick setzt Ecke, Doppelklick auf Pin/Knoten/Leitung beendet, Rücktaste entfernt letzte Ecke, Esc/Rechtsklick bricht ab.",
                     StatusSeverity.Info);
                 return;
             }
 
-            var endTarget = _netManager.FindConnectTarget(endPos, _gateViewModels, cAnchorHitRadius, cWireHitRadius);
+            var endTarget = _netManager.FindConnectTarget(endPos, _gateViewModels, AnchorHitRadius, WireHitRadius);
             var startTarget = _dragStartTarget;
 
             _canvas.Children.Remove(_temporaryLine);
@@ -298,8 +331,8 @@ namespace SmaHo_C_IDE.Application
             _snapIndicator.Visibility = Visibility.Collapsed;
             _netManager.ClearSegmentHighlight();
 
-            if (_canvas.IsMouseCaptured)
-                _canvas.ReleaseMouseCapture();
+            if (_surface.IsMouseCaptured)
+                _surface.ReleaseMouseCapture();
 
             if (startTarget == null || endTarget == null)
             {
@@ -332,7 +365,7 @@ namespace SmaHo_C_IDE.Application
             {
                 _snapIndicator.Visibility = Visibility.Collapsed;
                 _netManager.ClearSegmentHighlight();
-                _canvas.Cursor = null;
+                _surface.Cursor = null;
             }
         }
 
@@ -356,7 +389,7 @@ namespace SmaHo_C_IDE.Application
 
         private void HandleStartWireDrag(Point pos)
         {
-            var startTarget = _netManager.FindConnectTarget(pos, _gateViewModels, cAnchorHitRadius, cWireHitRadius);
+            var startTarget = _netManager.FindConnectTarget(pos, _gateViewModels, AnchorHitRadius, WireHitRadius);
             if (startTarget == null)
             {
                 StatusChanged?.Invoke("Zum Verbinden auf einen Pin, Knotenpunkt oder eine Leitung klicken und ziehen.", StatusSeverity.Info);
@@ -376,12 +409,12 @@ namespace SmaHo_C_IDE.Application
             if (!_canvas.Children.Contains(_temporaryLine))
                 _canvas.Children.Add(_temporaryLine);
 
-            _canvas.CaptureMouse();
+            _surface.CaptureMouse();
         }
 
         private void HandleRemoveAtPoint(Point pos)
         {
-            var hit = _netManager.FindNearestSegment(pos, cWireHitRadius);
+            var hit = _netManager.FindNearestSegment(pos, WireHitRadius);
             if (hit == null)
                 return;
 
@@ -392,24 +425,24 @@ namespace SmaHo_C_IDE.Application
 
         private void HandleSelectMouseDown(Point pos)
         {
-            var junctionHit = _netManager.FindNearestJunction(pos, cAnchorHitRadius);
+            var junctionHit = _netManager.FindNearestJunction(pos, AnchorHitRadius);
             if (junctionHit != null)
             {
                 _draggingJunction = junctionHit.Value.Junction;
                 _netManager.ClearSegmentHighlight();
                 ShowSnapIndicator(_draggingJunction.Position, Brushes.DodgerBlue);
-                _canvas.Cursor = Cursors.SizeAll;
-                _canvas.CaptureMouse();
+                _surface.Cursor = Cursors.SizeAll;
+                _surface.CaptureMouse();
                 return;
             }
 
-            var segHit = _netManager.FindNearestSegment(pos, cWireHitRadius);
+            var segHit = _netManager.FindNearestSegment(pos, WireHitRadius);
             if (segHit != null)
             {
                 _segmentDrag = SegmentDragSession.Begin(segHit.Value.Net, segHit.Value.Segment, segHit.Value.SubSegmentIndex);
                 _netManager.SetSegmentHighlight(_segmentDrag.Net, _segmentDrag.Segment, Brushes.DodgerBlue);
-                _canvas.Cursor = _segmentDrag.IsHorizontal ? Cursors.SizeNS : Cursors.SizeWE;
-                _canvas.CaptureMouse();
+                _surface.Cursor = _segmentDrag.IsHorizontal ? Cursors.SizeNS : Cursors.SizeWE;
+                _surface.CaptureMouse();
             }
         }
 
@@ -419,31 +452,31 @@ namespace SmaHo_C_IDE.Application
             {
                 _snapIndicator.Visibility = Visibility.Collapsed;
                 _netManager.ClearSegmentHighlight();
-                _canvas.Cursor = null;
+                _surface.Cursor = null;
                 return;
             }
 
-            var junctionHit = _netManager.FindNearestJunction(pos, cAnchorHitRadius);
+            var junctionHit = _netManager.FindNearestJunction(pos, AnchorHitRadius);
             if (junctionHit != null)
             {
                 _netManager.ClearSegmentHighlight();
                 ShowSnapIndicator(junctionHit.Value.Junction.Position, Brushes.DodgerBlue);
-                _canvas.Cursor = Cursors.SizeAll;
+                _surface.Cursor = Cursors.SizeAll;
                 return;
             }
 
             _snapIndicator.Visibility = Visibility.Collapsed;
 
-            var segHit = _netManager.FindNearestSegment(pos, cWireHitRadius);
+            var segHit = _netManager.FindNearestSegment(pos, WireHitRadius);
             if (segHit != null)
             {
                 _netManager.SetSegmentHighlight(segHit.Value.Net, segHit.Value.Segment, Brushes.DodgerBlue);
-                _canvas.Cursor = segHit.Value.IsHorizontal ? Cursors.SizeNS : Cursors.SizeWE;
+                _surface.Cursor = segHit.Value.IsHorizontal ? Cursors.SizeNS : Cursors.SizeWE;
                 return;
             }
 
             _netManager.ClearSegmentHighlight();
-            _canvas.Cursor = null;
+            _surface.Cursor = null;
         }
 
         private static bool IsInsideGateControl(object? source)
@@ -462,7 +495,7 @@ namespace SmaHo_C_IDE.Application
 
         private void UpdateConnectHoverAndDrag(Point pos)
         {
-            var target = _netManager.FindConnectTarget(pos, _gateViewModels, cAnchorHitRadius, cWireHitRadius);
+            var target = _netManager.FindConnectTarget(pos, _gateViewModels, AnchorHitRadius, WireHitRadius);
 
             if (_isDraggingWire)
             {
@@ -538,7 +571,7 @@ namespace SmaHo_C_IDE.Application
 
         private void AddClickCorner(Point pos)
         {
-            var target = _netManager.FindConnectTarget(pos, _gateViewModels, cAnchorHitRadius, cWireHitRadius);
+            var target = _netManager.FindConnectTarget(pos, _gateViewModels, AnchorHitRadius, WireHitRadius);
             var route = BuildPendingRoute(pos, target);
 
             _wireCornerHistory.Push(_wirePoints.Count);
@@ -568,7 +601,7 @@ namespace SmaHo_C_IDE.Application
 
         private void FinishClickRouting(Point pos)
         {
-            var endTarget = _netManager.FindConnectTarget(pos, _gateViewModels, cAnchorHitRadius, cWireHitRadius);
+            var endTarget = _netManager.FindConnectTarget(pos, _gateViewModels, AnchorHitRadius, WireHitRadius);
             if (endTarget == null || _dragStartTarget == null)
             {
                 StatusChanged?.Invoke("Zum Beenden doppelt auf einen Pin, Knotenpunkt oder eine Leitung klicken.", StatusSeverity.Info);
@@ -594,6 +627,9 @@ namespace SmaHo_C_IDE.Application
         private void ShowSnapIndicator(Point center, Brush stroke)
         {
             _snapIndicator.Stroke = stroke;
+            _snapIndicator.Width = cSnapIndicatorSize * HitScale;
+            _snapIndicator.Height = cSnapIndicatorSize * HitScale;
+            _snapIndicator.StrokeThickness = 2 * HitScale;
             Canvas.SetLeft(_snapIndicator, center.X - _snapIndicator.Width / 2.0);
             Canvas.SetTop(_snapIndicator, center.Y - _snapIndicator.Height / 2.0);
             _snapIndicator.Visibility = Visibility.Visible;

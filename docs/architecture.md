@@ -4,28 +4,34 @@
 
 ### Entry & Shell
 - `MainWindow.xaml` / `MainWindow.xaml.cs`:
-  - `Menu` items (`Datei`, `Bearbeiten`, `Werkzeuge`, `Hilfe`) are UI placeholders without click/command bindings.
+  - `Menu` items (`Datei`, `Bearbeiten`, `Werkzeuge`, `Hilfe`) are UI placeholders without click/command bindings. `Ansicht` works: `Alles anzeigen` (`Home`) and `Zoom 100 %` (`Ctrl+0`).
+  - `WndProc` hook forwards `WM_MOUSEHWHEEL` (second/tilt wheel, no WPF event) to the current page.
   - Left `StackPanel` binds `ToggleButton.IsChecked` to `SchematicEditor.CurrentEditMode` via `Helper/EnumToBoolConverter.cs`.
   - `AddGate` button opens a `ContextMenu` with `MenuItem.Tag` = `GateType`, covering all gate types (I/O, basic gates, flip-flops, submenu `Zeitfunktionen` for the 7 delays, MDS). Clicking an item sets `_Editor.AddGateType(gateType)` and `CurrentEditMode = EditMode.AddGate`.
-  - Bottom `StatusBar` displays `StatusText` (colored by `StatusSeverity`: `Info`, `Warning`, `Error`) and `PageStatsText`. `Esc` cancels the active wire/junction/leg operation or else returns to `EditMode.Select`; `Backspace` removes the last corner while click drawing.
+  - Bottom `StatusBar` displays `StatusText` (colored by `StatusSeverity`: `Info`, `Warning`, `Error`), `PageStatsText` and `ZoomText`. `Esc` cancels the active wire/junction/leg operation or else returns to `EditMode.Select`; `Backspace` removes the last corner while click drawing.
   - `Views/Toolbar/` and `Views/Pages/` exist in `.csproj` as empty folders.
 
 ### Application Layer (`Application/`)
 - `SchematicEditor.cs` (`INotifyPropertyChanged`):
   - Holds global `_logicGates` (`List<LogicGateBaseModel>`) and aggregated `_gateConnections` (`List<GateConnectionModel>`), plus `_pages` (`List<EditorPage>`).
-  - Manages `TabControl`: keeps a trailing `"+"` `TabItem` to spawn new `EditorPage` instances (`1600x1130` `Canvas` inside `ScrollViewer`).
+  - Manages `TabControl`: keeps a trailing `"+"` `TabItem` to spawn new `EditorPage` instances (one `SchematicViewport` each, so every page keeps its own zoom and position).
   - `RefreshStatsAndConnections()` rebuilds `_gateConnections` from all pages and updates `PageStatsText` whenever a page raises `GraphChanged`.
   - Propagates `CurrentEditMode` (default `EditMode.Select`) and `IsActivated` to the active `EditorPage`.
 - `EditorPage.cs`:
-  - Subscribes to `Canvas` `MouseLeftButtonDown`, `MouseMove`, `MouseLeftButtonUp`, `MouseRightButtonDown`, `MouseLeave`.
+  - Subscribes to `SchematicViewport.Surface` (not the `Canvas`, which has size 0) `MouseLeftButtonDown`, `MouseMove`, `MouseLeftButtonUp`, `MouseRightButtonDown`, `MouseLeave`.
   - `EditMode.Select`: drags `JunctionNetNode`s and single wire legs (`SegmentDragSession`) on the canvas; gate dragging is handled by `LogicGateBaseControl`.
   - `EditMode.AddGate`: invokes `GateRequested()`, attaches `EditState`, `DeletionRequested` and `SettingsRequested`, adds `ViewModel` to `_gateViewModels`, adds control to `_canvas`, calls `SetPosition(x - w/2, y - h/2)`.
-  - `EditMode.Connect`: magnetic snap ring (`cAnchorHitRadius = 10.0`, `cWireHitRadius = 8.0`), live preview of the real route (`Polyline`) colored by `NetGraphManager.CanConnect`, wiring by drag or by click drawing, delegates commit to `NetGraphManager.TryConnect`.
+  - `EditMode.Connect`: magnetic snap ring (`cAnchorHitRadius = 10.0`, `cWireHitRadius = 8.0`; screen units, converted by `HitScale`, at most doubled when zoomed out), live preview of the real route (`Polyline`) colored by `NetGraphManager.CanConnect`, wiring by drag or by click drawing, delegates commit to `NetGraphManager.TryConnect`.
   - `EditMode.Remove`: hovering highlights wire segments in `Crimson`; clicking a wire calls `NetGraphManager.RemoveSegment`. Deleting a gate triggers `CollectionChanged` -> `NetGraphManager.RemoveGate`.
 - `NetGraphManager.cs`:
   - Page-level net & directed graph coordinator (merges, splits, junction pruning, cycle detection via BFS). See [routing-and-nets.md](routing-and-nets.md).
 - `SegmentDragSession.cs`:
   - One drag of a wire leg, including junctions that slide along with it.
+
+### Viewport (`Views/Controls/SchematicViewport.cs`)
+- `Surface` (clipping `Border`, receives all mouse input and capture) -> `Canvas` (size 0, `RenderTransform` = zoom + offset) plus two own `ScrollBar`s. Always query positions relative to `Canvas`; they are drawing coordinates independent of zoom.
+- Input: wheel = zoom at the cursor (10 %-800 %), `Shift`+wheel = vertical, second wheel (with or without `Shift`) or `Ctrl+Shift`+wheel = horizontal, holding the middle button = pan (also while click drawing a wire).
+- Scroll range = content + current view + half a view of margin, so it is always possible to scroll on; it stays fixed while a thumb is dragged. Technical limit: +/-100 000 units. Call `InvalidateExtent()` after content changes (`EditorPage` does so on `GraphChanged`, the viewport itself on mouse up).
 
 ### Gates (`Models/`, `ViewModels/`, `Views/Controls/`, `Helper/`)
 - **Base chain**: `LogicGateBaseModel (Id, GateType)` -> `LogicGateBaseViewModel (Model, CurrentPosition, Anchors)` -> `LogicGateBaseControl (UserControl, drag, delete & settings request)`.

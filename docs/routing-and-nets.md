@@ -31,7 +31,7 @@
      - **Driven Normal** (`IsDriven && !HasFeedbackCycle`): `Black` solid line.
 
 ### Page-Wide Coordinator (`NetGraphManager` in `Application/NetGraphManager.cs`)
-- **Hit-Testing (`FindConnectTarget`)**: Priority order `Pin` (`10 px`) -> `JunctionNetNode` (`10 px`) -> `NetSegment` (`8 px`).
+- **Hit-Testing (`FindConnectTarget`)**: Priority order `Pin` (`10 px`) -> `JunctionNetNode` (`10 px`) -> `NetSegment` (`8 px`). Radii are screen pixels; `EditorPage` converts them to drawing units for the current zoom.
 - **Validation (`CanConnect`)**:
   - Blocks connecting the same target or two points already in the same net.
   - Enforces at most **1 Output pin** per net (prevents Output-to-Output short circuits and merging two driven nets).

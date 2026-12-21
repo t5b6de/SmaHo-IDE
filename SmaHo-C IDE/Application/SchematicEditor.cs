@@ -6,7 +6,6 @@ using SmaHo_C_IDE.ViewModels;
 using SmaHo_C_IDE.Views.Controls;
 using System.ComponentModel;
 using System.Windows.Controls;
-using System.Windows.Media;
 
 namespace SmaHo_C_IDE.Application
 {
@@ -30,6 +29,7 @@ namespace SmaHo_C_IDE.Application
         private string _statusText = "Bereit.";
         private StatusSeverity _statusSeverity = StatusSeverity.Info;
         private string _pageStatsText = string.Empty;
+        private string _zoomText = string.Empty;
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -86,6 +86,17 @@ namespace SmaHo_C_IDE.Application
             }
         }
 
+        public string ZoomText
+        {
+            get => _zoomText;
+            private set
+            {
+                if (_zoomText == value) return;
+                _zoomText = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ZoomText)));
+            }
+        }
+
         public SchematicEditor(TabControl tabControl)
         {
             _idManager = new IdManager();
@@ -117,6 +128,15 @@ namespace SmaHo_C_IDE.Application
             return _currentPage != null && _currentPage.RemoveLastCorner();
         }
 
+        public void ZoomToFit() => _currentPage?.ZoomToFit();
+
+        public void ZoomToOriginalSize() => _currentPage?.ZoomToOriginalSize();
+
+        public bool HandleHorizontalWheel(int delta)
+        {
+            return _currentPage != null && _currentPage.HandleHorizontalWheel(delta);
+        }
+
         public void HandleEscape()
         {
             if (_currentPage != null && _currentPage.CancelActiveOperation())
@@ -128,20 +148,11 @@ namespace SmaHo_C_IDE.Application
         private void AddNewPage()
         {
             var ti = new TabItem();
-            var sv = new ScrollViewer();
-            var c = new Canvas();
+            var viewport = new SchematicViewport();
 
             string pageTitle = "Seite " + (_pages.Count + 1);
             ti.Header = pageTitle;
-            sv.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
-            sv.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-
-            c.Width = 1600;
-            c.Height = 1130;
-            c.Background = new SolidColorBrush(Color.FromArgb(0xff, 0xef, 0xef, 0xef));
-
-            ti.Content = sv;
-            sv.Content = c;
+            ti.Content = viewport;
 
             if (_currentPage != null)
             {
@@ -149,7 +160,7 @@ namespace SmaHo_C_IDE.Application
                 _currentPage.EditState.IsActivated = false;
             }
 
-            _currentPage = new EditorPage(_pageCounter++, c)
+            _currentPage = new EditorPage(_pageCounter++, viewport)
             {
                 Title = pageTitle
             };
@@ -159,6 +170,7 @@ namespace SmaHo_C_IDE.Application
             _currentPage.GateViewModelDeleted += GateViewModelDeleted;
             _currentPage.GraphChanged += RefreshStatsAndConnections;
             _currentPage.StatusChanged += OnPageStatusChanged;
+            viewport.ZoomChanged += RefreshZoomText;
 
             _pages.Add(_currentPage);
 
@@ -174,6 +186,13 @@ namespace SmaHo_C_IDE.Application
             _tabControl.Items.Add(plusTab);
 
             RefreshStatsAndConnections();
+            RefreshZoomText();
+        }
+
+        private void RefreshZoomText()
+        {
+            if (_currentPage != null)
+                ZoomText = $"Zoom: {_currentPage.Zoom * 100:0} %";
         }
 
         private void OnPageStatusChanged(string message, StatusSeverity severity)
@@ -251,6 +270,7 @@ namespace SmaHo_C_IDE.Application
                 _currentPage.EditState.IsActivated = true;
                 _currentPage.EditState.EditMode = _currentMode;
                 RefreshStatsAndConnections();
+                RefreshZoomText();
             }
         }
 

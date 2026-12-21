@@ -36,6 +36,11 @@
                 <MenuItem Header="Arbeitsfläche/Seite hinzufügen" />
             </MenuItem>
 
+            <MenuItem Header="_Ansicht">
+                <MenuItem Header="Alles anzeigen" InputGestureText="Pos1" Click="ZoomToFit_Click" />
+                <MenuItem Header="Zoom 100 %" InputGestureText="Strg+0" Click="ZoomToOriginalSize_Click" />
+            </MenuItem>
+
             <MenuItem Header="_Werkzeuge">
                 <MenuItem Header="Schaltplan an Controller übertragen" />
                 <MenuItem Header="Schaltplan von Controller lesen" />
@@ -69,7 +74,11 @@
                 </TextBlock>
             </StatusBarItem>
             <StatusBarItem HorizontalAlignment="Right">
-                <TextBlock Text="{Binding PageStatsText}" Foreground="#555555" Margin="0,0,6,0" />
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding PageStatsText}" Foreground="#555555" Margin="0,0,6,0" />
+                    <TextBlock Text="{Binding ZoomText}" Foreground="#555555" Margin="6,0" MinWidth="75"
+                               ToolTip="Mausrad: Zoom&#x0a;Umschalt+Mausrad: senkrecht scrollen&#x0a;Zweites Mausrad oder Strg+Umschalt+Mausrad: waagerecht scrollen&#x0a;Mausrad gedrückt ziehen: Ausschnitt verschieben" />
+                </StackPanel>
             </StatusBarItem>
         </StatusBar>
 

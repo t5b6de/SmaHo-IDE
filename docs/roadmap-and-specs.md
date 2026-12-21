@@ -20,6 +20,10 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
   - Still open: I/O gates (port number = gate ID, 32-byte names for physical I/Os) and cross-page signal selection.
 - **TODO – Graphical gate symbols (LOGO!Soft-like)**:
   - Gate bodies currently show text labels (`&`, `≥1`, `RS`, `Ein-V`, `Trepp.`, `MDS`, …). Replace them with drawn symbols similar to LOGO!Soft Comfort (e.g. timing-diagram pictograms for `Delay*`, flip-flop/relay symbols, MDS switch symbol), ideally as shared XAML resources/`DrawingImage`s reused by all gate controls.
+- **TODO – Application settings dialog**:
+  - General IDE settings (not per gate; gate settings already have `GateSettingsDialog`), stored per user and independent of project files. Prerequisite for the background grid below.
+- **TODO – Background grid**:
+  - Subtle grid on the drawing area for orientation while zooming/scrolling, configurable in the application settings dialog. Hook point: `Views/Controls/SchematicViewport.cs` (must follow zoom and offset). Snapping to the grid is not decided yet.
 - **Cross-Page Signal Routing (Planned)**:
   - Large schematics are split across multiple `EditorPage` tabs. Instead of drawing wires across tabs, a signal can be assigned to a **named virtual gate / off-page connector** on one page and picked up on other pages via a counterpart gate using a dropdown/property dialog.
   - *Open design detail*: Decide whether cross-page connectors compile away as pure IDE net aliases. The firmware has no flags/markers, and its `VIn`/`VOut` are the interface to the host (set via `VINP_SET`, reported via `VOUT_CHG`), not an internal link from `VOut` to `VIn`.
