@@ -41,7 +41,7 @@
                    Canvas.Left="12" Canvas.Top="62"
                    TextAlignment="Center" Width="56" />
 
-        <TextBlock Text="{Binding Model.Id, StringFormat='D{0}'}"
+        <TextBlock Text="{Binding Model.IdText, StringFormat='D{0}'}"
                    FontSize="10"
                    Canvas.Left="10" Canvas.Top="88"
                    TextAlignment="Left" Width="60" />

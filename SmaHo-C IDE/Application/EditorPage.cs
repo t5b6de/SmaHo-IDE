@@ -26,6 +26,7 @@ namespace SmaHo_C_IDE.Application
         // Fangradien in Bildschirmeinheiten (siehe HitScale)
         private const double cAnchorHitRadius = 10.0;
         private const double cWireHitRadius = 8.0;
+        private const double cLegSnapDistance = 8.0;
         private const double cSnapIndicatorSize = 12.0;
         private const double cMaxHitScale = 2.0;
 
@@ -35,6 +36,9 @@ namespace SmaHo_C_IDE.Application
         public EditState EditState { get; }
 
         public Func<LogicGateBaseControl?>? GateRequested;
+
+        /// <summary>Liefert ein Anzeige-Gatter mit Platzhalter-ID für die Vorschau unter dem Mauszeiger.</summary>
+        public Func<LogicGateBaseControl?>? GatePreviewRequested;
         public event GateViewModelDeletedEventHandler? GateViewModelDeleted;
         public event Action? GraphChanged;
         public event Action<string, StatusSeverity>? StatusChanged;
@@ -51,13 +55,21 @@ namespace SmaHo_C_IDE.Application
         private PreConnectedEndpoint? _dragStartTarget;
         private Point _wireMouseDownPos;
 
-        // Zeichnen per Klick (KiCad-/Eagle-Stil): Klick setzt Ecke, Doppelklick auf Ziel beendet
+        // Zeichnen per Klick (KiCad-/Eagle-Stil): Klick setzt Ecke, Klick auf gültiges Ziel verbindet,
+        // zweiter Klick auf dieselbe Stelle ohne Verbindung bricht ab
         private bool _isClickRouting;
         private readonly List<Point> _wirePoints = [];
         private readonly Stack<int> _wireCornerHistory = new();
+        private Point? _lastWireClickPos;
         private JunctionNetNode? _draggingJunction;
 
         private SegmentDragSession? _segmentDrag;
+
+        private const double cGatePreviewOpacity = 0.5;
+
+        // Reine Anzeige: weder in _gateViewModels noch im ID-Pool oder Netzgraphen bekannt
+        private LogicGateBaseControl? _gatePreview;
+        private Point? _lastPlacedGatePos;
 
         private readonly Polyline _temporaryLine;
         private readonly Ellipse _snapIndicator;
@@ -121,9 +133,15 @@ namespace SmaHo_C_IDE.Application
             _canvas.Children.Add(_snapIndicator);
 
             GraphChanged += _viewport.InvalidateExtent;
+            _viewport.ViewChanged += OnViewChanged;
         }
 
-        public void ZoomToFit() => _viewport.ZoomToFit();
+        public void ZoomToFit()
+        {
+            // Die Vorschau gehört nicht zum Inhalt
+            RemoveGatePreview();
+            _viewport.ZoomToFit();
+        }
 
         public void ZoomToOriginalSize() => _viewport.ZoomToCenter(1.0);
 
@@ -151,6 +169,10 @@ namespace SmaHo_C_IDE.Application
             _isClickRouting = false;
             _wirePoints.Clear();
             _wireCornerHistory.Clear();
+            _lastWireClickPos = null;
+
+            RemoveGatePreview();
+            _lastPlacedGatePos = null;
 
             if (_draggingJunction != null)
             {
@@ -216,10 +238,7 @@ namespace SmaHo_C_IDE.Application
                 case EditMode.Connect:
                     if (_isClickRouting)
                     {
-                        if (e.ClickCount >= 2)
-                            FinishClickRouting(pos);
-                        else
-                            AddClickCorner(pos);
+                        HandleRoutingClick(pos, e.ClickCount);
                     }
                     else if (e.ClickCount < 2)
                     {
@@ -245,6 +264,12 @@ namespace SmaHo_C_IDE.Application
 
             var pos = e.GetPosition(_canvas);
 
+            if (EditState.EditMode == EditMode.AddGate)
+            {
+                UpdateGatePreview(pos);
+                return;
+            }
+
             if (EditState.EditMode == EditMode.Select)
             {
                 if (_draggingJunction != null)
@@ -256,7 +281,7 @@ namespace SmaHo_C_IDE.Application
 
                 if (_segmentDrag != null)
                 {
-                    _segmentDrag.Move(pos);
+                    _segmentDrag.Move(pos, cLegSnapDistance * HitScale);
                     return;
                 }
 
@@ -311,13 +336,14 @@ namespace SmaHo_C_IDE.Application
             var endPos = e.GetPosition(_canvas);
 
             // Nur geklickt (nicht gezogen) -> Zeichnen per Klick beginnen
-            if ((endPos - _wireMouseDownPos).Length * _viewport.Zoom < cClickTolerance)
+            if (IsSameClickPosition(endPos, _wireMouseDownPos))
             {
                 _isClickRouting = true;
+                _lastWireClickPos = _wireMouseDownPos;
                 if (_surface.IsMouseCaptured)
                     _surface.ReleaseMouseCapture();
                 StatusChanged?.Invoke(
-                    "Leitung zeichnen: Klick setzt Ecke, Doppelklick auf Pin/Knoten/Leitung beendet, Rücktaste entfernt letzte Ecke, Esc/Rechtsklick bricht ab.",
+                    "Leitung zeichnen: Klick auf Pin/Knoten/Leitung verbindet, Klick ins Leere setzt Ecke, Rücktaste entfernt letzte Ecke, Doppelklick/Esc/Rechtsklick bricht ab.",
                     StatusSeverity.Info);
                 return;
             }
@@ -361,6 +387,8 @@ namespace SmaHo_C_IDE.Application
 
         private void CanvasOnMouseLeave(object sender, MouseEventArgs e)
         {
+            RemoveGatePreview();
+
             if (!_isDraggingWire && _draggingJunction == null && _segmentDrag == null)
             {
                 _snapIndicator.Visibility = Visibility.Collapsed;
@@ -382,9 +410,63 @@ namespace SmaHo_C_IDE.Application
             _gateViewModels.Add(control.ViewModel);
             _canvas.Children.Add(control);
 
-            control.SetPosition(pos.X - (control.Width / 2), pos.Y - (control.Height / 2));
+            CenterGateAt(control, pos);
+            RemoveGatePreview();
+            _lastPlacedGatePos = pos;
             GraphChanged?.Invoke();
             StatusChanged?.Invoke("Gatter platziert.", StatusSeverity.Info);
+        }
+
+        private static void CenterGateAt(LogicGateBaseControl control, Point pos)
+        {
+            control.SetPosition(pos.X - (control.Width / 2), pos.Y - (control.Height / 2));
+        }
+
+        /// <summary>
+        /// Zeigt das zu platzierende Gatter halbtransparent an der Stelle, an der es ein Klick absetzen würde.
+        /// </summary>
+        private void UpdateGatePreview(Point pos)
+        {
+            // Direkt nach dem Platzieren würde die Vorschau das neue Gatter verdecken
+            if (_lastPlacedGatePos is Point placed && IsSameClickPosition(pos, placed))
+                return;
+
+            _lastPlacedGatePos = null;
+
+            if (_gatePreview == null)
+            {
+                _gatePreview = GatePreviewRequested?.Invoke();
+                if (_gatePreview == null)
+                    return;
+
+                _gatePreview.IsHitTestVisible = false;
+                _gatePreview.Opacity = cGatePreviewOpacity;
+                Panel.SetZIndex(_gatePreview, 8);
+                _canvas.Children.Add(_gatePreview);
+            }
+
+            CenterGateAt(_gatePreview, pos);
+        }
+
+        private void RemoveGatePreview()
+        {
+            if (_gatePreview == null)
+                return;
+
+            _canvas.Children.Remove(_gatePreview);
+            _gatePreview = null;
+        }
+
+        private void OnViewChanged()
+        {
+            // Beim Zoomen/Scrollen bleibt die Maus stehen, die Zeichenfläche darunter nicht
+            if (_gatePreview != null)
+                UpdateGatePreview(Mouse.GetPosition(_canvas));
+        }
+
+        private bool IsSameClickPosition(Point a, Point b)
+        {
+            return (a - b).Length * _viewport.Zoom < cClickTolerance;
         }
 
         private void HandleStartWireDrag(Point pos)
@@ -569,10 +651,41 @@ namespace SmaHo_C_IDE.Application
             return route;
         }
 
-        private void AddClickCorner(Point pos)
+        /// <summary>
+        /// Klick beim Zeichnen: gültiges Ziel verbindet sofort, freie Fläche setzt eine Ecke. Kommt auch beim
+        /// zweiten Klick auf dieselbe Stelle keine Verbindung zustande, wird der Vorgang abgebrochen.
+        /// </summary>
+        private void HandleRoutingClick(Point pos, int clickCount)
         {
             var target = _netManager.FindConnectTarget(pos, _gateViewModels, AnchorHitRadius, WireHitRadius);
-            var route = BuildPendingRoute(pos, target);
+            string? rejectReason = null;
+
+            if (target != null && TryFinishClickRouting(pos, target, out rejectReason))
+                return;
+
+            bool isRepeatedClick = clickCount >= 2
+                || (_lastWireClickPos is Point last && IsSameClickPosition(pos, last));
+            if (isRepeatedClick)
+            {
+                ClearTransientVisuals();
+                StatusChanged?.Invoke(
+                    rejectReason != null ? $"Leitung verworfen: {rejectReason}" : "Leitung verworfen (kein gültiges Ziel gefunden).",
+                    StatusSeverity.Info);
+                return;
+            }
+
+            _lastWireClickPos = pos;
+
+            // Auf einem ungültigen Ziel keine Ecke setzen, sie sähe wie eine Verbindung aus
+            if (rejectReason != null)
+                StatusChanged?.Invoke($"{rejectReason} Erneuter Klick bricht ab.", StatusSeverity.Error);
+            else
+                AddClickCorner(pos);
+        }
+
+        private void AddClickCorner(Point pos)
+        {
+            var route = BuildPendingRoute(pos, null);
 
             _wireCornerHistory.Push(_wirePoints.Count);
             _wirePoints.Clear();
@@ -590,6 +703,7 @@ namespace SmaHo_C_IDE.Application
             if (!_isClickRouting || _wireCornerHistory.Count == 0)
                 return false;
 
+            _lastWireClickPos = null;
             int count = Math.Max(1, _wireCornerHistory.Pop());
             if (count < _wirePoints.Count)
                 _wirePoints.RemoveRange(count, _wirePoints.Count - count);
@@ -599,29 +713,22 @@ namespace SmaHo_C_IDE.Application
             return true;
         }
 
-        private void FinishClickRouting(Point pos)
+        private bool TryFinishClickRouting(Point pos, PreConnectedEndpoint endTarget, out string? rejectReason)
         {
-            var endTarget = _netManager.FindConnectTarget(pos, _gateViewModels, AnchorHitRadius, WireHitRadius);
-            if (endTarget == null || _dragStartTarget == null)
-            {
-                StatusChanged?.Invoke("Zum Beenden doppelt auf einen Pin, Knotenpunkt oder eine Leitung klicken.", StatusSeverity.Info);
-                return;
-            }
-
-            // Der erste Klick des Doppelklicks hat bereits eine Ecke am Ziel gesetzt -> Route bis zum Ziel vervollständigen
             var route = BuildPendingRoute(pos, endTarget);
             route[^1] = endTarget.SnapPoint;
 
-            if (!_netManager.TryConnect(_dragStartTarget, endTarget, route, out string msg, out StatusSeverity severity))
+            if (!_netManager.TryConnect(_dragStartTarget!, endTarget, route, out string msg, out StatusSeverity severity))
             {
-                // Ungültiges Ziel: Zeichnen fortsetzen, damit ein anderes Ziel gewählt werden kann
-                StatusChanged?.Invoke(msg, severity);
-                return;
+                rejectReason = msg;
+                return false;
             }
 
+            rejectReason = null;
             ClearTransientVisuals();
             GraphChanged?.Invoke();
             StatusChanged?.Invoke(msg, severity);
+            return true;
         }
 
         private void ShowSnapIndicator(Point center, Brush stroke)

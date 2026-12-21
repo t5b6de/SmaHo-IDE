@@ -24,6 +24,8 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
   - General IDE settings (not per gate; gate settings already have `GateSettingsDialog`), stored per user and independent of project files. Prerequisite for the background grid below.
 - **TODO – Background grid**:
   - Subtle grid on the drawing area for orientation while zooming/scrolling, configurable in the application settings dialog. Hook point: `Views/Controls/SchematicViewport.cs` (must follow zoom and offset). Snapping to the grid is not decided yet.
+- **TODO – Wire split tool**:
+  - Own tool/edit mode that divides a straight wire leg at the clicked point into two parallel, separately draggable legs (counterpart to the leg snapping in `SegmentDragSession`, which merges them again). Note: `OrthogonalRouter.Simplify` removes collinear points, so a split must create an offset right away or keep the split point explicitly.
 - **Cross-Page Signal Routing (Planned)**:
   - Large schematics are split across multiple `EditorPage` tabs. Instead of drawing wires across tabs, a signal can be assigned to a **named virtual gate / off-page connector** on one page and picked up on other pages via a counterpart gate using a dropdown/property dialog.
   - *Open design detail*: Decide whether cross-page connectors compile away as pure IDE net aliases. The firmware has no flags/markers, and its `VIn`/`VOut` are the interface to the host (set via `VINP_SET`, reported via `VOUT_CHG`), not an internal link from `VOut` to `VIn`.

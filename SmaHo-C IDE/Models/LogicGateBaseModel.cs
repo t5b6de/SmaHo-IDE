@@ -2,7 +2,14 @@
 {
     public abstract class LogicGateBaseModel
     {
+        /// <summary>Platzhalter-ID für Gatter, die nur als Vorschau dargestellt werden (nicht im ID-Pool reserviert).</summary>
+        public const int PlaceholderId = -1;
+
         public int Id { get; private set; }
+
+        /// <summary>ID für die Beschriftung; "?" bei Vorschau-Gattern.</summary>
+        public string IdText => Id == PlaceholderId ? "?" : Id.ToString();
+
         public GateType GateType { get; private set; }
 
         /// <summary>

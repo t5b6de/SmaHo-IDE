@@ -57,14 +57,38 @@ namespace SmaHo_C_IDE.Application
             return new SegmentDragSession(net, segment, activeIndex, isHorizontal, startSlider, endSlider);
         }
 
-        public void Move(Point target)
+        /// <param name="target">Mausposition in Zeichenkoordinaten.</param>
+        /// <param name="snapTolerance">Fangbereich in Zeichenkoordinaten.</param>
+        public void Move(Point target, double snapTolerance)
         {
-            double coordinate = _segment.ResolveDragCoordinate(IsHorizontal, target, _startSlider != null, _endSlider != null);
+            double coordinate = Snap(IsHorizontal ? target.Y : target.X, snapTolerance);
 
             // Erst die Verbindungspunkte nachführen (passt angrenzende Leitungen an), dann die Teillinie setzen.
             _startSlider?.MoveTo(coordinate);
             _endSlider?.MoveTo(coordinate);
             _segment.SetSubSegmentCoordinate(_activeIndex, IsHorizontal, coordinate);
+        }
+
+        private double Snap(double value, double tolerance)
+        {
+            var candidates = _segment
+                .GetSnapCoordinates(_activeIndex, IsHorizontal, _startSlider != null, _endSlider != null)
+                .Concat(_startSlider?.SnapCoordinates ?? [])
+                .Concat(_endSlider?.SnapCoordinates ?? []);
+
+            double best = value;
+            double bestDistance = tolerance;
+            foreach (double candidate in candidates)
+            {
+                double distance = Math.Abs(candidate - value);
+                if (distance <= bestDistance)
+                {
+                    best = candidate;
+                    bestDistance = distance;
+                }
+            }
+
+            return best;
         }
 
         public void End()
@@ -82,13 +106,17 @@ namespace SmaHo_C_IDE.Application
             private readonly double _min;
             private readonly double _max;
 
-            private JunctionSlider(MultiPolylineConnector net, JunctionNetNode junction, bool alongX, double min, double max)
+            /// <summary>Knicke angrenzender Leitungen; dort fluchtet die Teillinie mit deren Fortsetzung.</summary>
+            public IReadOnlyList<double> SnapCoordinates { get; }
+
+            private JunctionSlider(MultiPolylineConnector net, JunctionNetNode junction, bool alongX, double min, double max, IReadOnlyList<double> snapCoordinates)
             {
                 _net = net;
                 _junction = junction;
                 _alongX = alongX;
                 _min = min;
                 _max = max;
+                SnapCoordinates = snapCoordinates;
             }
 
             public static JunctionSlider? TryCreate(MultiPolylineConnector net, NetSegment dragged, NetNode node, bool alongX)
@@ -104,6 +132,7 @@ namespace SmaHo_C_IDE.Application
                 double c0 = alongX ? jp.X : jp.Y;
                 double min = double.NegativeInfinity;
                 double max = double.PositiveInfinity;
+                var snapCoordinates = new List<double>();
 
                 foreach (var other in others)
                 {
@@ -132,7 +161,11 @@ namespace SmaHo_C_IDE.Application
 
                     // Entlang der Bewegungsrichtung liegende Leitungen (Querbalken) begrenzen den Weg.
                     double f = alongX ? far.X : far.Y;
-                    double margin = farIndex == pts.Count - 1 ? NodeMargin : 0.0;
+                    bool endsAtNode = farIndex == pts.Count - 1;
+                    double margin = endsAtNode ? NodeMargin : 0.0;
+                    if (!endsAtNode)
+                        snapCoordinates.Add(f);
+
                     if (f > c0)
                         max = Math.Min(max, f - margin);
                     else
@@ -146,7 +179,7 @@ namespace SmaHo_C_IDE.Application
                 foreach (var other in others)
                     other.FreezeRoute();
 
-                return new JunctionSlider(net, junction, alongX, min, max);
+                return new JunctionSlider(net, junction, alongX, min, max, snapCoordinates);
             }
 
             public void MoveTo(double coordinate)

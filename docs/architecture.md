@@ -20,7 +20,7 @@
 - `EditorPage.cs`:
   - Subscribes to `SchematicViewport.Surface` (not the `Canvas`, which has size 0) `MouseLeftButtonDown`, `MouseMove`, `MouseLeftButtonUp`, `MouseRightButtonDown`, `MouseLeave`.
   - `EditMode.Select`: drags `JunctionNetNode`s and single wire legs (`SegmentDragSession`) on the canvas; gate dragging is handled by `LogicGateBaseControl`.
-  - `EditMode.AddGate`: invokes `GateRequested()`, attaches `EditState`, `DeletionRequested` and `SettingsRequested`, adds `ViewModel` to `_gateViewModels`, adds control to `_canvas`, calls `SetPosition(x - w/2, y - h/2)`.
+  - `EditMode.AddGate`: invokes `GateRequested()`, attaches `EditState`, `DeletionRequested` and `SettingsRequested`, adds `ViewModel` to `_gateViewModels`, adds control to `_canvas`, centers it on the click (`CenterGateAt`). While hovering, `UpdateGatePreview` shows a half-transparent gate from `GatePreviewRequested()` (`GateFactory.CreatePreview`, placeholder ID, label `?`); it is display only and never enters `_gateViewModels`, the ID pool or the net graph.
   - `EditMode.Connect`: magnetic snap ring (`cAnchorHitRadius = 10.0`, `cWireHitRadius = 8.0`; screen units, converted by `HitScale`, at most doubled when zoomed out), live preview of the real route (`Polyline`) colored by `NetGraphManager.CanConnect`, wiring by drag or by click drawing, delegates commit to `NetGraphManager.TryConnect`.
   - `EditMode.Remove`: hovering highlights wire segments in `Crimson`; clicking a wire calls `NetGraphManager.RemoveSegment`. Deleting a gate triggers `CollectionChanged` -> `NetGraphManager.RemoveGate`.
 - `NetGraphManager.cs`:
@@ -31,7 +31,7 @@
 ### Viewport (`Views/Controls/SchematicViewport.cs`)
 - `Surface` (clipping `Border`, receives all mouse input and capture) -> `Canvas` (size 0, `RenderTransform` = zoom + offset) plus two own `ScrollBar`s. Always query positions relative to `Canvas`; they are drawing coordinates independent of zoom.
 - Input: wheel = zoom at the cursor (10 %-800 %), `Shift`+wheel = vertical, second wheel (with or without `Shift`) or `Ctrl+Shift`+wheel = horizontal, holding the middle button = pan (also while click drawing a wire).
-- Scroll range = content + current view + half a view of margin, so it is always possible to scroll on; it stays fixed while a thumb is dragged. Technical limit: +/-100 000 units. Call `InvalidateExtent()` after content changes (`EditorPage` does so on `GraphChanged`, the viewport itself on mouse up).
+- Scroll range = content + current view + half a view of margin, so it is always possible to scroll on; it stays fixed while a thumb is dragged. Technical limit: +/-100 000 units. Call `InvalidateExtent()` after content changes (`EditorPage` does so on `GraphChanged`, the viewport itself on mouse up). `ViewChanged` fires on every zoom/scroll.
 
 ### Gates (`Models/`, `ViewModels/`, `Views/Controls/`, `Helper/`)
 - **Base chain**: `LogicGateBaseModel (Id, GateType)` -> `LogicGateBaseViewModel (Model, CurrentPosition, Anchors)` -> `LogicGateBaseControl (UserControl, drag, delete & settings request)`.
@@ -53,7 +53,7 @@
   | `DelayGateControl` (all 7 `Delay*` types) | 1 or 2 (`HasResetInput`) / 1 | `D{Id}` | `SymbolText` + `TimeText` |
   | `MdsGateControl` | 3/3 | `M{Id}` | `MDS` |
 - **Models**: `StandardGateModel` (8 types) and `DelayGateModel` (7 types) carry `FirmwareTypeCode`; `StandardGateModel.InputCount`, `DelayGateModel.HasResetInput` / `UsesTime2` describe the pins and times. `LogicGateBaseModel.IsSequential` marks gates that break feedback cycles.
-- **Creation (`Helper/GateFactory.cs`)**: `CreateGate(GateType)` reserves an ID and returns `(Model, Control)`; an exhausted pool throws `InvalidOperationException`, shown as an error in the status bar by `SchematicEditor`. `FreeId` releases the ID on deletion.
+- **Creation (`Helper/GateFactory.cs`)**: `CreateGate(GateType)` reserves an ID and returns `(Model, Control)`; an exhausted pool throws `InvalidOperationException`, shown as an error in the status bar by `SchematicEditor`. `FreeId` releases the ID on deletion. `CreatePreview(GateType)` returns a control with `LogicGateBaseModel.PlaceholderId` and reserves nothing.
 - **Helpers**: `GateTypeInfo.GetDisplayName` (German display names), `TimeFormat` (100-ms units <-> text, accepts comma or dot).
 - **ID Pools (`Helper/IdManager.cs`)**:
   - Fixed arrays reflecting MCU constants: `DIn[256]`, `DOut[256]`, `VIn[64]`, `VOut[64]`, `DefaultGateIDs[250]`, `DelayGateIDs[30]`, `MdsGateIds[20]`.

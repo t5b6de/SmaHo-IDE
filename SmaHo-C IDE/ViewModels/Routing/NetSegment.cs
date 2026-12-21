@@ -9,8 +9,6 @@ namespace SmaHo_C_IDE.ViewModels.Routing
     /// </summary>
     public sealed class NetSegment : INotifyPropertyChanged, IDisposable
     {
-        private const double SnapAlignmentTolerance = 5.0;
-
         public event PropertyChangedEventHandler? PropertyChanged;
 
         public NetNode NodeA { get; }
@@ -170,30 +168,22 @@ namespace SmaHo_C_IDE.ViewModels.Routing
         }
 
         /// <summary>
-        /// Verschiebt die aktive Teillinie orthogonal zur Mausposition (mit leichtem Einrasten auf Endpunkt-Achsen).
+        /// Koordinaten (Y bei waagerechter, X bei senkrechter Teillinie), auf denen die aktive Teillinie einrasten soll:
+        /// die parallelen Nachbar-Teillinien (ein Versatz verschwindet, beide werden zu einer Linie) und die Achsen
+        /// feststehender Endpunkte. Mitlaufende Endpunkte (verschobene Verbindungspunkte) zählen nicht.
         /// </summary>
-        public void MoveSubSegment(int activeIndex, bool isHorizontal, Point targetPoint)
+        public IEnumerable<double> GetSnapCoordinates(int activeIndex, bool isHorizontal, bool startSlides, bool endSlides)
         {
-            double coordinate = ResolveDragCoordinate(isHorizontal, targetPoint, startSlides: false, endSlides: false);
-            SetSubSegmentCoordinate(activeIndex, isHorizontal, coordinate);
-        }
+            int last = _points.Count - 1;
 
-        /// <summary>
-        /// Ermittelt die Zielkoordinate (Y bei waagerechter, X bei senkrechter Teillinie) inkl. Einrasten
-        /// auf die Achse feststehender Endpunkte. Mitlaufende Endpunkte (verschobene Verbindungspunkte) werden
-        /// beim Einrasten ignoriert.
-        /// </summary>
-        public double ResolveDragCoordinate(bool isHorizontal, Point targetPoint, bool startSlides, bool endSlides)
-        {
-            double value = isHorizontal ? targetPoint.Y : targetPoint.X;
-            double refA = isHorizontal ? _points[0].Y : _points[0].X;
-            double refB = isHorizontal ? _points[^1].Y : _points[^1].X;
+            // Der Punkt vor/nach der aktiven Teillinie liegt jeweils auf der übernächsten, also parallelen Teillinie
+            foreach (int i in new[] { activeIndex - 1, activeIndex + 2, 0, last })
+            {
+                if (i < 0 || i > last || (i == 0 && startSlides) || (i == last && endSlides))
+                    continue;
 
-            if (!startSlides && Math.Abs(value - refA) <= SnapAlignmentTolerance)
-                return refA;
-            if (!endSlides && Math.Abs(value - refB) <= SnapAlignmentTolerance)
-                return refB;
-            return value;
+                yield return isHorizontal ? _points[i].Y : _points[i].X;
+            }
         }
 
         /// <summary>

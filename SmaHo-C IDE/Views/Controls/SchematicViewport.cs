@@ -47,6 +47,9 @@ namespace SmaHo_C_IDE.Views.Controls
 
         public event Action? ZoomChanged;
 
+        /// <summary>Zoom oder Ausschnitt wurde geändert; die Maus steht damit über einer anderen Zeichenkoordinate.</summary>
+        public event Action? ViewChanged;
+
         public SchematicViewport()
         {
             Canvas = new Canvas
@@ -175,6 +178,8 @@ namespace SmaHo_C_IDE.Views.Controls
 
             if (zoomChanged)
                 ZoomChanged?.Invoke();
+
+            ViewChanged?.Invoke();
         }
 
         /// <summary>

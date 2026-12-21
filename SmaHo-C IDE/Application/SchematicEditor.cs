@@ -118,6 +118,13 @@ namespace SmaHo_C_IDE.Application
         public void AddGateType(GateType gateType)
         {
             _currentNewGateType = gateType;
+
+            // Bei bereits aktivem Platzieren-Modus ändert sich der Modus nicht -> Vorschau und Hinweis hier erneuern
+            if (_currentMode == EditMode.AddGate)
+            {
+                _currentPage?.ClearTransientVisuals();
+                UpdateDefaultModeStatus();
+            }
         }
 
         /// <summary>
@@ -167,6 +174,7 @@ namespace SmaHo_C_IDE.Application
             _currentPage.EditState.IsActivated = true;
             _currentPage.EditState.EditMode = _currentMode;
             _currentPage.GateRequested = GatePlaced;
+            _currentPage.GatePreviewRequested = CreateGatePreview;
             _currentPage.GateViewModelDeleted += GateViewModelDeleted;
             _currentPage.GraphChanged += RefreshStatsAndConnections;
             _currentPage.StatusChanged += OnPageStatusChanged;
@@ -246,6 +254,11 @@ namespace SmaHo_C_IDE.Application
             }
         }
 
+        private LogicGateBaseControl? CreateGatePreview()
+        {
+            return _currentNewGateType == GateType.None ? null : _gateFactory.CreatePreview(_currentNewGateType);
+        }
+
         private void PageTabSelectChanged(object sender, SelectionChangedEventArgs e)
         {
             if (sender is not TabControl s || s.SelectedIndex < 0 || s.SelectedIndex >= s.Items.Count)
@@ -281,7 +294,7 @@ namespace SmaHo_C_IDE.Application
             {
                 EditMode.Select => "Auswählen: Gatter oder Verzweigungspunkte per Drag & Drop verschieben, Doppelklick öffnet Gattereinstellungen.",
                 EditMode.AddGate => $"Gatter platzieren ({GateTypeInfo.GetDisplayName(_currentNewGateType)}): Auf Zeichenfläche klicken (Esc = Zurück).",
-                EditMode.Connect => "Verbinden: Von Pin, Knotenpunkt oder Leitung zu Pin/Leitung ziehen (Rechtsklick/Esc = Abbrechen).",
+                EditMode.Connect => "Verbinden: Von Pin, Knotenpunkt oder Leitung zu Pin/Leitung ziehen oder nacheinander anklicken (Rechtsklick/Esc = Abbrechen).",
                 EditMode.Remove => "Löschen / Trennen: Auf Gatter klicken (löscht Gatter) oder auf Leitung klicken (trennt Segment/Netz).",
                 _ => "Bereit."
             };

@@ -21,11 +21,24 @@ namespace SmaHo_C_IDE.Helper
 
         public (LogicGateBaseModel, LogicGateBaseControl) CreateGate(GateType gt)
         {
-            var vm = CreateModelViewModel(gt);
+            int nextGateId = _IdMgr.GetId(-1, gt);
+            if (nextGateId < 0)
+                throw new InvalidOperationException($"Keine freie ID mehr für {GateTypeInfo.GetDisplayName(gt)} – Kapazität des Controllers erreicht.");
+
+            var vm = CreateModelViewModel(gt, nextGateId);
             var m = vm.Model;
             var v = CreateView(gt, vm);
 
             return (m, v);
+        }
+
+        /// <summary>
+        /// Erzeugt ein reines Anzeige-Gatter mit Platzhalter-ID. Es wird keine ID reserviert,
+        /// das Control darf daher ohne <see cref="FreeId"/> verworfen werden.
+        /// </summary>
+        public LogicGateBaseControl CreatePreview(GateType gt)
+        {
+            return CreateView(gt, CreateModelViewModel(gt, LogicGateBaseModel.PlaceholderId));
         }
 
         private LogicGateBaseControl CreateView(GateType gt, LogicGateBaseViewModel vm)
@@ -56,27 +69,23 @@ namespace SmaHo_C_IDE.Helper
             };
         }
 
-        private LogicGateBaseViewModel CreateModelViewModel(GateType gt)
+        private LogicGateBaseViewModel CreateModelViewModel(GateType gt, int id)
         {
-            int nextGateId = _IdMgr.GetId(-1, gt);
-            if (nextGateId < 0)
-                throw new InvalidOperationException($"Keine freie ID mehr für {GateTypeInfo.GetDisplayName(gt)} – Kapazität des Controllers erreicht.");
-
             switch (gt)
             {
                 // TODO bei EA-Typen, Durchreichen des ID-Managers oder Event beim
                 // Anpassen der ID, da diese den eigentlichen Ein/Ausgang bestimmt
                 case GateType.DIn:
-                    return new DigitalInputGateViewModel(new DigitalInputGateModel(nextGateId));
+                    return new DigitalInputGateViewModel(new DigitalInputGateModel(id));
 
                 case GateType.DOut:
-                    return new DigitalOutputGateViewModel(new DigitalOutputGateModel(nextGateId));
+                    return new DigitalOutputGateViewModel(new DigitalOutputGateModel(id));
 
                 case GateType.VIn:
-                    return new VirtualInputGateViewModel(new VirtualInputGateModel(nextGateId));
+                    return new VirtualInputGateViewModel(new VirtualInputGateModel(id));
 
                 case GateType.VOut:
-                    return new VirtualOutputGateViewModel(new VirtualOutputGateModel(nextGateId));
+                    return new VirtualOutputGateViewModel(new VirtualOutputGateModel(id));
 
                 case GateType.And:
                 case GateType.Or:
@@ -86,10 +95,10 @@ namespace SmaHo_C_IDE.Helper
                 case GateType.Nor:
                 case GateType.RSFlipFlop:
                 case GateType.TFlipFlop:
-                    return new StandardGateViewModel(new StandardGateModel(nextGateId, gt));
+                    return new StandardGateViewModel(new StandardGateModel(id, gt));
 
                 case GateType.Mds:
-                    return new MdsGateViewModel(new MdsGateModel(nextGateId));
+                    return new MdsGateViewModel(new MdsGateModel(id));
 
                 case GateType.DelayOn:
                 case GateType.DelayOff:
@@ -98,7 +107,7 @@ namespace SmaHo_C_IDE.Helper
                 case GateType.DelayPulse:
                 case GateType.DelayTriggerPulse:
                 case GateType.DelayStairLight:
-                    return new DelayGateViewModel(new DelayGateModel(nextGateId, gt));
+                    return new DelayGateViewModel(new DelayGateModel(id, gt));
 
                 default:
                     throw new NotImplementedException();
