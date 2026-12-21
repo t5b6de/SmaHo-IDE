@@ -1,3 +1,4 @@
+using SmaHo_C_IDE.Helper;
 using System.Windows;
 
 namespace SmaHo_C_IDE.ViewModels.Routing
@@ -27,7 +28,11 @@ namespace SmaHo_C_IDE.ViewModels.Routing
     /// </summary>
     public static class OrthogonalRouter
     {
-        public const double Epsilon = 0.5;
+        /// <summary>Halbe Grundauflösung: Punkte mit kleinerem Abstand gelten als identisch.</summary>
+        public const double Epsilon = DrawingGrid.Resolution / 2.0;
+
+        /// <summary>Parallele Leitungen unterhalb dieses Abstands sehen wie eine einzige aus.</summary>
+        private const double ParallelOverlapDistance = 0.5;
 
         private const double OverlapBasePenalty = 1000.0;
         private const double OverlapLengthPenalty = 10.0;
@@ -48,8 +53,9 @@ namespace SmaHo_C_IDE.ViewModels.Routing
 
         /// <summary>
         /// Baut eine orthogonale Linienführung mit vorgegebener Ausrichtung an Start und Ende.
+        /// Das Mittelstück liegt auf dem Raster, die Enden bleiben exakt auf den angegebenen Punkten.
         /// </summary>
-        public static List<Point> Build(Point start, Point end, LegOrientation startOrientation, LegOrientation endOrientation)
+        public static List<Point> Build(Point start, Point end, LegOrientation startOrientation, LegOrientation endOrientation, DrawingGrid grid)
         {
             if (Math.Abs(start.X - end.X) < Epsilon || Math.Abs(start.Y - end.Y) < Epsilon)
                 return [start, end];
@@ -59,15 +65,15 @@ namespace SmaHo_C_IDE.ViewModels.Routing
                 (LegOrientation.Horizontal, LegOrientation.Horizontal) =>
                 [
                     start,
-                    new Point(start.X + (end.X - start.X) / 2.0, start.Y),
-                    new Point(start.X + (end.X - start.X) / 2.0, end.Y),
+                    new Point(grid.Midpoint(start.X, end.X), start.Y),
+                    new Point(grid.Midpoint(start.X, end.X), end.Y),
                     end
                 ],
                 (LegOrientation.Vertical, LegOrientation.Vertical) =>
                 [
                     start,
-                    new Point(start.X, start.Y + (end.Y - start.Y) / 2.0),
-                    new Point(end.X, start.Y + (end.Y - start.Y) / 2.0),
+                    new Point(start.X, grid.Midpoint(start.Y, end.Y)),
+                    new Point(end.X, grid.Midpoint(start.Y, end.Y)),
                     end
                 ],
                 (LegOrientation.Horizontal, LegOrientation.Vertical) =>
@@ -93,7 +99,8 @@ namespace SmaHo_C_IDE.ViewModels.Routing
             RouteEndHint startHint,
             Point end,
             RouteEndHint endHint,
-            IEnumerable<IReadOnlyList<Point>> existingWires)
+            IEnumerable<IReadOnlyList<Point>> existingWires,
+            DrawingGrid grid)
         {
             var wires = existingWires.ToList();
             List<Point>? best = null;
@@ -101,7 +108,7 @@ namespace SmaHo_C_IDE.ViewModels.Routing
 
             foreach (var (so, eo) in Variants)
             {
-                var candidate = Build(start, end, so, eo);
+                var candidate = Build(start, end, so, eo, grid);
                 double score = Score(candidate, startHint, endHint, wires);
                 if (score < bestScore - 1e-6)
                 {
@@ -122,7 +129,8 @@ namespace SmaHo_C_IDE.ViewModels.Routing
             LegOrientation? preferredFirst,
             Point end,
             RouteEndHint endHint,
-            IEnumerable<IReadOnlyList<Point>> existingWires)
+            IEnumerable<IReadOnlyList<Point>> existingWires,
+            DrawingGrid grid)
         {
             var wires = existingWires.ToList();
             List<Point>? best = null;
@@ -131,7 +139,7 @@ namespace SmaHo_C_IDE.ViewModels.Routing
             foreach (var first in new[] { LegOrientation.Horizontal, LegOrientation.Vertical })
             {
                 var second = first == LegOrientation.Horizontal ? LegOrientation.Vertical : LegOrientation.Horizontal;
-                var candidate = Build(start, end, first, second);
+                var candidate = Build(start, end, first, second, grid);
                 double score = Score(candidate, RouteEndHint.Free, endHint, wires);
 
                 var actualFirst = GetEndOrientation(candidate, fromEnd: false);
@@ -231,14 +239,14 @@ namespace SmaHo_C_IDE.ViewModels.Routing
             bool bHoriz = Math.Abs(b1.Y - b2.Y) < Epsilon;
             bool bVert = Math.Abs(b1.X - b2.X) < Epsilon;
 
-            if (aHoriz && bHoriz && !(aVert && bVert) && Math.Abs(a1.Y - b1.Y) < Epsilon)
+            if (aHoriz && bHoriz && !(aVert && bVert) && Math.Abs(a1.Y - b1.Y) < ParallelOverlapDistance)
             {
                 double lo = Math.Max(Math.Min(a1.X, a2.X), Math.Min(b1.X, b2.X));
                 double hi = Math.Min(Math.Max(a1.X, a2.X), Math.Max(b1.X, b2.X));
                 return Math.Max(0, hi - lo);
             }
 
-            if (aVert && bVert && !(aHoriz && bHoriz) && Math.Abs(a1.X - b1.X) < Epsilon)
+            if (aVert && bVert && !(aHoriz && bHoriz) && Math.Abs(a1.X - b1.X) < ParallelOverlapDistance)
             {
                 double lo = Math.Max(Math.Min(a1.Y, a2.Y), Math.Min(b1.Y, b2.Y));
                 double hi = Math.Min(Math.Max(a1.Y, a2.Y), Math.Max(b1.Y, b2.Y));
@@ -345,7 +353,7 @@ namespace SmaHo_C_IDE.ViewModels.Routing
 
             for (int i = points.Count - 2; i >= 1; i--)
             {
-                if ((points[i] - points[i + 1]).Length < 1.0 || (points[i] - points[i - 1]).Length < 1.0)
+                if ((points[i] - points[i + 1]).Length < Epsilon || (points[i] - points[i - 1]).Length < Epsilon)
                     points.RemoveAt(i);
             }
 

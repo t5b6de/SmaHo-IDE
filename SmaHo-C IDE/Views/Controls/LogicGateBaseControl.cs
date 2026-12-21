@@ -21,7 +21,13 @@ namespace SmaHo_C_IDE.Views.Controls
     {
         public bool IsDragging { get; private set; }
 
+        // Weg in Bildschirmpixeln, ab dem aus einem Klick ein Verschieben wird. Verhindert, dass ein Gatter
+        // neben dem Raster schon beim Anklicken einrastet.
+        private const double cDragThreshold = 4.0;
+
         private Point _DragOffset;
+        private Point _DragStartScreenPos;
+        private bool _HasMoved;
 
         public EditState? EditState { get; set; }
 
@@ -64,7 +70,9 @@ namespace SmaHo_C_IDE.Views.Controls
                 }
 
                 IsDragging = true;
+                _HasMoved = false;
                 _DragOffset = e.GetPosition(this);
+                _DragStartScreenPos = e.GetPosition(null);
 
                 this.CaptureMouse();
                 e.Handled = true;
@@ -91,12 +99,16 @@ namespace SmaHo_C_IDE.Views.Controls
 
                 if (parent == null) return;
 
+                if (!_HasMoved && (e.GetPosition(null) - _DragStartScreenPos).Length < cDragThreshold)
+                    return;
+
+                _HasMoved = true;
+
                 var position = e.GetPosition(parent);
 
-                double x = position.X - _DragOffset.X;
-                double y = position.Y - _DragOffset.Y;
-
-                SetPosition(x, y);
+                Point target = EditState.Grid.Snap(position - (Vector)_DragOffset);
+                if (target != ViewModel.CurrentPosition)
+                    SetPosition(target.X, target.Y);
             }
         }
 

@@ -1,4 +1,6 @@
-﻿namespace SmaHo_C_IDE.Models
+﻿using SmaHo_C_IDE.Models.Project;
+
+namespace SmaHo_C_IDE.Models
 {
     public abstract class LogicGateBaseModel
     {
@@ -23,6 +25,19 @@
         {
             Id = id;
             GateType = type;
+        }
+
+        /// <summary>Schreibt gattereigene Einstellungen in das Projektmodell.</summary>
+        public virtual void WriteSettings(GateDocument document)
+        {
+        }
+
+        /// <summary>
+        /// Übernimmt gattereigene Einstellungen aus dem Projektmodell; fehlende Angaben behalten den Standardwert.
+        /// Ungültige Werte führen zu einer <see cref="ArgumentException"/>.
+        /// </summary>
+        public virtual void ReadSettings(GateDocument document)
+        {
         }
     }
 }

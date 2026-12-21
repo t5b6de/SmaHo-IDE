@@ -33,6 +33,23 @@
 - Input: wheel = zoom at the cursor (10 %-800 %), `Shift`+wheel = vertical, second wheel (with or without `Shift`) or `Ctrl+Shift`+wheel = horizontal, holding the middle button = pan (also while click drawing a wire).
 - Scroll range = content + current view + half a view of margin, so it is always possible to scroll on; it stays fixed while a thumb is dragged. Technical limit: +/-100 000 units. Call `InvalidateExtent()` after content changes (`EditorPage` does so on `GraphChanged`, the viewport itself on mouse up). `ViewChanged` fires on every zoom/scroll.
 
+### Project Model (`Models/Project/`)
+- `ProjectDocument` = settings + pages; `PageDocument` = title + gates + nets; a net = junctions + segments with their route. Plain classes without WPF, the exact content of a project file.
+- **Export**: `SchematicEditor.ExportProject` -> `EditorPage.Export` -> `NetGraphManager.Export`. Ends running drags (`ClearTransientVisuals`). Routes are cleaned (base resolution, no redundant points), so export -> load -> export is identical.
+- **Load**: `SchematicEditor.LoadProject` builds new grid, ID pools, pages and tabs completely and swaps them in only if nothing failed; otherwise `InvalidDataException` and the current project stays. Checks: IDs per pool, times, pin indexes, one net per pin, one output per net, connected nets. Route ends that no longer meet their pins are adjusted, empty routes are auto-routed.
+- **References**: gates have a page-local `key`, independent of the controller ID (which may become editable for I/O gates). `pin` is the global anchor index (inputs, then outputs), so the anchor order of existing gate types is part of the file format.
+- **File** (`ProjectSerializer`): indented JSON, enum names as text, routes as `"x,y x,y"`. Files with a higher `formatVersion` are refused. Saving writes `<file>.tmp` first, then replaces the target.
+- **Gate settings**: `LogicGateBaseModel.WriteSettings` / `ReadSettings`, overridden by `DelayGateModel`.
+- **Unsaved changes**: `SchematicEditor.IsModified` compares the current export with the last saved text; no dirty flags needed. File dialogs and prompts live in `MainWindow`.
+- `ProjectSettings` currently holds only the grid step. Its initial values are the defaults for new projects (`ProjectDocument.CreateEmpty(settings)` accepts user defaults later).
+
+### Drawing Grid (`Helper/DrawingGrid.cs`)
+- One instance per project, owned by `SchematicEditor`, passed to every `EditorPage` (`EditState.Grid`), `NetGraphManager`, net and segment. The step is stored in `ProjectSettings`.
+- Scale: 4 units = 1 mm. Base resolution `Resolution` = 0.1 unit (0.025 mm, about 0.001 inch); working grid `Step` is a multiple of it. `OrthogonalRouter.Epsilon` is half the base resolution.
+- Changing the grid never moves anything. Elements snap to the absolute grid only when they are dragged by at least 4 screen px (a plain click changes nothing).
+- Gate geometry: the origin snaps; all pins must lie on multiples of 20 units (5 mm) relative to it (x = 0 / 80, y = 20/40/60/80). **Keep this for new gate controls**, so pins are on every grid up to 5 mm.
+- The grid gives way where it would block a connection: pins are always hit exactly; `Snap(value, guides, tolerance)` prefers a guide axis (pin, neighbour leg, last wire point) if it is closer than the grid point or if the grid is much finer than the snap range; `Midpoint` falls back to the base resolution if there is no grid point between two ends.
+
 ### Gates (`Models/`, `ViewModels/`, `Views/Controls/`, `Helper/`)
 - **Base chain**: `LogicGateBaseModel (Id, GateType)` -> `LogicGateBaseViewModel (Model, CurrentPosition, Anchors)` -> `LogicGateBaseControl (UserControl, drag, delete & settings request)`.
 - **Anchor indexing (`LogicGateBaseViewModel`)**:

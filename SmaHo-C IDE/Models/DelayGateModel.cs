@@ -1,4 +1,6 @@
-﻿namespace SmaHo_C_IDE.Models
+﻿using SmaHo_C_IDE.Models.Project;
+
+namespace SmaHo_C_IDE.Models
 {
     /// <summary>
     /// Verzögerungsglied der Firmware (<c>gatecfg_delay</c>).
@@ -106,6 +108,20 @@
         public static bool IsDelayType(GateType type) => type is
             GateType.DelayOn or GateType.DelayOff or GateType.DelayOnOff or GateType.DelayStoreOn or
             GateType.DelayPulse or GateType.DelayTriggerPulse or GateType.DelayStairLight;
+
+        public override void WriteSettings(GateDocument document)
+        {
+            document.Time1 = Time1;
+            document.Time2 = UsesTime2 ? Time2 : null;
+        }
+
+        public override void ReadSettings(GateDocument document)
+        {
+            if (document.Time1 is ushort time1)
+                Time1 = time1;
+            if (UsesTime2 && document.Time2 is ushort time2)
+                Time2 = time2;
+        }
 
         private static ushort CheckTime(ushort value)
         {

@@ -22,8 +22,8 @@
    - *Click drawing (KiCad/Eagle style)*: press + release without moving (< 4 px) starts click mode; `HandleRoutingClick` then decides per click: a valid pin/junction/wire connects at once (`TryConnect(..., manualRoute)`), empty space adds an orthogonal corner (`_wirePoints`), an invalid target only reports the reason. A double click or a second click on the same spot (`_lastWireClickPos`, < 4 px) that yields no connection cancels, as do `Esc` / right click. `Backspace` removes the last corner.
 5. **Leg dragging with sliding junctions (`Application/SegmentDragSession.cs`)**:
    - `EditMode.Select` sub-line drags run through `SegmentDragSession`. If the dragged leg is the first/last leg of its segment and ends at a `JunctionNetNode`, a `JunctionSlider` moves the junction along with it (e.g. stem of a T slides along the bar, or a bar moves and the stem stretches).
-   - Range = extent of the other incident legs that lie along the movement axis (2 px margin before a node); legs across the axis simply move along. Beyond the range the junction stops and the normal connector stub appears. Incident segments are frozen (`FreezeRoute`) during the drag and cleaned up afterwards (`NormalizeRoute`).
-   - Snapping (`Snap`, 8 screen px, nearest candidate wins): parallel neighbour legs, axes of fixed endpoints (`NetSegment.GetSnapCoordinates`) and corners of wires adjoining a sliding junction. Aligned legs become one line on mouse up.
+   - Range = extent of the other incident legs that lie along the movement axis (last grid point at least 2 units before a node); legs across the axis simply move along. Beyond the range the junction stops and the normal connector stub appears. Incident segments are frozen (`FreezeRoute`) during the drag and cleaned up afterwards (`NormalizeRoute`).
+   - Snapping (`DrawingGrid.Snap`: grid point or guide within 8 screen px, whichever is closer); guides are parallel neighbour legs, axes of fixed endpoints (`NetSegment.GetSnapCoordinates`) and corners of wires adjoining a sliding junction. Aligned legs become one line on mouse up.
 6. **Net (`MultiPolylineConnector` in `Views/Controls/Routing/MultiPolylineConnector.cs`)**:
    - Owns a connected graph `(Nodes, Segments)` for one electrical net on a `Canvas`.
    - **Visual states**:
@@ -32,7 +32,7 @@
      - **Driven Normal** (`IsDriven && !HasFeedbackCycle`): `Black` solid line.
 
 ### Page-Wide Coordinator (`NetGraphManager` in `Application/NetGraphManager.cs`)
-- **Hit-Testing (`FindConnectTarget`)**: Priority order `Pin` (`10 px`) -> `JunctionNetNode` (`10 px`) -> `NetSegment` (`8 px`). Radii are screen pixels; `EditorPage` converts them to drawing units for the current zoom.
+- **Hit-Testing (`FindConnectTarget`)**: Priority order `Pin` (`10 px`) -> `JunctionNetNode` (`10 px`) -> `NetSegment` (`8 px`). Branch points on wires snap along the leg (`SnapAlongLeg`: grid, or the axis of the wire being drawn). Radii are screen pixels; `EditorPage` converts them to drawing units for the current zoom.
 - **Validation (`CanConnect`)**:
   - Blocks connecting the same target or two points already in the same net.
   - Enforces at most **1 Output pin** per net (prevents Output-to-Output short circuits and merging two driven nets).
@@ -54,6 +54,6 @@
 
 ## 2. Open Future Extensions (Not Yet Implemented)
 - **Cross-page signal nets**: Connecting signals across `EditorPage` tabs via named virtual gates / property dialogs (currently each `EditorPage` owns its own `NetGraphManager`).
-- **Undo / Redo (`Ctrl+Z` / `Ctrl+Y`)**: Command pattern wrapping `NetGraphManager` and `EditorPage` gate operations.
+- **Undo / Redo (`Ctrl+Z` / `Ctrl+Y`)**: planned as `ProjectDocument` snapshots, see roadmap §2.
 - **Line collision avoidance / A* routing**: `OrthogonalRouter` only avoids overlapping other wires; it does not route around gate bodies. Re-routing after gate moves can still produce overlaps (no global re-check).
 - **Crossing markers (planned)**: Draw a small semicircle ("hop") where wires of different nets cross, so crossings are not mistaken for connections. Hook point: after any `NetSegment.Points` change, compute perpendicular leg intersections against other nets' legs (excluding endpoints/junctions) and render the hop on one of the two wires (e.g. the horizontal one).

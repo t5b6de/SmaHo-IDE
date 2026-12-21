@@ -1,3 +1,4 @@
+using SmaHo_C_IDE.Helper;
 using System.ComponentModel;
 using System.Windows;
 
@@ -14,6 +15,7 @@ namespace SmaHo_C_IDE.ViewModels.Routing
         public NetNode NodeA { get; }
         public NetNode NodeB { get; }
 
+        private readonly DrawingGrid _grid;
         private List<Point> _points;
         private bool _hasCustomRoute;
         private LegOrientation _startOrientation = LegOrientation.Horizontal;
@@ -27,8 +29,9 @@ namespace SmaHo_C_IDE.ViewModels.Routing
         /// <summary>Ausrichtung der Teillinie an <see cref="NodeB"/>.</summary>
         public LegOrientation EndOrientation => _endOrientation;
 
-        public NetSegment(NetNode nodeA, NetNode nodeB)
+        public NetSegment(NetNode nodeA, NetNode nodeB, DrawingGrid grid)
         {
+            _grid = grid;
             NodeA = nodeA;
             NodeB = nodeB;
             _points = BuildOrthogonalPoints(NodeA.Position, NodeB.Position);
@@ -43,8 +46,9 @@ namespace SmaHo_C_IDE.ViewModels.Routing
         /// Die Ausrichtungen an den Enden werden aus der Linienführung abgeleitet und bei späteren
         /// Knotenbewegungen beibehalten.
         /// </summary>
-        public NetSegment(NetNode nodeA, NetNode nodeB, IReadOnlyList<Point> points)
+        public NetSegment(NetNode nodeA, NetNode nodeB, IReadOnlyList<Point> points, DrawingGrid grid)
         {
+            _grid = grid;
             NodeA = nodeA;
             NodeB = nodeB;
 
@@ -241,7 +245,7 @@ namespace SmaHo_C_IDE.ViewModels.Routing
 
         private List<Point> BuildOrthogonalPoints(Point start, Point end)
         {
-            return OrthogonalRouter.Build(start, end, _startOrientation, _endOrientation);
+            return OrthogonalRouter.Build(start, end, _startOrientation, _endOrientation, _grid);
         }
 
         private void UpdateOrientationsFromPoints()
@@ -278,7 +282,7 @@ namespace SmaHo_C_IDE.ViewModels.Routing
             }
             else if (_points.Count == 2)
             {
-                if (Math.Abs(newStart.X - newEnd.X) >= 0.5 && Math.Abs(newStart.Y - newEnd.Y) >= 0.5)
+                if (Math.Abs(newStart.X - newEnd.X) >= OrthogonalRouter.Epsilon && Math.Abs(newStart.Y - newEnd.Y) >= OrthogonalRouter.Epsilon)
                 {
                     _points = BuildOrthogonalPoints(newStart, newEnd);
                     _hasCustomRoute = false;

@@ -1,5 +1,6 @@
 ﻿using SmaHo_C_IDE.EventHandler;
 using SmaHo_C_IDE.Helper;
+using SmaHo_C_IDE.Models.Project;
 using SmaHo_C_IDE.Models.Routing;
 using SmaHo_C_IDE.Services;
 using SmaHo_C_IDE.ViewModels;
@@ -9,6 +10,7 @@ using SmaHo_C_IDE.Views.Controls.Routing;
 using SmaHo_C_IDE.Views.Dialogs;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -63,7 +65,13 @@ namespace SmaHo_C_IDE.Application
         private Point? _lastWireClickPos;
         private JunctionNetNode? _draggingJunction;
 
+        private readonly List<Point> _junctionGuides = [];
+
         private SegmentDragSession? _segmentDrag;
+
+        // Erst nach merklicher Mausbewegung verschieben, damit ein bloßer Klick nichts ins Raster zieht
+        private Point _selectMouseDownPos;
+        private bool _hasSelectionMoved;
 
         private const double cGatePreviewOpacity = 0.5;
 
@@ -81,6 +89,8 @@ namespace SmaHo_C_IDE.Application
         private double HitScale => Math.Min(1.0 / _viewport.Zoom, cMaxHitScale);
         private double AnchorHitRadius => cAnchorHitRadius * HitScale;
         private double WireHitRadius => cWireHitRadius * HitScale;
+        private double GuideSnapDistance => cLegSnapDistance * HitScale;
+        private DrawingGrid Grid => EditState.Grid;
 
         public double Zoom => _viewport.Zoom;
 
@@ -90,14 +100,14 @@ namespace SmaHo_C_IDE.Application
         public int UndrivenNetCount => _netManager.Nets.Count(n => !n.IsDriven);
         public int FeedbackNetCount => _netManager.FeedbackCycleNetCount;
 
-        public EditorPage(int id, SchematicViewport viewport)
+        public EditorPage(int id, SchematicViewport viewport, DrawingGrid grid)
         {
             _viewport = viewport;
             _canvas = viewport.Canvas;
             _surface = viewport.Surface;
             Id = id;
-            EditState = new EditState();
-            _netManager = new NetGraphManager(_canvas);
+            EditState = new EditState(grid);
+            _netManager = new NetGraphManager(_canvas, grid);
 
             _surface.MouseLeftButtonDown += CanvasOnMouseDown;
             _surface.MouseMove += CanvasOnMouseMove;
@@ -272,16 +282,9 @@ namespace SmaHo_C_IDE.Application
 
             if (EditState.EditMode == EditMode.Select)
             {
-                if (_draggingJunction != null)
+                if (_draggingJunction != null || _segmentDrag != null)
                 {
-                    _draggingJunction.SetPosition(pos);
-                    ShowSnapIndicator(_draggingJunction.Position, Brushes.DodgerBlue);
-                    return;
-                }
-
-                if (_segmentDrag != null)
-                {
-                    _segmentDrag.Move(pos, cLegSnapDistance * HitScale);
+                    DragSelection(pos);
                     return;
                 }
 
@@ -300,6 +303,36 @@ namespace SmaHo_C_IDE.Application
                 var hit = _netManager.FindNearestSegment(pos, WireHitRadius);
                 _netManager.SetSegmentHighlight(hit?.Net, hit?.Segment, hit != null ? Brushes.Crimson : null);
             }
+        }
+
+        private void DragSelection(Point pos)
+        {
+            if (!_hasSelectionMoved && IsSameClickPosition(pos, _selectMouseDownPos))
+                return;
+
+            _hasSelectionMoved = true;
+
+            if (_draggingJunction != null)
+            {
+                _draggingJunction.SetPosition(SnapToGridOrGuides(pos, _junctionGuides));
+                ShowSnapIndicator(_draggingJunction.Position, Brushes.DodgerBlue);
+            }
+
+            _segmentDrag?.Move(pos, GuideSnapDistance);
+        }
+
+        private Point SnapToGridOrGuides(Point pos, IReadOnlyCollection<Point> guides)
+        {
+            return new Point(
+                Grid.Snap(pos.X, guides.Select(g => g.X), GuideSnapDistance),
+                Grid.Snap(pos.Y, guides.Select(g => g.Y), GuideSnapDistance));
+        }
+
+        /// <summary>Verbindungsziel unter der Maus; Abzweige richten sich an der gerade gezeichneten Leitung aus.</summary>
+        private PreConnectedEndpoint? FindConnectTarget(Point pos)
+        {
+            Point? alignWith = _isDraggingWire && _wirePoints.Count > 0 ? _wirePoints[^1] : null;
+            return _netManager.FindConnectTarget(pos, _gateViewModels, AnchorHitRadius, WireHitRadius, alignWith);
         }
 
         private void CanvasOnMouseUp(object sender, MouseButtonEventArgs e)
@@ -348,7 +381,7 @@ namespace SmaHo_C_IDE.Application
                 return;
             }
 
-            var endTarget = _netManager.FindConnectTarget(endPos, _gateViewModels, AnchorHitRadius, WireHitRadius);
+            var endTarget = FindConnectTarget(endPos);
             var startTarget = _dragStartTarget;
 
             _canvas.Children.Remove(_temporaryLine);
@@ -403,13 +436,7 @@ namespace SmaHo_C_IDE.Application
             if (control == null)
                 return;
 
-            control.EditState = EditState;
-            control.DeletionRequested += GateDeletionHandler;
-            control.SettingsRequested += GateSettingsHandler;
-
-            _gateViewModels.Add(control.ViewModel);
-            _canvas.Children.Add(control);
-
+            AddGateControl(control);
             CenterGateAt(control, pos);
             RemoveGatePreview();
             _lastPlacedGatePos = pos;
@@ -417,9 +444,73 @@ namespace SmaHo_C_IDE.Application
             StatusChanged?.Invoke("Gatter platziert.", StatusSeverity.Info);
         }
 
-        private static void CenterGateAt(LogicGateBaseControl control, Point pos)
+        private void AddGateControl(LogicGateBaseControl control)
         {
-            control.SetPosition(pos.X - (control.Width / 2), pos.Y - (control.Height / 2));
+            control.EditState = EditState;
+            control.DeletionRequested += GateDeletionHandler;
+            control.SettingsRequested += GateSettingsHandler;
+
+            _gateViewModels.Add(control.ViewModel);
+            _canvas.Children.Add(control);
+        }
+
+        /// <summary>Beschreibt die Seite für das Projektmodell.</summary>
+        public PageDocument Export()
+        {
+            // Laufende Aktionen (z. B. Verschieben einer Leitung) sauber beenden
+            ClearTransientVisuals();
+
+            var page = new PageDocument { Title = Title, Description = Description };
+            var gateKeys = new Dictionary<LogicGateBaseViewModel, int>();
+            foreach (var gate in _gateViewModels)
+            {
+                int key = gateKeys.Count;
+                gateKeys.Add(gate, key);
+
+                var document = new GateDocument
+                {
+                    Key = key,
+                    Type = gate.Model.GateType,
+                    Id = gate.Model.Id,
+                    X = gate.CurrentPosition.X,
+                    Y = gate.CurrentPosition.Y
+                };
+                gate.Model.WriteSettings(document);
+                page.Gates.Add(document);
+            }
+
+            page.Nets = _netManager.Export(gateKeys);
+            return page;
+        }
+
+        /// <summary>Baut den Inhalt einer neuen, leeren Seite aus dem Projektmodell auf.</summary>
+        /// <exception cref="InvalidDataException">Die Beschreibung ist fehlerhaft; die Seite ist dann zu verwerfen.</exception>
+        public void Import(PageDocument page, Func<GateDocument, LogicGateBaseControl> restoreGate)
+        {
+            Title = page.Title;
+            Description = page.Description;
+
+            var gates = new Dictionary<int, LogicGateBaseViewModel>();
+            foreach (var document in page.Gates)
+            {
+                var control = restoreGate(document);
+                if (!gates.TryAdd(document.Key, control.ViewModel))
+                    throw new InvalidDataException($"Gatterverweis {document.Key} ist doppelt vorhanden.");
+
+                AddGateControl(control);
+                control.SetPosition(document.X, document.Y);
+            }
+
+            _netManager.Import(page.Nets, gates);
+
+            if (_gateViewModels.Count > 0)
+                _viewport.ZoomToFitWhenShown();
+        }
+
+        private void CenterGateAt(LogicGateBaseControl control, Point pos)
+        {
+            Point origin = Grid.Snap(new Point(pos.X - (control.Width / 2), pos.Y - (control.Height / 2)));
+            control.SetPosition(origin.X, origin.Y);
         }
 
         /// <summary>
@@ -471,7 +562,7 @@ namespace SmaHo_C_IDE.Application
 
         private void HandleStartWireDrag(Point pos)
         {
-            var startTarget = _netManager.FindConnectTarget(pos, _gateViewModels, AnchorHitRadius, WireHitRadius);
+            var startTarget = FindConnectTarget(pos);
             if (startTarget == null)
             {
                 StatusChanged?.Invoke("Zum Verbinden auf einen Pin, Knotenpunkt oder eine Leitung klicken und ziehen.", StatusSeverity.Info);
@@ -507,10 +598,20 @@ namespace SmaHo_C_IDE.Application
 
         private void HandleSelectMouseDown(Point pos)
         {
+            _selectMouseDownPos = pos;
+            _hasSelectionMoved = false;
+
             var junctionHit = _netManager.FindNearestJunction(pos, AnchorHitRadius);
             if (junctionHit != null)
             {
                 _draggingJunction = junctionHit.Value.Junction;
+
+                // Achsen der Nachbarknoten, damit Leitungen zu Pins neben dem Raster gerade bleiben können
+                _junctionGuides.Clear();
+                _junctionGuides.AddRange(junctionHit.Value.Net
+                    .GetIncidentSegments(_draggingJunction)
+                    .Select(s => s.GetOther(_draggingJunction).Position));
+
                 _netManager.ClearSegmentHighlight();
                 ShowSnapIndicator(_draggingJunction.Position, Brushes.DodgerBlue);
                 _surface.Cursor = Cursors.SizeAll;
@@ -521,7 +622,7 @@ namespace SmaHo_C_IDE.Application
             var segHit = _netManager.FindNearestSegment(pos, WireHitRadius);
             if (segHit != null)
             {
-                _segmentDrag = SegmentDragSession.Begin(segHit.Value.Net, segHit.Value.Segment, segHit.Value.SubSegmentIndex);
+                _segmentDrag = SegmentDragSession.Begin(segHit.Value.Net, segHit.Value.Segment, segHit.Value.SubSegmentIndex, Grid);
                 _netManager.SetSegmentHighlight(_segmentDrag.Net, _segmentDrag.Segment, Brushes.DodgerBlue);
                 _surface.Cursor = _segmentDrag.IsHorizontal ? Cursors.SizeNS : Cursors.SizeWE;
                 _surface.CaptureMouse();
@@ -577,7 +678,7 @@ namespace SmaHo_C_IDE.Application
 
         private void UpdateConnectHoverAndDrag(Point pos)
         {
-            var target = _netManager.FindConnectTarget(pos, _gateViewModels, AnchorHitRadius, WireHitRadius);
+            var target = FindConnectTarget(pos);
 
             if (_isDraggingWire)
             {
@@ -624,6 +725,9 @@ namespace SmaHo_C_IDE.Application
         /// </summary>
         private List<Point> BuildPendingRoute(Point pos, PreConnectedEndpoint? target)
         {
+            if (target == null && _wirePoints.Count > 0)
+                pos = SnapToGridOrGuides(pos, [_wirePoints[^1]]);
+
             if (!_isClickRouting || _dragStartTarget == null || _wirePoints.Count == 0)
                 return _netManager.PreviewRoute(_dragStartTarget!, pos, target);
 
@@ -657,7 +761,7 @@ namespace SmaHo_C_IDE.Application
         /// </summary>
         private void HandleRoutingClick(Point pos, int clickCount)
         {
-            var target = _netManager.FindConnectTarget(pos, _gateViewModels, AnchorHitRadius, WireHitRadius);
+            var target = FindConnectTarget(pos);
             string? rejectReason = null;
 
             if (target != null && TryFinishClickRouting(pos, target, out rejectReason))
@@ -686,6 +790,10 @@ namespace SmaHo_C_IDE.Application
         private void AddClickCorner(Point pos)
         {
             var route = BuildPendingRoute(pos, null);
+
+            // Klick rastet auf dem letzten Punkt ein -> keine neue Ecke
+            if ((route[^1] - _wirePoints[^1]).Length <= OrthogonalRouter.Epsilon)
+                return;
 
             _wireCornerHistory.Push(_wirePoints.Count);
             _wirePoints.Clear();

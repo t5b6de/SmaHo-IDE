@@ -11,7 +11,7 @@
         xmlns:modes="clr-namespace:SmaHo_C_IDE.Services"
         mc:Ignorable="d"
         PreviewKeyDown="Window_PreviewKeyDown"
-        Title="SmaHo IDE" Height="800" Width="1200">
+        Title="{Binding WindowTitle}" Height="800" Width="1200">
     <Window.Resources>
         <helper:EnumToBoolConverter x:Key="EnumToBoolConverter"/>
     </Window.Resources>
@@ -19,11 +19,11 @@
         <!-- Menüleiste -->
         <Menu DockPanel.Dock="Top">
             <MenuItem Header="_Datei">
-                <MenuItem Header="Neues Projekt" InputGestureText="Strg+N" />
-                <MenuItem Header="Projekt öffnen" InputGestureText="Strg+O" />
+                <MenuItem Header="Neues Projekt" InputGestureText="Strg+N" Click="NewProject_Click" />
+                <MenuItem Header="Projekt öffnen..." InputGestureText="Strg+O" Click="OpenProject_Click" />
                 <Separator/>
-                <MenuItem Header="Projekt speichern" InputGestureText="Strg+S" />
-                <MenuItem Header="Projekt speichern unter..." />
+                <MenuItem Header="Projekt speichern" InputGestureText="Strg+S" Click="SaveProject_Click" />
+                <MenuItem Header="Projekt speichern unter..." InputGestureText="Strg+Umschalt+S" Click="SaveProjectAs_Click" />
                 <Separator/>
                 <MenuItem Header="Drucken" />
                 <MenuItem Header="Exportieren (PDF)" />
@@ -39,6 +39,9 @@
             <MenuItem Header="_Ansicht">
                 <MenuItem Header="Alles anzeigen" InputGestureText="Pos1" Click="ZoomToFit_Click" />
                 <MenuItem Header="Zoom 100 %" InputGestureText="Strg+0" Click="ZoomToOriginalSize_Click" />
+                <Separator/>
+                <!-- Einträge werden in MainWindow.xaml.cs erzeugt -->
+                <MenuItem x:Name="GridMenu" Header="Raster" />
             </MenuItem>
 
             <MenuItem Header="_Werkzeuge">
@@ -76,6 +79,8 @@
             <StatusBarItem HorizontalAlignment="Right">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="{Binding PageStatsText}" Foreground="#555555" Margin="0,0,6,0" />
+                    <TextBlock Text="{Binding GridText}" Foreground="#555555" Margin="6,0"
+                               ToolTip="Umstellen über Menü Ansicht &gt; Raster" />
                     <TextBlock Text="{Binding ZoomText}" Foreground="#555555" Margin="6,0" MinWidth="75"
                                ToolTip="Mausrad: Zoom&#x0a;Umschalt+Mausrad: senkrecht scrollen&#x0a;Zweites Mausrad oder Strg+Umschalt+Mausrad: waagerecht scrollen&#x0a;Mausrad gedrückt ziehen: Ausschnitt verschieben" />
                 </StackPanel>

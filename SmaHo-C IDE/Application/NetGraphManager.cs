@@ -1,8 +1,10 @@
 ﻿using SmaHo_C_IDE.Helper;
+using SmaHo_C_IDE.Models.Project;
 using SmaHo_C_IDE.Models.Routing;
 using SmaHo_C_IDE.ViewModels;
 using SmaHo_C_IDE.ViewModels.Routing;
 using SmaHo_C_IDE.Views.Controls.Routing;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -23,6 +25,7 @@ namespace SmaHo_C_IDE.Application
     public class NetGraphManager
     {
         private readonly Canvas _canvas;
+        private readonly DrawingGrid _grid;
         private readonly List<MultiPolylineConnector> _nets = [];
         private readonly Dictionary<(LogicGateBaseViewModel Gate, int AnchorIndex), MultiPolylineConnector> _pinOwnership = [];
 
@@ -32,9 +35,10 @@ namespace SmaHo_C_IDE.Application
 
         private (MultiPolylineConnector Net, NetSegment Segment)? _highlightedSegment;
 
-        public NetGraphManager(Canvas canvas)
+        public NetGraphManager(Canvas canvas, DrawingGrid grid)
         {
             _canvas = canvas;
+            _grid = grid;
         }
 
         public bool CanConnect(
@@ -140,7 +144,7 @@ namespace SmaHo_C_IDE.Application
             }
             else
             {
-                targetNet = new MultiPolylineConnector(_canvas);
+                targetNet = new MultiPolylineConnector(_canvas, _grid);
                 _nets.Add(targetNet);
                 targetNet.AddNode(nodeA);
                 targetNet.AddNode(nodeB);
@@ -207,11 +211,148 @@ namespace SmaHo_C_IDE.Application
             RebuildOwnershipAndGraphState();
         }
 
+        /// <summary>Beschreibt alle Netze für das Projektmodell.</summary>
+        public List<NetDocument> Export(IReadOnlyDictionary<LogicGateBaseViewModel, int> gateKeys)
+        {
+            return _nets.Select(net =>
+            {
+                var junctions = net.Nodes.OfType<JunctionNetNode>().ToList();
+
+                EndpointDocument Describe(NetNode node) => node is PinNetNode pin
+                    ? new EndpointDocument { Gate = gateKeys[pin.Gate], Pin = pin.AnchorIndex }
+                    : new EndpointDocument { Junction = junctions.IndexOf((JunctionNetNode)node) };
+
+                return new NetDocument
+                {
+                    Junctions = junctions
+                        .Select((j, index) => new JunctionDocument { Key = index, X = DrawingGrid.SnapToResolution(j.Position.X), Y = DrawingGrid.SnapToResolution(j.Position.Y) })
+                        .ToList(),
+                    Segments = net.Segments
+                        .Select(s => new SegmentDocument
+                        {
+                            From = Describe(s.NodeA),
+                            To = Describe(s.NodeB),
+                            Points = DescribeRoute(s.Points)
+                        })
+                        .ToList()
+                };
+            }).ToList();
+        }
+
+        /// <summary>Linienführung ohne Rundungsreste und ohne überflüssige Zwischenpunkte, wie sie beim Verschieben entstehen.</summary>
+        private static List<PointDocument> DescribeRoute(IReadOnlyList<Point> points)
+        {
+            var route = points
+                .Select(p => new Point(DrawingGrid.SnapToResolution(p.X), DrawingGrid.SnapToResolution(p.Y)))
+                .ToList();
+            OrthogonalRouter.Simplify(route);
+            return route.Select(p => new PointDocument(p.X, p.Y)).ToList();
+        }
+
+        /// <summary>Baut die Netze einer noch leeren Seite aus dem Projektmodell auf.</summary>
+        /// <exception cref="InvalidDataException">Die Beschreibung ergibt kein gültiges Netz.</exception>
+        public void Import(IEnumerable<NetDocument> documents, IReadOnlyDictionary<int, LogicGateBaseViewModel> gates)
+        {
+            var usedPins = new HashSet<(LogicGateBaseViewModel, int)>();
+            foreach (var document in documents)
+                _nets.Add(ImportNet(document, gates, usedPins));
+
+            RebuildOwnershipAndGraphState();
+        }
+
+        private MultiPolylineConnector ImportNet(
+            NetDocument document,
+            IReadOnlyDictionary<int, LogicGateBaseViewModel> gates,
+            HashSet<(LogicGateBaseViewModel, int)> usedPins)
+        {
+            var net = new MultiPolylineConnector(_canvas, _grid);
+            var pins = new Dictionary<(int Gate, int Pin), PinNetNode>();
+            var junctions = new Dictionary<int, JunctionNetNode>();
+            foreach (var junction in document.Junctions)
+            {
+                // Sofort ins Netz aufnehmen, damit die Reihenfolge beim nächsten Export gleich bleibt
+                var node = new JunctionNetNode(new Point(junction.X, junction.Y));
+                if (!junctions.TryAdd(junction.Key, node))
+                    throw new InvalidDataException("Verzweigungspunkt doppelt vorhanden.");
+                net.AddNode(node);
+            }
+
+            foreach (var segment in document.Segments)
+            {
+                NetNode from = Resolve(segment.From);
+                NetNode to = Resolve(segment.To);
+                if (ReferenceEquals(from, to) || net.HasDirectSegment(from, to))
+                    throw new InvalidDataException("Leitung verbindet einen Punkt mit sich selbst oder ist doppelt vorhanden.");
+
+                net.AddSegment(new NetSegment(from, to, RestoreRoute(segment.Points, from, to), _grid));
+            }
+
+            if (net.OutputPins.Count > 1)
+                throw new InvalidDataException("Ein Netz hat mehr als einen Ausgang.");
+            if (net.InputPins.Count > MultiPolylineConnector.MaxOutputUsage)
+                throw new InvalidDataException($"Ein Netz hat mehr als {MultiPolylineConnector.MaxOutputUsage} Eingänge.");
+
+            var components = net.ExtractConnectedComponents();
+            if (components.Count != 1 || components[0].Nodes.Count != net.Nodes.Count)
+                throw new InvalidDataException("Ein Netz ist leer oder nicht zusammenhängend.");
+
+            return net;
+
+            NetNode Resolve(EndpointDocument endpoint)
+            {
+                if (endpoint.Junction is int junctionKey && endpoint.Gate == null && endpoint.Pin == null)
+                {
+                    return junctions.TryGetValue(junctionKey, out var junction)
+                        ? junction
+                        : throw new InvalidDataException("Leitung verweist auf einen unbekannten Verzweigungspunkt.");
+                }
+
+                if (endpoint.Junction != null || endpoint.Gate is not int gateKey || endpoint.Pin is not int pinIndex
+                    || !gates.TryGetValue(gateKey, out var gate) || pinIndex < 0 || pinIndex >= gate.Anchors.Length)
+                    throw new InvalidDataException("Leitung verweist auf einen unbekannten Anschluss.");
+
+                if (pins.TryGetValue((gateKey, pinIndex), out var existing))
+                    return existing;
+
+                if (!usedPins.Add((gate, pinIndex)))
+                    throw new InvalidDataException("Ein Anschluss gehört zu mehreren Netzen.");
+
+                var pin = new PinNetNode(gate, pinIndex, !gate.GetSpecificAnchorFromIndex(pinIndex).isInput);
+                pins.Add((gateKey, pinIndex), pin);
+                return pin;
+            }
+        }
+
+        /// <summary>
+        /// Übernimmt die gespeicherte Linienführung. Passt sie nicht mehr zu den Anschlüssen (z. B. geänderte
+        /// Gattergeometrie), werden die Enden angepasst; eine unbrauchbare Führung wird neu verlegt.
+        /// </summary>
+        private List<Point> RestoreRoute(List<PointDocument> points, NetNode from, NetNode to)
+        {
+            if (points.Count >= 2)
+            {
+                var route = FitRouteToNodes(points.Select(p => new Point(p.X, p.Y)).ToList(), from.Position, to.Position);
+                bool isOrthogonal = route.Zip(route.Skip(1)).All(leg =>
+                    Math.Abs(leg.First.X - leg.Second.X) < OrthogonalRouter.Epsilon
+                    || Math.Abs(leg.First.Y - leg.Second.Y) < OrthogonalRouter.Epsilon);
+                if (isOrthogonal)
+                    return route;
+            }
+
+            return OrthogonalRouter.Route(from.Position, GetRouteHint(from), to.Position, GetRouteHint(to), AllWirePoints(), _grid);
+        }
+
+        /// <summary>
+        /// Sucht das Verbindungsziel unter der Maus. Abzweige auf Leitungen rasten entlang der Leitung ein;
+        /// <paramref name="alignWith"/> (letzter Punkt der gezeichneten Leitung) erlaubt auch neben dem Raster
+        /// einen geraden Anschluss.
+        /// </summary>
         public PreConnectedEndpoint? FindConnectTarget(
             Point pos,
             IEnumerable<LogicGateBaseViewModel> gates,
             double pinRadius,
-            double wireRadius)
+            double wireRadius,
+            Point? alignWith = null)
         {
             // Priorität 1: Pin eines Gatters
             foreach (var gate in gates)
@@ -257,13 +398,40 @@ namespace SmaHo_C_IDE.Application
                 return new PreConnectedEndpoint
                 {
                     Kind = EndpointKind.Segment,
-                    SnapPoint = segHit.Value.ClosestPoint,
+                    SnapPoint = SnapAlongLeg(segHit.Value.Segment, segHit.Value.SubSegmentIndex, segHit.Value.ClosestPoint, alignWith, wireRadius),
                     Net = segHit.Value.Net,
                     Segment = segHit.Value.Segment
                 };
             }
 
             return null;
+        }
+
+        private Point SnapAlongLeg(NetSegment segment, int legIndex, Point closest, Point? alignWith, double tolerance)
+        {
+            Point a = segment.Points[legIndex];
+            Point b = segment.Points[legIndex + 1];
+            bool isHorizontal = Math.Abs(a.Y - b.Y) <= Math.Abs(a.X - b.X);
+
+            double raw = isHorizontal ? closest.X : closest.Y;
+            double min = isHorizontal ? Math.Min(a.X, b.X) : Math.Min(a.Y, b.Y);
+            double max = isHorizontal ? Math.Max(a.X, b.X) : Math.Max(a.Y, b.Y);
+            Point PointAt(double c) => isHorizontal ? new Point(c, a.Y) : new Point(a.X, c);
+
+            double[] guides = alignWith is Point p ? [isHorizontal ? p.X : p.Y] : [];
+            double snapped = _grid.Snap(raw, guides, tolerance);
+
+            // Ohne passenden Rasterpunkt auf der Teillinie (oder nur auf dem Pin selbst) bleibt es bei der Mausposition
+            if (snapped < min || snapped > max || IsAtPin(segment, PointAt(snapped)))
+                snapped = Math.Clamp(DrawingGrid.SnapToResolution(raw), min, max);
+
+            return PointAt(snapped);
+        }
+
+        private static bool IsAtPin(NetSegment segment, Point point)
+        {
+            return (segment.NodeA is PinNetNode && IsWithinDistance(segment.NodeA.Position, point, OrthogonalRouter.Epsilon))
+                || (segment.NodeB is PinNetNode && IsWithinDistance(segment.NodeB.Position, point, OrthogonalRouter.Epsilon));
         }
 
         public (MultiPolylineConnector Net, NetSegment Segment, Point ClosestPoint, int SubSegmentIndex, bool IsHorizontal)? FindNearestSegment(Point pos, double radius)
@@ -343,7 +511,8 @@ namespace SmaHo_C_IDE.Application
                 GetRouteHint(start),
                 endTarget?.SnapPoint ?? endPoint,
                 endTarget != null ? GetRouteHint(endTarget) : RouteEndHint.Free,
-                AllWirePoints());
+                AllWirePoints(),
+                _grid);
         }
 
         /// <summary>
@@ -356,7 +525,8 @@ namespace SmaHo_C_IDE.Application
                 preferredFirst,
                 endTarget?.SnapPoint ?? to,
                 endTarget != null ? GetRouteHint(endTarget) : RouteEndHint.Free,
-                AllWirePoints());
+                AllWirePoints(),
+                _grid);
         }
 
         /// <summary>
@@ -374,7 +544,8 @@ namespace SmaHo_C_IDE.Application
                     GetRouteHint(nodeA),
                     nodeB.Position,
                     GetRouteHint(nodeB),
-                    AllWirePoints());
+                    AllWirePoints(),
+                _grid);
 
             (nodeA, route) = ReattachAtDivergence(net, nodeA, route);
             route.Reverse();
@@ -383,7 +554,7 @@ namespace SmaHo_C_IDE.Application
 
             if (!ReferenceEquals(nodeA, nodeB) && !net.HasDirectSegment(nodeA, nodeB))
             {
-                net.AddSegment(new NetSegment(nodeA, nodeB, route));
+                net.AddSegment(new NetSegment(nodeA, nodeB, route, _grid));
             }
 
             // Ggf. überflüssig gewordene Durchgangs-Knoten (Grad 2) wieder entfernen
@@ -557,7 +728,7 @@ namespace SmaHo_C_IDE.Application
 
             foreach (var (compNodes, compSegments) in components)
             {
-                var splitNet = new MultiPolylineConnector(_canvas);
+                var splitNet = new MultiPolylineConnector(_canvas, _grid);
                 foreach (var n in compNodes)
                     splitNet.AddNode(n);
                 foreach (var s in compSegments)

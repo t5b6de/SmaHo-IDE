@@ -5,22 +5,22 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:local="clr-namespace:SmaHo_C_IDE.Views.Controls"
              mc:Ignorable="d" 
-             Height="103" Width="80">
+             Height="108" Width="80">
     <Canvas>
         <!-- Rechteck-Gatterkörper -->
         <Rectangle Width="60" Height="90"
                    Fill="#FFFFE6A0"
                    Stroke="Black" StrokeThickness="2"
                    RadiusX="4" RadiusY="4"
-                   Canvas.Left="10" Canvas.Top="0" />
+                   Canvas.Left="10" Canvas.Top="5" />
 
         <!-- Eingänge (Reihenfolge = Firmware-Pin 0..n) -->
-        <Line Name="In1" X1="0" Y1="35" X2="10" Y2="35" Stroke="Black" StrokeThickness="2"/>
+        <Line Name="In1" X1="0" Y1="40" X2="10" Y2="40" Stroke="Black" StrokeThickness="2"/>
 
         <!-- Ausgang (auf Höhe von Y=35) -->
-        <Line Name="Out1" X1="70" Y1="35" X2="80" Y2="35" Stroke="Black" StrokeThickness="2"/>
+        <Line Name="Out1" X1="70" Y1="40" X2="80" Y2="40" Stroke="Black" StrokeThickness="2"/>
         <!-- Negationskreis am Ausgang -->
-        <Ellipse Width="8" Height="8" Fill="White" Stroke="Black" StrokeThickness="1.5" Canvas.Left="70" Canvas.Top="31" />
+        <Ellipse Width="8" Height="8" Fill="White" Stroke="Black" StrokeThickness="1.5" Canvas.Left="70" Canvas.Top="36" />
 
         <!-- Pinbeschriftung -->
 
@@ -28,12 +28,12 @@
         <TextBlock Text="1"
                    FontWeight="Bold"
                    FontSize="14"
-                   Canvas.Left="13" Canvas.Top="20"
+                   Canvas.Left="13" Canvas.Top="25"
                    TextAlignment="Center" Width="54" />
 
         <TextBlock Text="{Binding Model.IdText, StringFormat='B{0}'}"
                    FontSize="10"
-                   Canvas.Left="10" Canvas.Top="88"
+                   Canvas.Left="10" Canvas.Top="93"
                    TextAlignment="Left" Width="60" />
     </Canvas>
 </local:LogicGateBaseControl>

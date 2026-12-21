@@ -5,37 +5,37 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:local="clr-namespace:SmaHo_C_IDE.Views.Controls"
              mc:Ignorable="d" 
-             Height="103" Width="80">
+             Height="108" Width="80">
     <Canvas>
         <!-- Rechteck-Gatterkörper -->
         <Rectangle Width="60" Height="90"
                    Fill="#FFFFE6A0"
                    Stroke="Black" StrokeThickness="2"
                    RadiusX="4" RadiusY="4"
-                   Canvas.Left="10" Canvas.Top="0" />
+                   Canvas.Left="10" Canvas.Top="5" />
 
         <!-- Eingänge (Reihenfolge = Firmware-Pin 0..n) -->
-        <Line Name="In1" X1="0" Y1="15" X2="10" Y2="15" Stroke="Black" StrokeThickness="2"/>
-        <Line Name="In2" X1="0" Y1="55" X2="10" Y2="55" Stroke="Black" StrokeThickness="2"/>
+        <Line Name="In1" X1="0" Y1="20" X2="10" Y2="20" Stroke="Black" StrokeThickness="2"/>
+        <Line Name="In2" X1="0" Y1="60" X2="10" Y2="60" Stroke="Black" StrokeThickness="2"/>
 
         <!-- Ausgang (auf Höhe von Y=35) -->
-        <Line Name="Out1" X1="70" Y1="35" X2="80" Y2="35" Stroke="Black" StrokeThickness="2"/>
+        <Line Name="Out1" X1="70" Y1="40" X2="80" Y2="40" Stroke="Black" StrokeThickness="2"/>
 
         <!-- Pinbeschriftung -->
-        <TextBlock Text="S" FontSize="9" Canvas.Left="13" Canvas.Top="8" />
-        <TextBlock Text="R" FontSize="9" Canvas.Left="13" Canvas.Top="48" />
+        <TextBlock Text="S" FontSize="9" Canvas.Left="13" Canvas.Top="13" />
+        <TextBlock Text="R" FontSize="9" Canvas.Left="13" Canvas.Top="53" />
 
-        <TextBlock Text="Q" FontSize="9" Canvas.Left="60" Canvas.Top="28" />
+        <TextBlock Text="Q" FontSize="9" Canvas.Left="60" Canvas.Top="33" />
         <!-- Symbol zentriert im oberen Drittel -->
         <TextBlock Text="RS"
                    FontWeight="Bold"
                    FontSize="14"
-                   Canvas.Left="13" Canvas.Top="20"
+                   Canvas.Left="13" Canvas.Top="25"
                    TextAlignment="Center" Width="54" />
 
         <TextBlock Text="{Binding Model.IdText, StringFormat='B{0}'}"
                    FontSize="10"
-                   Canvas.Left="10" Canvas.Top="88"
+                   Canvas.Left="10" Canvas.Top="93"
                    TextAlignment="Left" Width="60" />
     </Canvas>
 </local:LogicGateBaseControl>

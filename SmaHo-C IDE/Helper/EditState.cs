@@ -12,5 +12,13 @@ namespace SmaHo_C_IDE.Helper
         public bool IsActivated { get; set; }
         public EditMode EditMode { get; set; }
 
+        /// <summary>Projektweites Raster, von allen Seiten gemeinsam genutzt.</summary>
+        public DrawingGrid Grid { get; }
+
+        public EditState(DrawingGrid grid)
+        {
+            Grid = grid;
+        }
+
     }
 }

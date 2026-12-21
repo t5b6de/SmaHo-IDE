@@ -1,3 +1,4 @@
+using SmaHo_C_IDE.Helper;
 using SmaHo_C_IDE.ViewModels.Routing;
 using SmaHo_C_IDE.Views.Controls.Routing;
 using System.Windows;
@@ -14,6 +15,7 @@ namespace SmaHo_C_IDE.Application
     {
         private const double NodeMargin = 2.0;
 
+        private readonly DrawingGrid _grid;
         private readonly NetSegment _segment;
         private readonly int _activeIndex;
         private readonly JunctionSlider? _startSlider;
@@ -29,8 +31,10 @@ namespace SmaHo_C_IDE.Application
             int activeIndex,
             bool isHorizontal,
             JunctionSlider? startSlider,
-            JunctionSlider? endSlider)
+            JunctionSlider? endSlider,
+            DrawingGrid grid)
         {
+            _grid = grid;
             Net = net;
             _segment = segment;
             _activeIndex = activeIndex;
@@ -39,7 +43,7 @@ namespace SmaHo_C_IDE.Application
             _endSlider = endSlider;
         }
 
-        public static SegmentDragSession Begin(MultiPolylineConnector net, NetSegment segment, int subSegmentIndex)
+        public static SegmentDragSession Begin(MultiPolylineConnector net, NetSegment segment, int subSegmentIndex, DrawingGrid grid)
         {
             bool isStartLeg = subSegmentIndex == 0;
             bool isEndLeg = subSegmentIndex == segment.Points.Count - 2;
@@ -50,11 +54,11 @@ namespace SmaHo_C_IDE.Application
             bool legIsHorizontal = Math.Abs(a.Y - b.Y) <= Math.Abs(a.X - b.X);
             bool moveAlongX = !legIsHorizontal;
 
-            var startSlider = isStartLeg ? JunctionSlider.TryCreate(net, segment, segment.NodeA, moveAlongX) : null;
-            var endSlider = isEndLeg ? JunctionSlider.TryCreate(net, segment, segment.NodeB, moveAlongX) : null;
+            var startSlider = isStartLeg ? JunctionSlider.TryCreate(net, segment, segment.NodeA, moveAlongX, grid) : null;
+            var endSlider = isEndLeg ? JunctionSlider.TryCreate(net, segment, segment.NodeB, moveAlongX, grid) : null;
 
             var (activeIndex, isHorizontal) = segment.BeginSubSegmentDrag(subSegmentIndex);
-            return new SegmentDragSession(net, segment, activeIndex, isHorizontal, startSlider, endSlider);
+            return new SegmentDragSession(net, segment, activeIndex, isHorizontal, startSlider, endSlider, grid);
         }
 
         /// <param name="target">Mausposition in Zeichenkoordinaten.</param>
@@ -71,24 +75,12 @@ namespace SmaHo_C_IDE.Application
 
         private double Snap(double value, double tolerance)
         {
-            var candidates = _segment
+            var guides = _segment
                 .GetSnapCoordinates(_activeIndex, IsHorizontal, _startSlider != null, _endSlider != null)
                 .Concat(_startSlider?.SnapCoordinates ?? [])
                 .Concat(_endSlider?.SnapCoordinates ?? []);
 
-            double best = value;
-            double bestDistance = tolerance;
-            foreach (double candidate in candidates)
-            {
-                double distance = Math.Abs(candidate - value);
-                if (distance <= bestDistance)
-                {
-                    best = candidate;
-                    bestDistance = distance;
-                }
-            }
-
-            return best;
+            return _grid.Snap(value, guides, tolerance);
         }
 
         public void End()
@@ -119,7 +111,7 @@ namespace SmaHo_C_IDE.Application
                 SnapCoordinates = snapCoordinates;
             }
 
-            public static JunctionSlider? TryCreate(MultiPolylineConnector net, NetSegment dragged, NetNode node, bool alongX)
+            public static JunctionSlider? TryCreate(MultiPolylineConnector net, NetSegment dragged, NetNode node, bool alongX, DrawingGrid grid)
             {
                 if (node is not JunctionNetNode junction)
                     return null;
@@ -162,14 +154,14 @@ namespace SmaHo_C_IDE.Application
                     // Entlang der Bewegungsrichtung liegende Leitungen (Querbalken) begrenzen den Weg.
                     double f = alongX ? far.X : far.Y;
                     bool endsAtNode = farIndex == pts.Count - 1;
-                    double margin = endsAtNode ? NodeMargin : 0.0;
+                    double limit = endsAtNode ? LimitBeforeNode(f, c0, grid) : f;
                     if (!endsAtNode)
                         snapCoordinates.Add(f);
 
                     if (f > c0)
-                        max = Math.Min(max, f - margin);
+                        max = Math.Min(max, limit);
                     else
-                        min = Math.Max(min, f + margin);
+                        min = Math.Max(min, limit);
                 }
 
                 if (min > c0 || max < c0)
@@ -180,6 +172,21 @@ namespace SmaHo_C_IDE.Application
                     other.FreezeRoute();
 
                 return new JunctionSlider(net, junction, alongX, min, max, snapCoordinates);
+            }
+
+            /// <summary>Letzter Rasterpunkt mit Mindestabstand vor einem Nachbarknoten; gibt es keinen, bleibt der Punkt liegen.</summary>
+            private static double LimitBeforeNode(double nodeCoordinate, double current, DrawingGrid grid)
+            {
+                if (nodeCoordinate > current)
+                {
+                    double limit = nodeCoordinate - NodeMargin;
+                    return limit < current ? limit : Math.Max(current, grid.SnapDown(limit));
+                }
+                else
+                {
+                    double limit = nodeCoordinate + NodeMargin;
+                    return limit > current ? limit : Math.Min(current, grid.SnapUp(limit));
+                }
             }
 
             public void MoveTo(double coordinate)

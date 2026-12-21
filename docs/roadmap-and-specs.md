@@ -22,8 +22,9 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
   - Gate bodies currently show text labels (`&`, `≥1`, `RS`, `Ein-V`, `Trepp.`, `MDS`, …). Replace them with drawn symbols similar to LOGO!Soft Comfort (e.g. timing-diagram pictograms for `Delay*`, flip-flop/relay symbols, MDS switch symbol), ideally as shared XAML resources/`DrawingImage`s reused by all gate controls.
 - **TODO – Application settings dialog**:
   - General IDE settings (not per gate; gate settings already have `GateSettingsDialog`), stored per user and independent of project files. Prerequisite for the background grid below.
+  - Also edits `ProjectSettings` of the open project and the user defaults for new projects; both use the same class and can share one view.
 - **TODO – Background grid**:
-  - Subtle grid on the drawing area for orientation while zooming/scrolling, configurable in the application settings dialog. Hook point: `Views/Controls/SchematicViewport.cs` (must follow zoom and offset). Snapping to the grid is not decided yet.
+  - Subtle grid on the drawing area for orientation while zooming/scrolling, configurable in the application settings dialog. Hook point: `Views/Controls/SchematicViewport.cs` (must follow zoom and offset). Snapping is done (`Helper/DrawingGrid.cs`, menu `Ansicht > Raster`); only the display is missing.
 - **TODO – Wire split tool**:
   - Own tool/edit mode that divides a straight wire leg at the clicked point into two parallel, separately draggable legs (counterpart to the leg snapping in `SegmentDragSession`, which merges them again). Note: `OrthogonalRouter.Simplify` removes collinear points, so a split must create an offset right away or keep the split point explicitly.
 - **Cross-Page Signal Routing (Planned)**:
@@ -32,11 +33,9 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 - **Undo / Redo (`Ctrl+Z` / `Ctrl+Y`)**:
   - Required for all schematic mutations: add/delete gate, move gate (commit on `MouseUp`, not every `MouseMove`), add/delete connection, change gate parameters/IDs, add/remove page.
   - Applying gate settings is already centralized (`GateSettingsDialog.ShowFor` -> `Apply()`), so it can be wrapped in one command.
-  - Best implemented via a Command stack (`IUndoableCommand` with `Execute()` / `Undo()`) inside `SchematicEditor` or per `EditorPage`.
+  - Planned as snapshots of `ProjectDocument` rather than individual commands: net operations (merge, split, prune, reattach) are hard to invert, and everything in the project model is covered automatically. `SchematicEditor.LoadProject` already restores a snapshot, but it rebuilds all tabs, selects page 1 and resets zoom; undo must keep page and view.
 - **Copy / Paste**: Intentionally omitted for now (design direction not yet decided).
-- **Project File Persistence (Save / Open)**:
-  - Must store **editor-only metadata** not present on the MCU: page tabs, gate `(X, Y)` canvas positions, wire routing/intermediate points, comments/labels.
-  - `IdManager.GetId(id, type)` can already reserve specific IDs for loading; `GateFactory.CreateGate` does not pass one through yet.
+- **Project File Persistence**: done, see `docs/architecture.md` ("Project Model").
 
 ## 3. MCU Binary Compilation & Upload (Specified, Not Implemented)
 The format is no longer pending. Sources of truth in the firmware repo (firmware >= 2.1): `../SmahoC-Firmware/docs/eeprom-speicherlayout.md` (structs, addresses, IDs, compiler algorithm, worked example) and `uart-protokoll.md` (packets). Summary for orientation:

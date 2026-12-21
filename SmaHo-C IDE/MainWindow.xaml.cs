@@ -1,6 +1,11 @@
-﻿using SmaHo_C_IDE.Application;
+﻿using Microsoft.Win32;
+using SmaHo_C_IDE.Application;
+using SmaHo_C_IDE.Helper;
 using SmaHo_C_IDE.Models;
+using SmaHo_C_IDE.Models.Project;
 using SmaHo_C_IDE.Services;
+using System.ComponentModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -16,6 +21,8 @@ namespace SmaHo_C_IDE
     {
         private const int WM_MOUSEHWHEEL = 0x020E;
 
+        private const string cProjectFileFilter = "SmaHo-Projekt (*.smaho)|*.smaho|Alle Dateien (*.*)|*.*";
+
         private readonly SchematicEditor _Editor;
 
         public MainWindow()
@@ -23,6 +30,24 @@ namespace SmaHo_C_IDE
             InitializeComponent();
             _Editor = new SchematicEditor(PagesTabControl);
             this.DataContext = _Editor;
+            BuildGridMenu();
+        }
+
+        private void BuildGridMenu()
+        {
+            foreach (double step in DrawingGrid.AvailableStepsMillimeters)
+            {
+                string note = step == DrawingGrid.DefaultStepMillimeters ? " (Standard)" : string.Empty;
+                var item = new MenuItem { Header = $"{step:0.###} mm{note}", Tag = step };
+                item.Click += (_, _) => _Editor.GridStepMillimeters = step;
+                GridMenu.Items.Add(item);
+            }
+
+            GridMenu.SubmenuOpened += (_, _) =>
+            {
+                foreach (MenuItem item in GridMenu.Items)
+                    item.IsChecked = item.Tag is double step && step == _Editor.GridStepMillimeters;
+            };
         }
 
         protected override void OnSourceInitialized(EventArgs e)
@@ -41,6 +66,93 @@ namespace SmaHo_C_IDE
             }
 
             return IntPtr.Zero;
+        }
+
+        protected override void OnClosing(CancelEventArgs e)
+        {
+            base.OnClosing(e);
+            if (!e.Cancel && !ConfirmDiscardChanges())
+                e.Cancel = true;
+        }
+
+        private void NewProject_Click(object sender, RoutedEventArgs e) => NewProject();
+
+        private void OpenProject_Click(object sender, RoutedEventArgs e) => OpenProject();
+
+        private void SaveProject_Click(object sender, RoutedEventArgs e) => SaveProject();
+
+        private void SaveProjectAs_Click(object sender, RoutedEventArgs e) => SaveProjectAs();
+
+        private void NewProject()
+        {
+            if (ConfirmDiscardChanges())
+                _Editor.NewProject();
+        }
+
+        private void OpenProject()
+        {
+            if (!ConfirmDiscardChanges())
+                return;
+
+            var dialog = new OpenFileDialog { Filter = cProjectFileFilter };
+            if (dialog.ShowDialog(this) == true)
+                TryFileAction("Das Projekt konnte nicht geöffnet werden.", () => _Editor.OpenProject(dialog.FileName));
+        }
+
+        private bool SaveProject()
+        {
+            return _Editor.ProjectPath is string path ? SaveProjectTo(path) : SaveProjectAs();
+        }
+
+        private bool SaveProjectAs()
+        {
+            var dialog = new SaveFileDialog
+            {
+                Filter = cProjectFileFilter,
+                DefaultExt = ProjectSerializer.FileExtension,
+                FileName = _Editor.ProjectName
+            };
+            return dialog.ShowDialog(this) == true && SaveProjectTo(dialog.FileName);
+        }
+
+        private bool SaveProjectTo(string path)
+        {
+            return TryFileAction("Das Projekt konnte nicht gespeichert werden.", () => _Editor.SaveProject(path));
+        }
+
+        /// <summary>Bietet bei ungespeicherten Änderungen das Speichern an. False = Vorgang abbrechen.</summary>
+        private bool ConfirmDiscardChanges()
+        {
+            if (!_Editor.IsModified)
+                return true;
+
+            var answer = MessageBox.Show(
+                this,
+                $"Änderungen am Projekt \"{_Editor.ProjectName}\" speichern?",
+                "SmaHo IDE",
+                MessageBoxButton.YesNoCancel,
+                MessageBoxImage.Question);
+
+            return answer switch
+            {
+                MessageBoxResult.Yes => SaveProject(),
+                MessageBoxResult.No => true,
+                _ => false
+            };
+        }
+
+        private bool TryFileAction(string errorMessage, Action action)
+        {
+            try
+            {
+                action();
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                MessageBox.Show(this, $"{errorMessage}\n\n{ex.Message}", "SmaHo IDE", MessageBoxButton.OK, MessageBoxImage.Error);
+                return false;
+            }
         }
 
         private void ZoomToFit_Click(object sender, RoutedEventArgs e) => _Editor.ZoomToFit();
@@ -67,6 +179,27 @@ namespace SmaHo_C_IDE
             }
         }
 
+        private bool HandleFileShortcut(Key key)
+        {
+            switch (key, Keyboard.Modifiers)
+            {
+                case (Key.N, ModifierKeys.Control):
+                    NewProject();
+                    return true;
+                case (Key.O, ModifierKeys.Control):
+                    OpenProject();
+                    return true;
+                case (Key.S, ModifierKeys.Control):
+                    SaveProject();
+                    return true;
+                case (Key.S, ModifierKeys.Control | ModifierKeys.Shift):
+                    SaveProjectAs();
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key == Key.Escape)
@@ -82,6 +215,10 @@ namespace SmaHo_C_IDE
             else if (e.Key is Key.D0 or Key.NumPad0 && Keyboard.Modifiers == ModifierKeys.Control)
             {
                 _Editor.ZoomToOriginalSize();
+                e.Handled = true;
+            }
+            else if (HandleFileShortcut(e.Key))
+            {
                 e.Handled = true;
             }
             else if (e.Key == Key.Back && _Editor.HandleBackspace())

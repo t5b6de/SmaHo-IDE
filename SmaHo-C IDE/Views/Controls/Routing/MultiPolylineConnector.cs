@@ -23,6 +23,7 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
         private static readonly DoubleCollection UndrivenDashArray = [5, 3];
 
         private readonly Canvas _canvas;
+        private readonly DrawingGrid _grid;
         private readonly HashSet<NetNode> _nodes = [];
         private readonly List<NetSegment> _segments = [];
         private readonly Dictionary<NetSegment, Polyline> _segmentLines = [];
@@ -39,9 +40,10 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
         public bool IsDriven => OutputPins.Count == 1;
         public bool HasFeedbackCycle { get; set; }
 
-        public MultiPolylineConnector(Canvas canvas)
+        public MultiPolylineConnector(Canvas canvas, DrawingGrid grid)
         {
             _canvas = canvas;
+            _grid = grid;
         }
 
         public void AddNode(NetNode node)
@@ -105,8 +107,8 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
             RemoveSegment(segment);
 
             AddNode(junction);
-            AddSegment(new NetSegment(nodeA, junction, firstPoints));
-            AddSegment(new NetSegment(junction, nodeB, secondPoints));
+            AddSegment(new NetSegment(nodeA, junction, firstPoints, _grid));
+            AddSegment(new NetSegment(junction, nodeB, secondPoints, _grid));
 
             return junction;
         }
@@ -154,7 +156,7 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
 
                         if (!ReferenceEquals(neighborA, neighborB) && !HasDirectSegment(neighborA, neighborB))
                         {
-                            AddSegment(new NetSegment(neighborA, neighborB, mergedPoints));
+                            AddSegment(new NetSegment(neighborA, neighborB, mergedPoints, _grid));
                         }
 
                         changed = true;

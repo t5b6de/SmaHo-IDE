@@ -138,6 +138,18 @@ namespace SmaHo_C_IDE.Views.Controls
                 content.Y + content.Height / 2 - height / zoom / 2));
         }
 
+        /// <summary>Zeigt den gesamten Inhalt, sobald die Zeichenfläche zum ersten Mal sichtbar ist und eine Größe hat.</summary>
+        public void ZoomToFitWhenShown()
+        {
+            Loaded += OnFirstLoaded;
+
+            void OnFirstLoaded(object sender, RoutedEventArgs e)
+            {
+                Loaded -= OnFirstLoaded;
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, ZoomToFit);
+            }
+        }
+
         /// <summary>
         /// Passt die Scrollbalken nach dem nächsten Layout an den geänderten Inhalt an.
         /// </summary>

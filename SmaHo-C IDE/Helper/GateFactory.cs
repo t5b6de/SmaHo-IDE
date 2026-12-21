@@ -1,9 +1,11 @@
 ﻿using SmaHo_C_IDE.Models;
+using SmaHo_C_IDE.Models.Project;
 using SmaHo_C_IDE.ViewModels;
 using SmaHo_C_IDE.Views.Controls;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using System.Printing;
 using System.Security.Cryptography;
 using System.Text;
@@ -25,7 +27,37 @@ namespace SmaHo_C_IDE.Helper
             if (nextGateId < 0)
                 throw new InvalidOperationException($"Keine freie ID mehr für {GateTypeInfo.GetDisplayName(gt)} – Kapazität des Controllers erreicht.");
 
-            var vm = CreateModelViewModel(gt, nextGateId);
+            return CreateWithReservedId(gt, nextGateId);
+        }
+
+        /// <summary>Stellt ein gespeichertes Gatter mit seiner ID und seinen Einstellungen wieder her (ohne Position).</summary>
+        /// <exception cref="InvalidDataException">ID ungültig oder doppelt, Typ oder Einstellungen ungültig.</exception>
+        public (LogicGateBaseModel, LogicGateBaseControl) RestoreGate(GateDocument document)
+        {
+            if (document.Type == GateType.None)
+                throw new InvalidDataException("Gatter ohne Typ in der Projektdatei.");
+
+            string name = GateTypeInfo.GetDisplayName(document.Type);
+            if (document.Id < 0 || _IdMgr.GetId(document.Id, document.Type) < 0)
+                throw new InvalidDataException($"{name}: ID {document.Id} ist ungültig oder doppelt vergeben.");
+
+            var (model, control) = CreateWithReservedId(document.Type, document.Id);
+            try
+            {
+                model.ReadSettings(document);
+            }
+            catch (ArgumentException ex)
+            {
+                throw new InvalidDataException($"{name} {document.Id}: {ex.Message}", ex);
+            }
+
+            control.ViewModel.NotifySettingsApplied();
+            return (model, control);
+        }
+
+        private (LogicGateBaseModel, LogicGateBaseControl) CreateWithReservedId(GateType gt, int id)
+        {
+            var vm = CreateModelViewModel(gt, id);
             var m = vm.Model;
             var v = CreateView(gt, vm);
 
