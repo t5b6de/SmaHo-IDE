@@ -34,6 +34,18 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 - **Cross-Page Signal Routing (Planned)**:
   - Large schematics are split across multiple `EditorPage` tabs. Instead of drawing wires across tabs, a signal can be assigned to a **named virtual gate / off-page connector** on one page and picked up on other pages via a counterpart gate using a dropdown/property dialog.
   - *Open design detail*: Decide whether cross-page connectors compile away as pure IDE net aliases. The firmware has no flags/markers, and its `VIn`/`VOut` are the interface to the host (set via `VINP_SET`, reported via `VOUT_CHG`), not an internal link from `VOut` to `VIn`.
+- **TODO – Rename pages**:
+  - Every page tab gets its own user-defined name; identical names are allowed, so nothing may use the page title as an identifier (cross-page references included).
+  - New pages are always created as `Neuer Schaltplan {page count + 1}` (currently `Seite n`, set in `SchematicEditor.AddNewPage` and `ProjectDocument.CreateEmpty`). `PageDocument.Title` already stores the name. Renaming must be an undo step.
+- **TODO – Reorder pages**:
+  - Drag and drop of the tabs; the `+` tab always stays last. The order is that of `ProjectDocument.Pages`; reordering must be an undo step.
+- **TODO – Delete pages** (requires cross-page signals):
+  - Refuse to delete a page while it has cross-page connections, and tell the user which signals/pages are affected. At least one page must remain. Must be an undo step.
+- **TODO – Texts and frames**:
+  - Free text and frame elements on the drawing area for documentation and visual grouping; ignored by the compiler. Best done together with multi-selection.
+- **TODO – Print / PDF export**:
+  - Menu entries exist without function. Always use the light color scheme; scale is 4 units = 1 mm.
+- **TODO – Crossing markers**: draw unconnected wire crossings as a small arc, see `docs/routing-and-nets.md` §2.
 - **Undo / Redo (`Ctrl+Z` / `Ctrl+Y`)**: done, see `docs/architecture.md` ("Undo / Redo").
 - **Crash recovery (idea)**: periodic autosave to a separate file; not covered by the undo history.
 - **Stable gate keys in project files (idea)**: `key` is renumbered on every export, so deleting a gate changes all following references and inflates Git diffs.
@@ -69,3 +81,11 @@ The format is no longer pending. Sources of truth in the firmware repo (firmware
 - **Auto-layout requirement**: Controller binary contains **no `(X, Y)` positions**. IDE must compute clean layered/left-to-right coordinates (e.g., Sugiyama-style topological layering: Inputs on left -> logic layers -> Outputs on right) and route wires cleanly.
 - The firmware docs suggest storing IDE layout data in the free EEPROM area `0x0A96`–`0xBFFF`, which the firmware ignores (idea, not decided).
 - Coordinates are only persisted once the user saves a `.smaho` (project) file.
+
+## 5. Later Ideas (Not Scheduled)
+Collected so they do not get lost; no design decisions made yet.
+- **Dark mode**: optionally following the system setting. Colors are currently hard-coded in about 20 files and need central resources first; put new colors there from now on.
+- **User-defined colors**: let the user adjust the color scheme in the settings dialog. Builds on the same central color resources as dark mode.
+- **Language setting / internationalization**: UI texts from language files (JSON is an option). Texts are currently hard-coded in German in XAML and C#, including status and error messages.
+- **Highlight gate connection points**: optional dashed circles around the pins of gates, switched on and off in the settings dialog.
+- **Multi-window (far future, maybe version 1.5)**: show pages in several windows for working on large schematics on multi-monitor setups. All windows would share one `SchematicEditor` (ID pools, undo history); today it is tied to a single `TabControl` and one current page.
