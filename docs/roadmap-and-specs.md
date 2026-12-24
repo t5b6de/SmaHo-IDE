@@ -17,7 +17,14 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 
 ## 2. Editing Features & Cross-Page Signals
 - **Gate Property Dialogs (infrastructure and `Delay*` dialog done, see AGENTS.md §3.8)**:
-  - Still open: I/O gates (port number = gate ID, 32-byte names for physical I/Os) and cross-page signal selection.
+  - **Rule (decided)**: all properties of a single gate are edited in the shared `GateSettingsDialog` (double-click), for every gate type: delay times, I/O port number and name, signal name of cross-page flags. No separate per-gate dialogs or inline editing.
+  - Still open: I/O gates (port number = gate ID; names see "I/O names" below) and cross-page signal selection.
+- **TODO – I/O names**:
+  - Every physical and virtual input/output can have a name. It belongs to the I/O ID, not to the placed gate: store the names project-wide in `ProjectDocument` (category + ID), so unplaced I/Os can be named too. Changes must be undo steps.
+  - **On the gate**: show the name on `DIn`, `DOut`, `VIn`, `VOut`, never wider than the gate itself; wrap automatically if too long. The tooltip on hover always shows the full name.
+  - **Editing**: in the `GateSettingsDialog` of the I/O gate, together with the port number. Additionally an overview dialog with a table of all I/Os, grouped by physical inputs, physical outputs, virtual inputs, virtual outputs.
+  - **Limit**: 32 bytes per name in the EEPROM, recommended UTF-8 padded with `0x00` (firmware docs, `eeprom-speicherlayout.md` §4.6). Validate the byte count, not the character count (umlauts take 2 bytes).
+  - **Virtual I/Os**: the firmware has no name area for them yet. Prepare them completely in the IDE (same limit, saved in the project file); the compiler ignores these names until the firmware supports them.
 - **TODO – Graphical gate symbols (LOGO!Soft-like)**:
   - Gate bodies currently show text labels (`&`, `≥1`, `RS`, `Ein-V`, `Trepp.`, `MDS`, …). Replace them with drawn symbols similar to LOGO!Soft Comfort (e.g. timing-diagram pictograms for `Delay*`, flip-flop/relay symbols, MDS switch symbol), ideally as shared XAML resources/`DrawingImage`s reused by all gate controls.
 - **TODO – Application settings dialog**:
@@ -32,7 +39,7 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
   - Cause: `EditorPage.BuildPendingRoute` always uses `OrthogonalRouter.RouteElbow` (max. one corner) in click mode; `Route` (drag mode) already yields the middle break. Idea: use `Route` for pin-to-pin connections as long as the user has set no corner.
   - Also worth adding: a router penalty for vertical legs close to foreign pins, which would help in both modes.
 - **Cross-Page Signal Routing (Planned)**:
-  - Large schematics are split across multiple `EditorPage` tabs. Instead of drawing wires across tabs, a signal can be assigned to a **named virtual gate / off-page connector** on one page and picked up on other pages via a counterpart gate using a dropdown/property dialog.
+  - Large schematics are split across multiple `EditorPage` tabs. Instead of drawing wires across tabs, a signal can be assigned to a **named virtual gate / off-page connector** on one page and picked up on other pages via a counterpart gate using the shared `GateSettingsDialog` (source: enter the name, target: choose from a list).
   - *Open design detail*: Decide whether cross-page connectors compile away as pure IDE net aliases. The firmware has no flags/markers, and its `VIn`/`VOut` are the interface to the host (set via `VINP_SET`, reported via `VOUT_CHG`), not an internal link from `VOut` to `VIn`.
 - **Rename pages**: done, see `docs/architecture.md` ("Page Names"). Names are not unique, so nothing may use the page title as an identifier (cross-page references included).
 - **TODO – Reorder pages**:
