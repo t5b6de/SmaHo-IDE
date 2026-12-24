@@ -155,6 +155,10 @@ namespace SmaHo_C_IDE
             }
         }
 
+        private void Undo_Click(object sender, RoutedEventArgs e) => _Editor.Undo();
+
+        private void Redo_Click(object sender, RoutedEventArgs e) => _Editor.Redo();
+
         private void ZoomToFit_Click(object sender, RoutedEventArgs e) => _Editor.ZoomToFit();
 
         private void ZoomToOriginalSize_Click(object sender, RoutedEventArgs e) => _Editor.ZoomToOriginalSize();
@@ -179,7 +183,7 @@ namespace SmaHo_C_IDE
             }
         }
 
-        private bool HandleFileShortcut(Key key)
+        private bool HandleShortcut(Key key)
         {
             switch (key, Keyboard.Modifiers)
             {
@@ -194,6 +198,13 @@ namespace SmaHo_C_IDE
                     return true;
                 case (Key.S, ModifierKeys.Control | ModifierKeys.Shift):
                     SaveProjectAs();
+                    return true;
+                case (Key.Z, ModifierKeys.Control):
+                    _Editor.Undo();
+                    return true;
+                case (Key.Y, ModifierKeys.Control):
+                case (Key.Z, ModifierKeys.Control | ModifierKeys.Shift):
+                    _Editor.Redo();
                     return true;
                 default:
                     return false;
@@ -217,7 +228,7 @@ namespace SmaHo_C_IDE
                 _Editor.ZoomToOriginalSize();
                 e.Handled = true;
             }
-            else if (HandleFileShortcut(e.Key))
+            else if (HandleShortcut(e.Key))
             {
                 e.Handled = true;
             }

@@ -24,6 +24,12 @@ namespace SmaHo_C_IDE.Models.Project
 
         public static string Serialize(ProjectDocument document) => JsonSerializer.Serialize(document, Options);
 
+        /// <summary>Eine einzelne Seite für den Undo-Verlauf (kein Dateiformat).</summary>
+        public static string SerializePage(PageDocument page) => JsonSerializer.Serialize(page, Options);
+
+        /// <summary>Gegenstück zu <see cref="SerializePage"/>, nur für selbst erzeugte Texte.</summary>
+        public static PageDocument DeserializePage(string json) => JsonSerializer.Deserialize<PageDocument>(json, Options)!;
+
         public static ProjectDocument Deserialize(string json)
         {
             try

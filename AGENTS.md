@@ -8,7 +8,7 @@ WPF desktop schematic editor (`.NET 8`, `net8.0-windows`) for a custom Smart Hom
 
 - **Forward flow (planned)**: Draw logic schematic -> compile to the controller's EEPROM image (format specified in the firmware repo, see §5) -> upload via the `0x5A` packet protocol (TCP).
 - **Reverse flow (planned)**: Read binary program from controller -> reconstruct schematic via auto-layout (no positions stored on MCU; positions live only in IDE project files).
-- **Editing UX**: Multi-page canvases (cross-page signals planned via named virtual gates / property dialogs), gate property dialogs (for timers/delays/params), Undo/Redo (`Ctrl+Z` / `Ctrl+Y`, planned via project snapshots). Copy/Paste is intentionally deferred.
+- **Editing UX**: Multi-page canvases (cross-page signals planned via named virtual gates / property dialogs), gate property dialogs (for timers/delays/params), Undo/Redo (`Ctrl+Z` / `Ctrl+Y`, project snapshots). Copy/Paste is intentionally deferred.
 - **MCU semantics**: Event-driven, not cyclic: only signal *changes* travel from gate to gate through a 32-entry queue. Feedback through flip-flops, delays or MDS is fine. A purely combinational loop that keeps toggling (e.g. `NOT` onto itself) produces endless events and **blocks the logic permanently**. The IDE currently only warns about such loops; the compiler must reject them.
 
 ## 2. Repository Layout
@@ -16,7 +16,7 @@ WPF desktop schematic editor (`.NET 8`, `net8.0-windows`) for a custom Smart Hom
 |---|---|---|
 | `SmaHo-C IDE.sln` | VS solution (.NET 8 WPF, `Nullable=enable`) | Active |
 | `SmaHo-C IDE/` | Schematic editor application | Partial WIP (`dev` branch) |
-| `SmaHo-C IDE.Tests/` | MSTest project, run with `dotnet test "SmaHo-C IDE.Tests"` (STA, no window needed) | Project file tests |
+| `SmaHo-C IDE.Tests/` | MSTest project, run with `dotnet test "SmaHo-C IDE.Tests"` (STA, no window needed) | Project file and Undo/Redo tests |
 | `SmaHo-C Debugger/` | TCP raw-packet debugger for the MCU | Working baseline |
 | `docs/` | Focused deep-dive references for agents | See index below |
 | `../SmahoC-Firmware/` | Sibling repo with the controller firmware and its `docs/` (separate checkout, may be missing) | Source of truth for the MCU |
@@ -24,8 +24,8 @@ WPF desktop schematic editor (`.NET 8`, `net8.0-windows`) for a custom Smart Hom
 ## 3. Core Architecture (`SmaHo-C IDE`)
 Follows a pragmatic MVVM-like split coordinated by `Application/`:
 
-1. `MainWindow.xaml(.cs)` -> hosts top `Menu` (only `Datei` without print/export, and `Ansicht` have handlers), left `EditMode` toolbar with tooltips (`EnumToBoolConverter`), bottom `StatusBar` (`StatusText`, `StatusSeverity`, `PageStatsText`, `ZoomText`), and `PagesTabControl`. Instantiates `SchematicEditor` as `DataContext`.
-2. `Application/SchematicEditor.cs` -> owns `IdManager`, `GateFactory`, `List<EditorPage>`, `List<LogicGateBaseModel>`, aggregated `List<GateConnectionModel>`, `CurrentEditMode` (default `Select`), tab/page creation (`+` tab), and the project state: `ExportProject()` / `LoadProject()` convert the whole schematic to and from the WPF-free `Models/Project/ProjectDocument` (see docs/architecture.md, "Project Model").
+1. `MainWindow.xaml(.cs)` -> hosts top `Menu` (only `Datei` without print/export, Undo/Redo in `Bearbeiten`, and `Ansicht` have handlers), left `EditMode` toolbar with tooltips (`EnumToBoolConverter`), bottom `StatusBar` (`StatusText`, `StatusSeverity`, `PageStatsText`, `ZoomText`), and `PagesTabControl`. Instantiates `SchematicEditor` as `DataContext`.
+2. `Application/SchematicEditor.cs` -> owns `IdManager`, `GateFactory`, `List<EditorPage>`, `List<LogicGateBaseModel>`, aggregated `List<GateConnectionModel>`, `CurrentEditMode` (default `Select`), tab/page creation (`+` tab), and the project state: `ExportProject()` / `LoadProject()` convert the whole schematic to and from the WPF-free `Models/Project/ProjectDocument` (see docs/architecture.md, "Project Model"). Undo/Redo restores page snapshots from `Application/UndoHistory.cs` (see docs/architecture.md, "Undo / Redo").
 3. `Application/EditorPage.cs` -> per-tab controller for one `Views/Controls/SchematicViewport` (zoom/scroll over a practically unbounded `Canvas`, negative coordinates allowed; see docs/architecture.md), `_gateViewModels`, `NetGraphManager`, snap ring & live preview line, wiring by drag or by click drawing, junction/wire dragging, and wire/gate hit-testing (`cAnchorHitRadius = 10.0`, `cWireHitRadius = 8.0`, in screen units, scaled by zoom).
 4. `Application/NetGraphManager.cs` -> page-wide net coordinator: validates/merges/splits `MultiPolylineConnector` nets, manages `_pinOwnership`, derives `LogicalConnections` (`GateConnectionModel`), and detects feedback cycles via BFS (`IsReachable`). Gates with `Model.IsSequential` (RS-/T-FF, delays, MDS) break cycles, as in the firmware. New wires are routed by `ViewModels/Routing/OrthogonalRouter.cs`; dragging wire legs runs through `Application/SegmentDragSession.cs`.
 5. `Helper/GateFactory.cs` & `IdManager.cs` -> allocates MCU-scoped gate IDs per category and creates `(Model, ViewModel, Control)` triples. Throws `InvalidOperationException` when a pool is exhausted. `Helper/GateTypeInfo.cs` = display names, `Helper/TimeFormat.cs` = 100-ms tick <-> text, `Helper/DrawingGrid.cs` = project-wide drawing grid (see docs/architecture.md).
@@ -36,9 +36,10 @@ Follows a pragmatic MVVM-like split coordinated by `Application/`:
 ## 4. Current Status & Where Work Stopped
 - **Working**: Multi-tab canvases, zoom/scroll/pan on an unbounded drawing area, toolbar mode switching + tooltips + `Esc`/right-click cancel, status bar diagnostics, configurable snap grid (`Ansicht > Raster`, default 2.5 mm; not drawn yet), gate preview under the cursor while placing, placing/dragging/deleting all gate types from the firmware (`DIn`, `DOut`, `VIn`, `VOut`, `And`, `Or`, `Nand`, `Nor`, `Xor`, `Not`, `RSFlipFlop`, `TFlipFlop`, 7 `Delay*` via one `DelayGateControl`, `Mds` with 3 outputs), delay time settings dialog (double-click), ID reuse on deletion, full page-wide net wiring (pin-to-pin, pin-to-wire branching with solder dots, undriven input-to-input sub-nets, merging sub-nets, splitting/disconnecting single wire segments, BFS feedback cycle warnings), overlap-avoiding orthogonal auto-routing, click drawing of wires (KiCad/Eagle style), dragging wire legs with sliding junctions, `SmaHo-C Debugger` TCP client + CRC8.
 - **Project files**: new/open/save/save as (`.smaho`, JSON), prompt for unsaved changes, automated round-trip tests.
-- **Where work stopped**: project model and persistence are in place; Undo/Redo is not built yet, nothing is compiled yet.
-- **Rule**: everything that belongs to a schematic must be part of `ProjectDocument`. When adding a property, extend export, import and the tests, and raise `CurrentFormatVersion`.
-- **Unimplemented**: menu actions (except `Ansicht` and project files), application settings dialog and visible background grid (see roadmap §2), graphical gate symbols instead of text labels (LOGO!Soft-like, see roadmap §2), settings for I/O gates (port number / 32-byte names), cross-page virtual signals, Undo/Redo, compiler, MCU upload/download integration, auto-layout, wire crossing markers.
+- **Undo/Redo**: all schematic changes including page creation, up to 100 steps, in memory only; `Esc` during a drag restores the state before it.
+- **Where work stopped**: project model, persistence and Undo/Redo are in place; nothing is compiled yet.
+- **Rule**: everything that belongs to a schematic must be part of `ProjectDocument`. When adding a property, extend export, import and the tests, and raise `CurrentFormatVersion`. Every finished user change must raise `EditorPage.ChangeCompleted`, otherwise it has no undo step.
+- **Unimplemented**: menu actions (except `Ansicht`, Undo/Redo and project files), application settings dialog and visible background grid (see roadmap §2), graphical gate symbols instead of text labels (LOGO!Soft-like, see roadmap §2), settings for I/O gates (port number / 32-byte names), cross-page virtual signals, compiler, MCU upload/download integration, auto-layout, wire crossing markers.
 
 ## 5. Known Notes / Caveats
 - Gate semantics, pin layout, EEPROM structs and the packet protocol are specified in the sibling firmware repo: `../SmahoC-Firmware/docs/logikprozessor.md`, `eeprom-speicherlayout.md` and `uart-protokoll.md`. Only firmware >= 2.1 has the correct EEPROM layout. `StandardGateModel.FirmwareTypeCode` / `DelayGateModel.FirmwareTypeCode` hold the EEPROM type codes; delay times are in 100 ms, max `DelayGateModel.MaxTime` = 54000.
@@ -49,4 +50,4 @@ Follows a pragmatic MVVM-like split coordinated by `Application/`:
 ## 6. Deep-Dive Docs (Load on Demand)
 - [docs/architecture.md](docs/architecture.md) — Detailed class map, anchor indexing, WPF bindings, and `SmaHo-C Debugger` MCU TCP/EEPROM protocol.
 - [docs/routing-and-nets.md](docs/routing-and-nets.md) — Net graph, router, wiring interaction, wire dragging, feedback detection, and open routing extensions.
-- [docs/roadmap-and-specs.md](docs/roadmap-and-specs.md) — Gate types, MCU resource limits, Undo/Redo plan, project persistence, EEPROM compiler/upload plan, and auto-layout.
+- [docs/roadmap-and-specs.md](docs/roadmap-and-specs.md) — Gate types, MCU resource limits, project persistence, EEPROM compiler/upload plan, and auto-layout.

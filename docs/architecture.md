@@ -4,7 +4,7 @@
 
 ### Entry & Shell
 - `MainWindow.xaml` / `MainWindow.xaml.cs`:
-  - `Menu` items (`Datei`, `Bearbeiten`, `Werkzeuge`, `Hilfe`) are UI placeholders without click/command bindings. `Ansicht` works: `Alles anzeigen` (`Home`) and `Zoom 100 %` (`Ctrl+0`).
+  - `Menu` items (`Datei`, `Bearbeiten`, `Werkzeuge`, `Hilfe`) are partly UI placeholders. Working: project files in `Datei`, Undo/Redo in `Bearbeiten` (header shows the affected change), and `Ansicht`: `Alles anzeigen` (`Home`) and `Zoom 100 %` (`Ctrl+0`).
   - `WndProc` hook forwards `WM_MOUSEHWHEEL` (second/tilt wheel, no WPF event) to the current page.
   - Left `StackPanel` binds `ToggleButton.IsChecked` to `SchematicEditor.CurrentEditMode` via `Helper/EnumToBoolConverter.cs`.
   - `AddGate` button opens a `ContextMenu` with `MenuItem.Tag` = `GateType`, covering all gate types (I/O, basic gates, flip-flops, submenu `Zeitfunktionen` for the 7 delays, MDS). Clicking an item sets `_Editor.AddGateType(gateType)` and `CurrentEditMode = EditMode.AddGate`.
@@ -42,6 +42,13 @@
 - **Gate settings**: `LogicGateBaseModel.WriteSettings` / `ReadSettings`, overridden by `DelayGateModel`.
 - **Unsaved changes**: `SchematicEditor.IsModified` compares the current export with the last saved text; no dirty flags needed. File dialogs and prompts live in `MainWindow`.
 - `ProjectSettings` currently holds only the grid step. Its initial values are the defaults for new projects (`ProjectDocument.CreateEmpty(settings)` accepts user defaults later).
+
+### Undo / Redo (`Application/UndoHistory.cs`)
+- Snapshots instead of commands: each history entry lists all pages as `PageSnapshot(PageId, JSON)`; unchanged pages share the same object. Max. 100 steps, in memory only, never part of the project file. Kept on save, reset by `LoadProject`.
+- **Recording**: `EditorPage.ChangeCompleted(description)` after every finished change -> `SchematicEditor.RecordPageChange` serializes only that page (`EditorPage.Describe`, which does not touch previews or running actions). Identical states are ignored. New pages are recorded in `AddNewPage`.
+- **Restoring**: `SchematicEditor.TryRestorePages` builds only the differing pages anew (new `EditorPage` + viewport, same `Id`, tab, zoom and position), rebuilds the ID pools for the whole project and swaps everything in only if nothing failed. It then shows a changed page. References to `EditorPage`, gates or nets are therefore invalid after an undo.
+- **Running actions**: `Ctrl+Z`, `Ctrl+Y`, `Esc` and right click only cancel a running action; a started drag is reverted via `EditorPage.RevertRequested`. If a drag is interrupted otherwise (save, mode change, lost mouse capture), the reached position stays and becomes a step.
+- The grid step is a working setting and not part of the history.
 
 ### Drawing Grid (`Helper/DrawingGrid.cs`)
 - One instance per project, owned by `SchematicEditor`, passed to every `EditorPage` (`EditState.Grid`), `NetGraphManager`, net and segment. The step is stored in `ProjectSettings`.

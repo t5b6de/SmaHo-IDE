@@ -26,12 +26,14 @@ namespace SmaHo_C_IDE.Application
 
         private DrawingGrid _grid = new();
         private bool _isUpdatingTabs;
+        private readonly UndoHistory _history = new();
 
         /// <summary>Stand beim letzten Speichern/Öffnen, Vergleichswert für <see cref="IsModified"/>.</summary>
         private string _savedState = string.Empty;
         private string? _projectPath;
 
         private EditorPage? _currentPage;
+        internal EditorPage CurrentPage => _currentPage!;
         private int _pageCounter;
         private EditMode _currentMode;
         private GateType _currentNewGateType;
@@ -221,16 +223,12 @@ namespace SmaHo_C_IDE.Application
             var tabs = new List<TabItem>();
             foreach (var pageDocument in document.Pages)
             {
-                var (page, tab) = CreatePage(grid);
-                page.Import(pageDocument, gateDocument =>
-                {
-                    var (model, control) = gateFactory.RestoreGate(gateDocument);
-                    logicGates.Add(model);
-                    return control;
-                });
-                tab.Header = page.Title;
+                var page = CreatePage(_pageCounter++, grid);
+                ImportPage(page, pageDocument, gateFactory, logicGates);
+                if (page.GateCount > 0)
+                    page.Viewport.ZoomToFitWhenShown();
                 pages.Add(page);
-                tabs.Add(tab);
+                tabs.Add(CreateTab(page));
             }
 
             // Ab hier wird der neue Stand übernommen
@@ -251,6 +249,156 @@ namespace SmaHo_C_IDE.Application
 
             ActivatePage(pages[0]);
             NotifyGridChanged();
+
+            _history.Reset(pages.Select(Capture).ToList());
+            NotifyHistoryChanged();
+        }
+
+        private static void ImportPage(EditorPage page, PageDocument document, GateFactory gateFactory, List<LogicGateBaseModel> logicGates)
+        {
+            page.Import(document, gateDocument =>
+            {
+                var (model, control) = gateFactory.RestoreGate(gateDocument);
+                logicGates.Add(model);
+                return control;
+            });
+        }
+
+        public bool CanUndo => _history.CanUndo;
+        public bool CanRedo => _history.CanRedo;
+        public string UndoText => CanUndo ? $"Rückgängig: {_history.UndoDescription}" : "Rückgängig";
+        public string RedoText => CanRedo ? $"Wiederholen: {_history.RedoDescription}" : "Wiederholen";
+
+        /// <summary>
+        /// Nimmt die letzte Änderung am Schaltplan zurück. Läuft gerade eine Aktion, wird nur diese abgebrochen.
+        /// Das Raster ist eine Arbeitseinstellung und nicht Teil des Verlaufs.
+        /// </summary>
+        public void Undo() => MoveInHistory(_history.UndoTarget, _history.Undo, UndoText, "Nichts rückgängig zu machen.");
+
+        /// <summary>Stellt die zuletzt zurückgenommene Änderung wieder her; eine laufende Aktion wird nur abgebrochen.</summary>
+        public void Redo() => MoveInHistory(_history.RedoTarget, _history.Redo, RedoText, "Nichts zu wiederholen.");
+
+        private void MoveInHistory(IReadOnlyList<PageSnapshot>? target, Action move, string doneMessage, string emptyMessage)
+        {
+            if (_currentPage != null && _currentPage.CancelActiveOperation())
+                return;
+
+            if (target == null)
+            {
+                OnPageStatusChanged(emptyMessage, StatusSeverity.Info);
+                return;
+            }
+
+            if (!TryRestorePages(target))
+                return;
+
+            move();
+            NotifyHistoryChanged();
+            OnPageStatusChanged($"{doneMessage}.", StatusSeverity.Info);
+        }
+
+        private static PageSnapshot Capture(EditorPage page) => new(page.Id, ProjectSerializer.SerializePage(page.Describe()));
+
+        private void RecordPageChange(EditorPage page, string description)
+        {
+            var snapshot = Capture(page);
+            RecordState(description, _history.Current.Select(p => p.PageId == page.Id ? snapshot : p).ToList());
+        }
+
+        private void RecordState(string description, IReadOnlyList<PageSnapshot> pages)
+        {
+            if (_history.Record(description, pages))
+                NotifyHistoryChanged();
+        }
+
+        private void NotifyHistoryChanged()
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanUndo)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanRedo)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UndoText)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RedoText)));
+        }
+
+        /// <summary>
+        /// Stellt einen Stand aus dem Verlauf her. Nur abweichende Seiten werden neu aufgebaut, sie behalten Reiter
+        /// und Ausschnitt; angezeigt wird danach eine geänderte Seite. Bei einem Fehler bleibt alles unverändert.
+        /// </summary>
+        /// <param name="discardedPageId">Seite, deren Inhalt unabhängig vom Verlauf zu verwerfen ist.</param>
+        private bool TryRestorePages(IReadOnlyList<PageSnapshot> target, int? discardedPageId = null)
+        {
+            var existing = _pages
+                .Select((page, index) => (Page: page, Tab: (TabItem)_tabControl.Items[index]))
+                .ToDictionary(p => p.Page.Id);
+            var gateFactory = new GateFactory(new IdManager());
+            var logicGates = new List<LogicGateBaseModel>();
+            var pages = new List<EditorPage>();
+            var tabs = new List<TabItem>();
+            var changedPages = new List<EditorPage>();
+
+            try
+            {
+                foreach (var snapshot in target)
+                {
+                    bool exists = existing.TryGetValue(snapshot.PageId, out var old);
+                    if (exists && snapshot.PageId != discardedPageId && _history.Current.Contains(snapshot))
+                    {
+                        foreach (var model in old.Page.GateModels)
+                        {
+                            gateFactory.ReserveId(model);
+                            logicGates.Add(model);
+                        }
+
+                        pages.Add(old.Page);
+                        tabs.Add(old.Tab);
+                        continue;
+                    }
+
+                    var page = CreatePage(snapshot.PageId, _grid);
+                    ImportPage(page, ProjectSerializer.DeserializePage(snapshot.Content), gateFactory, logicGates);
+                    if (exists)
+                        page.Viewport.CopyViewFrom(old.Page.Viewport);
+
+                    pages.Add(page);
+                    tabs.Add(exists ? old.Tab : CreateTab(page));
+                    changedPages.Add(page);
+                }
+            }
+            catch (InvalidDataException ex)
+            {
+                OnPageStatusChanged($"Der frühere Stand konnte nicht wiederhergestellt werden: {ex.Message}", StatusSeverity.Error);
+                return false;
+            }
+
+            // Ab hier wird der neue Stand übernommen
+            int currentId = _currentPage?.Id ?? -1;
+            int currentIndex = _pages.FindIndex(p => p.Id == currentId);
+            var activePage = changedPages.Find(p => p.Id == currentId)
+                ?? changedPages.FirstOrDefault()
+                ?? pages.Find(p => p.Id == currentId)
+                ?? pages[Math.Clamp(currentIndex, 0, pages.Count - 1)];
+
+            _gateFactory = gateFactory;
+            _logicGates = logicGates;
+            _pages = pages;
+
+            UpdateTabs(() =>
+            {
+                // Vorhandene Reiter behalten, damit Tastaturfokus und Anzeige nicht springen
+                for (int i = 0; i < tabs.Count; i++)
+                {
+                    tabs[i].Content = pages[i].Viewport;
+                    tabs[i].Header = pages[i].Title;
+                    if (!_tabControl.Items.Contains(tabs[i]))
+                        _tabControl.Items.Insert(i, tabs[i]);
+                }
+
+                _tabControl.SelectedItem = tabs[pages.IndexOf(activePage)];
+                foreach (var removed in existing.Values.Select(p => p.Tab).Except(tabs))
+                    _tabControl.Items.Remove(removed);
+            });
+
+            ActivatePage(activePage);
+            return true;
         }
 
         public void AddGateType(GateType gateType)
@@ -292,9 +440,9 @@ namespace SmaHo_C_IDE.Application
 
         private void AddNewPage()
         {
-            var (page, tab) = CreatePage(_grid);
+            var page = CreatePage(_pageCounter++, _grid);
             page.Title = "Seite " + (_pages.Count + 1);
-            tab.Header = page.Title;
+            var tab = CreateTab(page);
             _pages.Add(page);
 
             UpdateTabs(() =>
@@ -304,20 +452,25 @@ namespace SmaHo_C_IDE.Application
             });
 
             ActivatePage(page);
+            RecordState("Seite hinzugefügt", [.. _history.Current, Capture(page)]);
         }
 
-        private (EditorPage Page, TabItem Tab) CreatePage(DrawingGrid grid)
+        private static TabItem CreateTab(EditorPage page) => new() { Header = page.Title, Content = page.Viewport };
+
+        private EditorPage CreatePage(int id, DrawingGrid grid)
         {
             var viewport = new SchematicViewport();
-            var page = new EditorPage(_pageCounter++, viewport, grid);
+            var page = new EditorPage(id, viewport, grid);
             page.GateRequested = GatePlaced;
             page.GatePreviewRequested = CreateGatePreview;
             page.GateViewModelDeleted += GateViewModelDeleted;
             page.GraphChanged += RefreshStatsAndConnections;
             page.StatusChanged += OnPageStatusChanged;
+            page.ChangeCompleted += description => RecordPageChange(page, description);
+            page.RevertRequested += () => TryRestorePages(_history.Current, page.Id);
             viewport.ZoomChanged += RefreshZoomText;
 
-            return (page, new TabItem { Content = viewport });
+            return page;
         }
 
         private void ActivatePage(EditorPage page)

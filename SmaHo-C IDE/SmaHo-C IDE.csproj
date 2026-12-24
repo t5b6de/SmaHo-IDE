@@ -10,6 +10,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="SmaHo-C IDE.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Folder Include="Views\Toolbar\" />
     <Folder Include="Views\Pages\" />
   </ItemGroup>

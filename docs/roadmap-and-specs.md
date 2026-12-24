@@ -27,13 +27,16 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
   - Subtle grid on the drawing area for orientation while zooming/scrolling, configurable in the application settings dialog. Hook point: `Views/Controls/SchematicViewport.cs` (must follow zoom and offset). Snapping is done (`Helper/DrawingGrid.cs`, menu `Ansicht > Raster`); only the display is missing.
 - **TODO – Wire split tool**:
   - Own tool/edit mode that divides a straight wire leg at the clicked point into two parallel, separately draggable legs (counterpart to the leg snapping in `SegmentDragSession`, which merges them again). Note: `OrthogonalRouter.Simplify` removes collinear points, so a split must create an offset right away or keep the split point explicitly.
+- **TODO – Break wires in the middle (polish)**:
+  - A wire finished by click drawing without own corners gets its vertical leg directly at the pin where drawing started (e.g. from the 2nd pin of an `Or` gate to input `I1`). There it runs along the neighbouring pins and looks connected to them. It should break about halfway between the pins (H-V-H), like wires created by dragging.
+  - Cause: `EditorPage.BuildPendingRoute` always uses `OrthogonalRouter.RouteElbow` (max. one corner) in click mode; `Route` (drag mode) already yields the middle break. Idea: use `Route` for pin-to-pin connections as long as the user has set no corner.
+  - Also worth adding: a router penalty for vertical legs close to foreign pins, which would help in both modes.
 - **Cross-Page Signal Routing (Planned)**:
   - Large schematics are split across multiple `EditorPage` tabs. Instead of drawing wires across tabs, a signal can be assigned to a **named virtual gate / off-page connector** on one page and picked up on other pages via a counterpart gate using a dropdown/property dialog.
   - *Open design detail*: Decide whether cross-page connectors compile away as pure IDE net aliases. The firmware has no flags/markers, and its `VIn`/`VOut` are the interface to the host (set via `VINP_SET`, reported via `VOUT_CHG`), not an internal link from `VOut` to `VIn`.
-- **Undo / Redo (`Ctrl+Z` / `Ctrl+Y`)**:
-  - Required for all schematic mutations: add/delete gate, move gate (commit on `MouseUp`, not every `MouseMove`), add/delete connection, change gate parameters/IDs, add/remove page.
-  - Applying gate settings is already centralized (`GateSettingsDialog.ShowFor` -> `Apply()`), so it can be wrapped in one command.
-  - Planned as snapshots of `ProjectDocument` rather than individual commands: net operations (merge, split, prune, reattach) are hard to invert, and everything in the project model is covered automatically. `SchematicEditor.LoadProject` already restores a snapshot, but it rebuilds all tabs, selects page 1 and resets zoom; undo must keep page and view.
+- **Undo / Redo (`Ctrl+Z` / `Ctrl+Y`)**: done, see `docs/architecture.md` ("Undo / Redo").
+- **Crash recovery (idea)**: periodic autosave to a separate file; not covered by the undo history.
+- **Stable gate keys in project files (idea)**: `key` is renumbered on every export, so deleting a gate changes all following references and inflates Git diffs.
 - **Copy / Paste**: Intentionally omitted for now (design direction not yet decided).
 - **Project File Persistence**: done, see `docs/architecture.md` ("Project Model").
 

@@ -54,6 +54,5 @@
 
 ## 2. Open Future Extensions (Not Yet Implemented)
 - **Cross-page signal nets**: Connecting signals across `EditorPage` tabs via named virtual gates / property dialogs (currently each `EditorPage` owns its own `NetGraphManager`).
-- **Undo / Redo (`Ctrl+Z` / `Ctrl+Y`)**: planned as `ProjectDocument` snapshots, see roadmap §2.
 - **Line collision avoidance / A* routing**: `OrthogonalRouter` only avoids overlapping other wires; it does not route around gate bodies. Re-routing after gate moves can still produce overlaps (no global re-check).
 - **Crossing markers (planned)**: Draw a small semicircle ("hop") where wires of different nets cross, so crossings are not mistaken for connections. Hook point: after any `NetSegment.Points` change, compute perpendicular leg intersections against other nets' legs (excluding endpoints/junctions) and render the hop on one of the two wires (e.g. the horizontal one).

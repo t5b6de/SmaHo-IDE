@@ -1,0 +1,70 @@
+namespace SmaHo_C_IDE.Application
+{
+    /// <summary>Serialisierter Inhalt einer Seite. <paramref name="PageId"/> gilt nur zur Laufzeit (<see cref="EditorPage.Id"/>).</summary>
+    public sealed record PageSnapshot(int PageId, string Content);
+
+    /// <summary>
+    /// Verlauf der Projektstände für Undo/Redo, nur im Arbeitsspeicher. Jeder Stand enthält alle Seiten;
+    /// unveränderte Seiten teilen sich denselben <see cref="PageSnapshot"/> und kosten daher keinen Speicher.
+    /// </summary>
+    public sealed class UndoHistory
+    {
+        public const int MaxSteps = 100;
+
+        private readonly List<Entry> _entries = [new Entry(string.Empty, [])];
+        private int _index;
+
+        public IReadOnlyList<PageSnapshot> Current => _entries[_index].Pages;
+
+        public bool CanUndo => _index > 0;
+        public bool CanRedo => _index < _entries.Count - 1;
+
+        /// <summary>Beschreibung der Änderung, die <see cref="Undo"/> zurücknimmt; null, wenn nichts zurückzunehmen ist.</summary>
+        public string? UndoDescription => CanUndo ? _entries[_index].Description : null;
+
+        /// <summary>Beschreibung der Änderung, die <see cref="Redo"/> wiederholt; null, wenn nichts zu wiederholen ist.</summary>
+        public string? RedoDescription => CanRedo ? _entries[_index + 1].Description : null;
+
+        public IReadOnlyList<PageSnapshot>? UndoTarget => CanUndo ? _entries[_index - 1].Pages : null;
+        public IReadOnlyList<PageSnapshot>? RedoTarget => CanRedo ? _entries[_index + 1].Pages : null;
+
+        /// <summary>Verwirft den Verlauf, z. B. nach dem Öffnen eines anderen Projekts.</summary>
+        public void Reset(IReadOnlyList<PageSnapshot> pages)
+        {
+            _entries.Clear();
+            _entries.Add(new Entry(string.Empty, pages));
+            _index = 0;
+        }
+
+        /// <summary>Nimmt einen neuen Stand auf. Gibt false zurück, wenn sich gegenüber dem aktuellen nichts geändert hat.</summary>
+        public bool Record(string description, IReadOnlyList<PageSnapshot> pages)
+        {
+            if (pages.SequenceEqual(Current))
+                return false;
+
+            _entries.RemoveRange(_index + 1, _entries.Count - _index - 1);
+            _entries.Add(new Entry(description, pages));
+            if (_entries.Count > MaxSteps + 1)
+                _entries.RemoveAt(0);
+
+            _index = _entries.Count - 1;
+            return true;
+        }
+
+        public void Undo()
+        {
+            if (!CanUndo)
+                throw new InvalidOperationException("Nichts rückgängig zu machen.");
+            _index--;
+        }
+
+        public void Redo()
+        {
+            if (!CanRedo)
+                throw new InvalidOperationException("Nichts zu wiederholen.");
+            _index++;
+        }
+
+        private sealed record Entry(string Description, IReadOnlyList<PageSnapshot> Pages);
+    }
+}

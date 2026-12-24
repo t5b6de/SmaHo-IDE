@@ -6,7 +6,7 @@ namespace SmaHo_C_IDE.ViewModels.Settings
     /// <summary>
     /// Basis für den Inhalt eines Gatter-Einstellungsdialogs.
     /// Arbeitet auf einer Kopie der Modellwerte: Abbrechen verwirft sie, erst <see cref="Apply"/>
-    /// schreibt sie ins Modell (zentraler Punkt für ein späteres Undo/Redo-Kommando).
+    /// schreibt sie ins Modell.
     /// Die Ansicht wird über ein <c>DataTemplate</c> im <c>GateSettingsDialog</c> zugeordnet.
     /// </summary>
     public abstract class GateSettingsViewModelBase : INotifyPropertyChanged

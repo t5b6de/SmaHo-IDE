@@ -30,8 +30,8 @@
             </MenuItem>
 
             <MenuItem Header="_Bearbeiten">
-                <MenuItem Header="Rückgängig" InputGestureText="Strg+Z" />
-                <MenuItem Header="Wiederholen" InputGestureText="Strg+Y" />
+                <MenuItem Header="{Binding UndoText}" IsEnabled="{Binding CanUndo}" InputGestureText="Strg+Z" Click="Undo_Click" />
+                <MenuItem Header="{Binding RedoText}" IsEnabled="{Binding CanRedo}" InputGestureText="Strg+Y" Click="Redo_Click" />
                 <Separator/>
                 <MenuItem Header="Arbeitsfläche/Seite hinzufügen" />
             </MenuItem>

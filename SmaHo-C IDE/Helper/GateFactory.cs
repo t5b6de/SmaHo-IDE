@@ -146,6 +146,14 @@ namespace SmaHo_C_IDE.Helper
             }
         }
 
+        /// <summary>Belegt die ID eines bereits vorhandenen Gatters.</summary>
+        /// <exception cref="InvalidDataException">ID bereits vergeben.</exception>
+        public void ReserveId(LogicGateBaseModel gate)
+        {
+            if (_IdMgr.GetId(gate.Id, gate.GateType) < 0)
+                throw new InvalidDataException($"{GateTypeInfo.GetDisplayName(gate.GateType)}: ID {gate.Id} ist doppelt vergeben.");
+        }
+
         public void FreeId(LogicGateBaseModel gate)
         {
             if (!_IdMgr.FreeId(gate.Id, gate.GateType))

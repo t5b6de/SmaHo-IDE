@@ -41,6 +41,9 @@ namespace SmaHo_C_IDE.Views.Controls
         /// </summary>
         public event GateSettingsRequestedEventHandler? SettingsRequested;
 
+        /// <summary>Wird nach dem Verschieben mit der Maus ausgelöst, nicht bei einem bloßen Klick.</summary>
+        public event Action? MoveCompleted;
+
         public LogicGateBaseControl(LogicGateBaseViewModel model, int inCount, int outCount)
         {
 
@@ -48,6 +51,12 @@ namespace SmaHo_C_IDE.Views.Controls
             this.MouseLeftButtonDown += OnMouseDown;
             this.MouseMove += OnMouseMove;
             this.MouseLeftButtonUp += OnMouseUp;
+            this.LostMouseCapture += (_, e) =>
+            {
+                // Maus entzogen (z. B. Fensterwechsel): Gatter bleibt an der erreichten Stelle
+                if (e.OriginalSource == this)
+                    CompleteDrag();
+            };
             ViewModel = model;
             this.DataContext = model;
             model.InitializePoints(inCount, outCount);
@@ -69,11 +78,7 @@ namespace SmaHo_C_IDE.Views.Controls
                     return;
                 }
 
-                IsDragging = true;
-                _HasMoved = false;
-                _DragOffset = e.GetPosition(this);
-                _DragStartScreenPos = e.GetPosition(null);
-
+                BeginDrag(e.GetPosition(this), e.GetPosition(null));
                 this.CaptureMouse();
                 e.Handled = true;
             }
@@ -99,17 +104,28 @@ namespace SmaHo_C_IDE.Views.Controls
 
                 if (parent == null) return;
 
-                if (!_HasMoved && (e.GetPosition(null) - _DragStartScreenPos).Length < cDragThreshold)
-                    return;
-
-                _HasMoved = true;
-
-                var position = e.GetPosition(parent);
-
-                Point target = EditState.Grid.Snap(position - (Vector)_DragOffset);
-                if (target != ViewModel.CurrentPosition)
-                    SetPosition(target.X, target.Y);
+                DragTo(e.GetPosition(parent), e.GetPosition(null));
             }
+        }
+
+        internal void BeginDrag(Point offset, Point screenPos)
+        {
+            IsDragging = true;
+            _HasMoved = false;
+            _DragOffset = offset;
+            _DragStartScreenPos = screenPos;
+        }
+
+        internal void DragTo(Point canvasPos, Point screenPos)
+        {
+            if (!_HasMoved && (screenPos - _DragStartScreenPos).Length < cDragThreshold)
+                return;
+
+            _HasMoved = true;
+
+            Point target = EditState!.Grid.Snap(canvasPos - (Vector)_DragOffset);
+            if (target != ViewModel.CurrentPosition)
+                SetPosition(target.X, target.Y);
         }
 
         public void SetPosition(double x, double y)
@@ -127,17 +143,27 @@ namespace SmaHo_C_IDE.Views.Controls
 
             if (EditState.EditMode == Services.EditMode.Select)
             {
-                EndDrag();
+                CompleteDrag();
             }
         }
 
-        private void EndDrag()
+        internal void CompleteDrag()
         {
-            if (IsDragging)
-            {
-                IsDragging = false;
-                this.ReleaseMouseCapture();
-            }
+            if (EndDrag())
+                MoveCompleted?.Invoke();
+        }
+
+        /// <summary>
+        /// Beendet das Ziehen, ohne <see cref="MoveCompleted"/> auszulösen. Gibt true zurück, wenn das Gatter bewegt wurde.
+        /// </summary>
+        internal bool EndDrag()
+        {
+            if (!IsDragging)
+                return false;
+
+            IsDragging = false;
+            this.ReleaseMouseCapture();
+            return _HasMoved;
         }
 
 

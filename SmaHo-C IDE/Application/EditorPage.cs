@@ -1,5 +1,6 @@
 ﻿using SmaHo_C_IDE.EventHandler;
 using SmaHo_C_IDE.Helper;
+using SmaHo_C_IDE.Models;
 using SmaHo_C_IDE.Models.Project;
 using SmaHo_C_IDE.Models.Routing;
 using SmaHo_C_IDE.Services;
@@ -45,6 +46,12 @@ namespace SmaHo_C_IDE.Application
         public event Action? GraphChanged;
         public event Action<string, StatusSeverity>? StatusChanged;
 
+        /// <summary>Eine Änderung am Schaltplan ist abgeschlossen (Beschreibung für Undo/Redo); jede Änderung muss dies melden.</summary>
+        public event Action<string>? ChangeCompleted;
+
+        /// <summary>Ein Verschieben wurde abgebrochen; der letzte gemeldete Stand der Seite ist wiederherzustellen.</summary>
+        public event Action? RevertRequested;
+
         private readonly ObservableCollection<LogicGateBaseViewModel> _gateViewModels = [];
         private readonly NetGraphManager _netManager;
         private readonly SchematicViewport _viewport;
@@ -52,6 +59,11 @@ namespace SmaHo_C_IDE.Application
         private readonly FrameworkElement _surface;
 
         private const double cClickTolerance = 4.0;
+
+        private const string cGateMoved = "Gatter verschoben";
+        private const string cJunctionMoved = "Verzweigungspunkt verschoben";
+        private const string cWireMoved = "Leitungsführung angepasst";
+        private const string cConnected = "Leitung verbunden";
 
         private bool _isDraggingWire;
         private PreConnectedEndpoint? _dragStartTarget;
@@ -93,6 +105,9 @@ namespace SmaHo_C_IDE.Application
         private DrawingGrid Grid => EditState.Grid;
 
         public double Zoom => _viewport.Zoom;
+        public SchematicViewport Viewport => _viewport;
+        public IEnumerable<LogicGateBaseModel> GateModels => _gateViewModels.Select(g => g.Model);
+        private LogicGateBaseControl? DraggedGate => _canvas.Children.OfType<LogicGateBaseControl>().FirstOrDefault(c => c.IsDragging);
 
         public IReadOnlyList<GateConnectionModel> LogicalConnections => _netManager.LogicalConnections;
         public int GateCount => _gateViewModels.Count;
@@ -165,8 +180,11 @@ namespace SmaHo_C_IDE.Application
             return true;
         }
 
+        /// <summary>Beendet laufende Aktionen; bereits Verschobenes bleibt an der erreichten Stelle.</summary>
         public void ClearTransientVisuals()
         {
+            string? completedMove = EndMove();
+
             if (_isDraggingWire)
             {
                 _canvas.Children.Remove(_temporaryLine);
@@ -184,30 +202,44 @@ namespace SmaHo_C_IDE.Application
             RemoveGatePreview();
             _lastPlacedGatePos = null;
 
-            if (_draggingJunction != null)
-            {
-                _draggingJunction = null;
-                if (_surface.IsMouseCaptured)
-                    _surface.ReleaseMouseCapture();
-            }
-
-            if (_segmentDrag != null)
-            {
-                _segmentDrag.End();
-                _segmentDrag = null;
-                if (_surface.IsMouseCaptured)
-                    _surface.ReleaseMouseCapture();
-            }
-
             _surface.Cursor = null;
             _snapIndicator.Visibility = Visibility.Collapsed;
             _netManager.ClearSegmentHighlight();
+
+            if (completedMove != null)
+                ChangeCompleted?.Invoke(completedMove);
         }
 
+        /// <summary>
+        /// Beendet das Verschieben von Gatter, Verzweigungspunkt oder Leitung.
+        /// Gibt die Beschreibung der Änderung zurück; null, wenn nichts bewegt wurde.
+        /// </summary>
+        private string? EndMove()
+        {
+            if (DraggedGate is LogicGateBaseControl gate)
+                return gate.EndDrag() ? cGateMoved : null;
+
+            if (_draggingJunction == null && _segmentDrag == null)
+                return null;
+
+            string description = _draggingJunction != null ? cJunctionMoved : cWireMoved;
+            _draggingJunction = null;
+            _segmentDrag?.End();
+            _segmentDrag = null;
+            if (_surface.IsMouseCaptured)
+                _surface.ReleaseMouseCapture();
+
+            return _hasSelectionMoved ? description : null;
+        }
+
+        /// <summary>Bricht die laufende Aktion ab und nimmt ein begonnenes Verschieben zurück. False, wenn keine lief.</summary>
         public bool CancelActiveOperation()
         {
-            bool hadOperation = _isDraggingWire || _draggingJunction != null || _segmentDrag != null;
+            bool hadOperation = _isDraggingWire || _draggingJunction != null || _segmentDrag != null || DraggedGate != null;
+            bool hasMoved = EndMove() != null;
             ClearTransientVisuals();
+            if (hasMoved)
+                RevertRequested?.Invoke();
             if (hadOperation)
                 StatusChanged?.Invoke("Aktion abgebrochen.", StatusSeverity.Info);
 
@@ -305,7 +337,7 @@ namespace SmaHo_C_IDE.Application
             }
         }
 
-        private void DragSelection(Point pos)
+        internal void DragSelection(Point pos)
         {
             if (!_hasSelectionMoved && IsSameClickPosition(pos, _selectMouseDownPos))
                 return;
@@ -340,26 +372,11 @@ namespace SmaHo_C_IDE.Application
             if (!EditState.IsActivated)
                 return;
 
-            if (_draggingJunction != null)
+            if (_draggingJunction != null || _segmentDrag != null)
             {
-                _draggingJunction = null;
-                _snapIndicator.Visibility = Visibility.Collapsed;
-                _surface.Cursor = null;
-                if (_surface.IsMouseCaptured)
-                    _surface.ReleaseMouseCapture();
-                StatusChanged?.Invoke("Verzweigungspunkt verschoben.", StatusSeverity.Info);
-                return;
-            }
-
-            if (_segmentDrag != null)
-            {
-                _segmentDrag.End();
-                _segmentDrag = null;
-                _netManager.ClearSegmentHighlight();
-                _surface.Cursor = null;
-                if (_surface.IsMouseCaptured)
-                    _surface.ReleaseMouseCapture();
-                StatusChanged?.Invoke("Leitungsführung angepasst.", StatusSeverity.Info);
+                string description = _draggingJunction != null ? cJunctionMoved : cWireMoved;
+                ClearTransientVisuals();
+                StatusChanged?.Invoke($"{description}.", StatusSeverity.Info);
                 return;
             }
 
@@ -402,6 +419,7 @@ namespace SmaHo_C_IDE.Application
             if (_netManager.TryConnect(startTarget, endTarget, out string msg, out StatusSeverity severity))
             {
                 GraphChanged?.Invoke();
+                ChangeCompleted?.Invoke(cConnected);
             }
 
             StatusChanged?.Invoke(msg, severity);
@@ -441,6 +459,7 @@ namespace SmaHo_C_IDE.Application
             RemoveGatePreview();
             _lastPlacedGatePos = pos;
             GraphChanged?.Invoke();
+            ChangeCompleted?.Invoke("Gatter platziert");
             StatusChanged?.Invoke("Gatter platziert.", StatusSeverity.Info);
         }
 
@@ -449,6 +468,7 @@ namespace SmaHo_C_IDE.Application
             control.EditState = EditState;
             control.DeletionRequested += GateDeletionHandler;
             control.SettingsRequested += GateSettingsHandler;
+            control.MoveCompleted += GateMovedHandler;
 
             _gateViewModels.Add(control.ViewModel);
             _canvas.Children.Add(control);
@@ -459,7 +479,12 @@ namespace SmaHo_C_IDE.Application
         {
             // Laufende Aktionen (z. B. Verschieben einer Leitung) sauber beenden
             ClearTransientVisuals();
+            return Describe();
+        }
 
+        /// <summary>Wie <see cref="Export"/>, ohne laufende Aktionen oder Vorschauen anzutasten.</summary>
+        public PageDocument Describe()
+        {
             var page = new PageDocument { Title = Title, Description = Description };
             var gateKeys = new Dictionary<LogicGateBaseViewModel, int>();
             foreach (var gate in _gateViewModels)
@@ -502,9 +527,6 @@ namespace SmaHo_C_IDE.Application
             }
 
             _netManager.Import(page.Nets, gates);
-
-            if (_gateViewModels.Count > 0)
-                _viewport.ZoomToFitWhenShown();
         }
 
         private void CenterGateAt(LogicGateBaseControl control, Point pos)
@@ -593,10 +615,11 @@ namespace SmaHo_C_IDE.Application
 
             _netManager.RemoveSegment(hit.Value.Net, hit.Value.Segment);
             GraphChanged?.Invoke();
+            ChangeCompleted?.Invoke("Leitung getrennt");
             StatusChanged?.Invoke("Leitung getrennt.", StatusSeverity.Info);
         }
 
-        private void HandleSelectMouseDown(Point pos)
+        internal void HandleSelectMouseDown(Point pos)
         {
             _selectMouseDownPos = pos;
             _hasSelectionMoved = false;
@@ -835,6 +858,7 @@ namespace SmaHo_C_IDE.Application
             rejectReason = null;
             ClearTransientVisuals();
             GraphChanged?.Invoke();
+            ChangeCompleted?.Invoke(cConnected);
             StatusChanged?.Invoke(msg, severity);
             return true;
         }
@@ -860,20 +884,24 @@ namespace SmaHo_C_IDE.Application
 
         private void GateSettingsHandler(LogicGateBaseControl sender, LogicGateBaseViewModel viewModel)
         {
-            // TODO Undo/Redo: Übernahme der Einstellungen als Kommando kapseln.
             if (GateSettingsDialog.ShowFor(viewModel, Window.GetWindow(_canvas)))
             {
                 GraphChanged?.Invoke();
+                ChangeCompleted?.Invoke("Gattereinstellungen geändert");
                 StatusChanged?.Invoke("Gattereinstellungen übernommen.", StatusSeverity.Info);
             }
         }
+
+        private void GateMovedHandler() => ChangeCompleted?.Invoke(cGateMoved);
 
         private void GateDeletionHandler(LogicGateBaseControl sender, LogicGateBaseViewModel viewModel)
         {
             sender.DeletionRequested -= GateDeletionHandler;
             sender.SettingsRequested -= GateSettingsHandler;
+            sender.MoveCompleted -= GateMovedHandler;
             _canvas.Children.Remove(sender);
             _gateViewModels.Remove(viewModel);
+            ChangeCompleted?.Invoke("Gatter gelöscht");
             StatusChanged?.Invoke("Gatter gelöscht.", StatusSeverity.Info);
         }
     }

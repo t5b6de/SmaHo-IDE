@@ -40,6 +40,7 @@ namespace SmaHo_C_IDE.Views.Controls
         private Point _panStartMouse;
         private Point _panStartOrigin;
         private bool _extentUpdatePending;
+        private bool _fitWhenShown;
 
         public Canvas Canvas { get; }
         public Border Surface { get; }
@@ -141,13 +142,24 @@ namespace SmaHo_C_IDE.Views.Controls
         /// <summary>Zeigt den gesamten Inhalt, sobald die Zeichenfläche zum ersten Mal sichtbar ist und eine Größe hat.</summary>
         public void ZoomToFitWhenShown()
         {
+            _fitWhenShown = true;
             Loaded += OnFirstLoaded;
 
             void OnFirstLoaded(object sender, RoutedEventArgs e)
             {
                 Loaded -= OnFirstLoaded;
+                _fitWhenShown = false;
                 Dispatcher.BeginInvoke(DispatcherPriority.Loaded, ZoomToFit);
             }
+        }
+
+        /// <summary>Übernimmt Zoom und Ausschnitt einer Zeichenfläche, die durch diese ersetzt wird.</summary>
+        public void CopyViewFrom(SchematicViewport other)
+        {
+            if (other._fitWhenShown)
+                ZoomToFitWhenShown();
+            else
+                SetView(other.Zoom, other._origin);
         }
 
         /// <summary>
