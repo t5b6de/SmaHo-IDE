@@ -2,6 +2,11 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Focusable="False">
+    <UserControl.ContextMenu>
+        <ContextMenu>
+            <MenuItem x:Name="DeleteItem" Header="Seite löschen" Click="DeleteItem_Click" />
+        </ContextMenu>
+    </UserControl.ContextMenu>
     <!-- Der Abstand liegt hier statt im TabItem, damit der Doppelklick auf dem ganzen Reiter wirkt -->
     <Border Background="Transparent" Padding="6,2" MouseLeftButtonDown="OnMouseLeftButtonDown">
         <Grid MinWidth="20">

@@ -51,6 +51,13 @@
 - Names are stored in `PageDocument.Title` and may occur several times, so never use them as an identifier. New pages get `ProjectDocument.GetNewPageTitle(page count)` (`Neuer Schaltplan n`).
 - `SchematicEditor` applies the name via `EditorPage.Rename` (one undo step). While `IsRenamingPage` is true, `MainWindow` leaves all keys except the file shortcuts to the text field. `ExportProject` finishes a running rename; `Undo`, `Redo` and `LoadProject` cancel it.
 
+### Deleting Pages
+- Context menu of the page tab (`PageTabHeader.DeleteRequested`) -> `SchematicEditor.PageDeletionRequested` -> `MainWindow.DeletePage`, which shows all prompts, then `SchematicEditor.DeletePage`. The menu is disabled while the name is being edited.
+- The last page cannot be deleted (`IsLastPage`); the window offers a new empty project instead, including the usual prompt for unsaved changes.
+- Refused while signals connect the page with **other** pages; `GetCrossPageConnections` lists the signals and pages. Signals used only within the page, targets without source and unnamed flags do not block it.
+- A page with gates needs a confirmation. `DeletePage` itself never asks, but throws `InvalidOperationException` for the last page and for connected pages.
+- One undo step: `DeletePage` restores the current history state without the page (`TryRestorePages`), which also rebuilds the ID pools and so frees the gate IDs. Undo creates the page anew, zoomed to fit.
+
 ### Cross-Page Signals (`SignalFlagModel`, `SignalFlagViewModel`, `SignalDirectory`, `SignalFlagControl`)
 - `GateType.SignalSource` ("Signal-Ausgang", one input pin) takes a signal, any number of `SignalTarget` ("Signal-Eingang", one output pin) on any page return it. They are linked **only by the signal name** (trimmed, case-insensitive); one source per name, enforced by the dialog and on load. Page titles are display only; at runtime a page is referenced by `EditorPage.Id`.
 - Flags exist only in the IDE: `HasControllerId = false`, no ID pool, no `id` in the project file.
@@ -61,7 +68,7 @@
 
 ### Undo / Redo (`Application/UndoHistory.cs`)
 - Snapshots instead of commands: each history entry lists all pages as `PageSnapshot(PageId, JSON)`; unchanged pages share the same object. Max. 100 steps, in memory only, never part of the project file. Kept on save, reset by `LoadProject`.
-- **Recording**: `EditorPage.ChangeCompleted(description)` after every finished change -> `SchematicEditor.RecordPageChange` serializes that page and all pages with signal flags, because renaming a signal changes several pages in one step (`EditorPage.Describe`, which does not touch previews or running actions). Identical states are ignored. New pages are recorded in `AddNewPage`.
+- **Recording**: `EditorPage.ChangeCompleted(description)` after every finished change -> `SchematicEditor.RecordPageChange` serializes that page and all pages with signal flags, because renaming a signal changes several pages in one step (`EditorPage.Describe`, which does not touch previews or running actions). Identical states are ignored. New pages are recorded in `AddNewPage`, deleted ones in `DeletePage`.
 - **Restoring**: `SchematicEditor.TryRestorePages` builds only the differing pages anew (new `EditorPage` + viewport, same `Id`, tab, zoom and position), rebuilds the ID pools for the whole project and swaps everything in only if nothing failed. It then shows a changed page. References to `EditorPage`, gates or nets are therefore invalid after an undo.
 - **Running actions**: `Ctrl+Z`, `Ctrl+Y`, `Esc` and right click only cancel a running action; a started drag is reverted via `EditorPage.RevertRequested`. If a drag is interrupted otherwise (save, mode change, lost mouse capture), the reached position stays and becomes a step.
 - The grid step is a working setting and not part of the history.

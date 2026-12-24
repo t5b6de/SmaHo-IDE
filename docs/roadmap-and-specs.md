@@ -43,8 +43,7 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 - **Rename pages**: done, see `docs/architecture.md` ("Page Names"). Names are not unique, so nothing may use the page title as an identifier (cross-page references included).
 - **TODO – Reorder pages**:
   - Drag and drop of the tabs; the `+` tab always stays last. The order is that of `ProjectDocument.Pages`; reordering must be an undo step.
-- **TODO – Delete pages**:
-  - Refuse to delete a page while it has cross-page connections, and tell the user which signals/pages are affected (`SignalFlagViewModel.Counterparts`). At least one page must remain. Must be an undo step.
+- **Delete pages**: done (context menu of the page tab), see `docs/architecture.md` ("Deleting Pages").
 - **TODO – Texts and frames**:
   - Free text and frame elements on the drawing area for documentation and visual grouping; ignored by the compiler. Best done together with multi-selection (below).
 - **TODO – Print / PDF export**:

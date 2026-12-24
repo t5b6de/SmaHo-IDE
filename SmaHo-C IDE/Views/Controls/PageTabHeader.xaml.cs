@@ -8,6 +8,7 @@ namespace SmaHo_C_IDE.Views.Controls
     /// <summary>
     /// Beschriftung eines Seiten-Reiters, per Doppelklick umbenennbar. Enter übernimmt, Esc bricht ab;
     /// beim Verlassen des Feldes wird ein gültiger Name übernommen, ein leerer verworfen.
+    /// Das Kontextmenü bietet das Löschen der Seite an.
     /// </summary>
     public partial class PageTabHeader : UserControl
     {
@@ -21,6 +22,9 @@ namespace SmaHo_C_IDE.Views.Controls
 
         /// <summary>Die Eingabe ist beendet; null = abgebrochen, sonst der neue, nicht leere Name.</summary>
         public event Action<string?>? EditEnded;
+
+        /// <summary>"Seite löschen" wurde im Kontextmenü gewählt.</summary>
+        public event Action? DeleteRequested;
 
         public bool IsEditing { get; private set; }
 
@@ -42,6 +46,9 @@ namespace SmaHo_C_IDE.Views.Controls
                 return;
 
             IsEditing = true;
+
+            // Ein Rechtsklick ins Eingabefeld würde sonst das Menü öffnen und damit die Eingabe beenden
+            ContextMenuService.SetIsEnabled(this, false);
             TitleBox.Text = Title;
             TitleText.Visibility = Visibility.Collapsed;
             TitleBox.Visibility = Visibility.Visible;
@@ -71,6 +78,7 @@ namespace SmaHo_C_IDE.Views.Controls
                 return;
 
             IsEditing = false;
+            ContextMenuService.SetIsEnabled(this, true);
             if (_window != null)
                 _window.PreviewMouseDown -= Window_PreviewMouseDown;
             _window = null;
@@ -100,6 +108,8 @@ namespace SmaHo_C_IDE.Views.Controls
                 e.Handled = true;
             }
         }
+
+        private void DeleteItem_Click(object sender, RoutedEventArgs e) => DeleteRequested?.Invoke();
 
         private void TitleBox_PreviewKeyDown(object sender, KeyEventArgs e)
         {

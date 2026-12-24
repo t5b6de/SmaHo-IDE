@@ -34,6 +34,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
     | Zeitfunktionen | Einschalt-, Ausschalt-, Ein-/Ausschalt- und speichernde Einschaltverzögerung, Wischrelais, flankengetriggertes Wischrelais, Treppenlicht | `D` |
     | Modus-Schalter | MDS (Hand/Auto) mit 3 Eingängen und 3 Ausgängen | `M` |
     | Signal-Flaggen | Signal-Ausgang (Quelle) und Signal-Eingang (beliebig viele Ziele) | Seite der Gegenstelle |
+  - Seiten per Doppelklick auf den Reiter umbenennen und über dessen Kontextmenü löschen (nicht möglich, solange Signale sie mit anderen Seiten verbinden).
   - Seitenübergreifende Signale über benannte Signal-Flaggen: Doppelklick benennt die Quelle bzw. wählt das Signal, Klick auf die Seitenangabe springt zur Gegenstelle. Ziele ohne Quelle und Rückkopplungen über mehrere Seiten werden als Warnung angezeigt.
   - Einstellungsdialog für Zeitfunktionen per Doppelklick im `Select`-Modus (0–5400 s, Auflösung 0,1 s); die eingestellte Zeit steht im Gatter.
   - Fehlermeldung, wenn die Kapazität des Controllers für eine Gatterart erschöpft ist.

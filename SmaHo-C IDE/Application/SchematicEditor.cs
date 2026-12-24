@@ -48,6 +48,9 @@ namespace SmaHo_C_IDE.Application
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
+        /// <summary>Löschen über das Kontextmenü des Reiters gewünscht; Rückfragen und <see cref="DeletePage"/> übernimmt das Fenster.</summary>
+        public event Action<EditorPage>? PageDeletionRequested;
+
         public EditMode CurrentEditMode
         {
             get => _currentMode;
@@ -337,7 +340,8 @@ namespace SmaHo_C_IDE.Application
 
         /// <summary>
         /// Stellt einen Stand aus dem Verlauf her. Nur abweichende Seiten werden neu aufgebaut, sie behalten Reiter
-        /// und Ausschnitt; angezeigt wird danach eine geänderte Seite. Bei einem Fehler bleibt alles unverändert.
+        /// und Ausschnitt; angezeigt wird danach eine geänderte Seite. Seiten, die im Stand fehlen, werden entfernt.
+        /// Bei einem Fehler bleibt alles unverändert.
         /// </summary>
         /// <param name="discardedPageId">Seite, deren Inhalt unabhängig vom Verlauf zu verwerfen ist.</param>
         private bool TryRestorePages(IReadOnlyList<PageSnapshot> target, int? discardedPageId = null)
@@ -373,6 +377,8 @@ namespace SmaHo_C_IDE.Application
                     ImportPage(page, ProjectSerializer.DeserializePage(snapshot.Content), gateFactory, logicGates);
                     if (exists)
                         page.Viewport.CopyViewFrom(old.Page.Viewport);
+                    else if (page.GateCount > 0)
+                        page.Viewport.ZoomToFitWhenShown();
 
                     pages.Add(page);
                     tabs.Add(exists ? old.Tab : CreateTab(page));
@@ -486,6 +492,46 @@ namespace SmaHo_C_IDE.Application
             RecordState("Seite hinzugefügt", [.. _history.Current, Capture(page)]);
         }
 
+        /// <summary>Die letzte Seite kann nicht gelöscht werden, ein Projekt hat immer mindestens eine.</summary>
+        public bool IsLastPage => _pages.Count == 1;
+
+        /// <summary>Nummer und Name der Seite, wie <see cref="SignalLocation.PageLabel"/>.</summary>
+        public string GetPageLabel(EditorPage page) => $"{_pages.IndexOf(page) + 1}: {page.Title}";
+
+        /// <summary>
+        /// Signale, die die Seite mit anderen Seiten verbinden, je eine Zeile mit den betroffenen Seiten.
+        /// Leer, wenn keine Verbindung das Löschen verhindert.
+        /// </summary>
+        public IReadOnlyList<string> GetCrossPageConnections(EditorPage page) => page.SignalFlags
+            .SelectMany(flag => flag.Counterparts, (flag, location) => (flag.SignalName, Location: location))
+            .Where(c => c.Location.PageId != page.Id)
+            .GroupBy(c => c.SignalName!, c => c.Location, SignalFlagModel.NameComparer)
+            .Select(g => $"Signal \"{g.Key}\": Seite {string.Join(", ", g.OrderBy(l => l.PageNumber).Select(l => l.PageLabel).Distinct())}")
+            .ToList();
+
+        /// <summary>Löscht eine Seite samt Inhalt als einen Undo-Schritt und gibt die IDs ihrer Gatter frei.</summary>
+        /// <exception cref="InvalidOperationException">Letzte Seite oder Seite mit Verbindungen zu anderen Seiten.</exception>
+        public void DeletePage(EditorPage page)
+        {
+            // Laufende Eingaben abschließen, damit der Verlauf den aktuellen Stand enthält
+            _editedHeader?.FinishEdit();
+            _currentPage?.ClearTransientVisuals();
+
+            if (!_pages.Contains(page))
+                throw new ArgumentException("Die Seite gehört nicht zum Projekt.", nameof(page));
+            if (IsLastPage)
+                throw new InvalidOperationException("Die letzte Seite kann nicht gelöscht werden.");
+            if (GetCrossPageConnections(page).Count > 0)
+                throw new InvalidOperationException("Die Seite ist über Signale mit anderen Seiten verbunden.");
+
+            var remaining = _history.Current.Where(s => s.PageId != page.Id).ToList();
+            if (!TryRestorePages(remaining))
+                return;
+
+            RecordState("Seite gelöscht", remaining);
+            OnPageStatusChanged($"Seite \"{page.Title}\" gelöscht.", StatusSeverity.Info);
+        }
+
         private TabItem CreateTab(EditorPage page)
         {
             var header = new PageTabHeader(page.Title);
@@ -498,6 +544,7 @@ namespace SmaHo_C_IDE.Application
             };
             header.EmptyTitleRejected += () =>
                 OnPageStatusChanged("Der Seitenname darf nicht leer sein.", StatusSeverity.Warning);
+            header.DeleteRequested += () => PageDeletionRequested?.Invoke(_pages[_tabControl.Items.IndexOf(tab)]);
             header.EditEnded += title =>
             {
                 _editedHeader = null;

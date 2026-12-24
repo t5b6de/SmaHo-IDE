@@ -29,6 +29,7 @@ namespace SmaHo_C_IDE
         {
             InitializeComponent();
             _Editor = new SchematicEditor(PagesTabControl);
+            _Editor.PageDeletionRequested += DeletePage;
             this.DataContext = _Editor;
             BuildGridMenu();
         }
@@ -140,6 +141,37 @@ namespace SmaHo_C_IDE
                 _ => false
             };
         }
+
+        private void DeletePage(EditorPage page)
+        {
+            if (_Editor.IsLastPage)
+            {
+                if (Confirm("Die letzte Seite kann nicht gelöscht werden.\n\nStattdessen ein neues, leeres Projekt erstellen?"))
+                    NewProject();
+                return;
+            }
+
+            string label = _Editor.GetPageLabel(page);
+            var connections = _Editor.GetCrossPageConnections(page);
+            if (connections.Count > 0)
+            {
+                MessageBox.Show(
+                    this,
+                    $"Die Seite \"{label}\" kann nicht gelöscht werden, weil sie über Signale mit anderen Seiten verbunden ist:\n\n" +
+                    $"{string.Join("\n", connections)}\n\n" +
+                    "Bitte zuerst die Signal-Flaggen auf einer der Seiten löschen oder ihnen ein anderes Signal zuweisen.",
+                    "SmaHo IDE",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
+            if (page.GateCount == 0 || Confirm($"Die Seite \"{label}\" enthält {page.GateCount} Gatter. Seite mit Inhalt löschen?"))
+                _Editor.DeletePage(page);
+        }
+
+        private bool Confirm(string question) =>
+            MessageBox.Show(this, question, "SmaHo IDE", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
 
         private bool TryFileAction(string errorMessage, Action action)
         {
