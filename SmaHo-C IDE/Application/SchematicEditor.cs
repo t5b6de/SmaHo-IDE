@@ -29,6 +29,7 @@ namespace SmaHo_C_IDE.Application
         private bool _isUpdatingTabs;
         private PageTabHeader? _editedHeader;
         private readonly UndoHistory _history = new();
+        private SignalDirectory _signals = new([]);
 
         /// <summary>Stand beim letzten Speichern/Öffnen, Vergleichswert für <see cref="IsModified"/>.</summary>
         private string _savedState = string.Empty;
@@ -237,6 +238,9 @@ namespace SmaHo_C_IDE.Application
                 tabs.Add(CreateTab(page));
             }
 
+            if (CreateSignalDirectory(pages).FindDuplicateSource() is string duplicate)
+                throw new InvalidDataException($"Das Signal \"{duplicate}\" hat mehr als eine Quelle.");
+
             // Ab hier wird der neue Stand übernommen
             _editedHeader?.CancelEdit();
             _currentPage?.ClearTransientVisuals();
@@ -308,8 +312,13 @@ namespace SmaHo_C_IDE.Application
 
         private void RecordPageChange(EditorPage page, string description)
         {
-            var snapshot = Capture(page);
-            RecordState(description, _history.Current.Select(p => p.PageId == page.Id ? snapshot : p).ToList());
+            // Ein umbenanntes Signal ändert auch Ziele auf anderen Seiten; alles zusammen ergibt einen Schritt
+            var snapshots = _pages
+                .Where(p => p == page || p.SignalFlags.Any())
+                .ToDictionary(p => p.Id, Capture);
+            RecordState(description, _history.Current
+                .Select(old => snapshots.TryGetValue(old.PageId, out var current) && current != old ? current : old)
+                .ToList());
         }
 
         private void RecordState(string description, IReadOnlyList<PageSnapshot> pages)
@@ -506,17 +515,51 @@ namespace SmaHo_C_IDE.Application
         {
             ((PageTabHeader)((TabItem)_tabControl.Items[index]).Header).Title = title;
             _pages[index].Rename(title);
+
+            // Signal-Flaggen zeigen den Namen der Gegenseite
+            RefreshStatsAndConnections();
+        }
+
+        private static SignalDirectory CreateSignalDirectory(IEnumerable<EditorPage> pages) => new(
+            pages.SelectMany((page, index) => page.SignalFlags.Select(flag => new SignalLocation(page.Id, index + 1, page.Title, flag))));
+
+        /// <summary>Signalfluss des gesamten Projekts; Signal-Flaggen verbinden dabei die Seiten.</summary>
+        private GateGraph BuildGateGraph()
+        {
+            var graph = new GateGraph();
+            foreach (var page in _pages)
+                page.AddConnectionsTo(graph);
+
+            foreach (var source in _signals.Sources)
+            {
+                foreach (var target in _signals.FindTargets(source.Flag.SignalName))
+                    graph.Add(source.Flag, target.Flag);
+            }
+
+            return graph;
+        }
+
+        private void JumpToSignal(SignalLocation location)
+        {
+            int index = _pages.FindIndex(p => p.Id == location.PageId);
+            if (index < 0)
+                return;
+
+            _tabControl.SelectedIndex = index;
+            _pages[index].ShowGate(location.Flag);
+            OnPageStatusChanged($"Signal \"{location.Flag.SignalName}\" auf Seite {location.PageLabel}.", StatusSeverity.Info);
         }
 
         private EditorPage CreatePage(int id, DrawingGrid grid)
         {
             var viewport = new SchematicViewport();
-            var page = new EditorPage(id, viewport, grid);
+            var page = new EditorPage(id, viewport, grid, BuildGateGraph);
             page.GateRequested = GatePlaced;
             page.GatePreviewRequested = CreateGatePreview;
             page.GateViewModelDeleted += GateViewModelDeleted;
             page.GraphChanged += RefreshStatsAndConnections;
             page.StatusChanged += OnPageStatusChanged;
+            page.JumpRequested += JumpToSignal;
             page.ChangeCompleted += description => RecordPageChange(page, description);
             page.RevertRequested += () => TryRestorePages(_history.Current, page.Id);
             viewport.ZoomChanged += RefreshZoomText;
@@ -573,13 +616,24 @@ namespace SmaHo_C_IDE.Application
                 _gateConnections.AddRange(page.LogicalConnections);
             }
 
+            _signals = CreateSignalDirectory(_pages);
+            foreach (var location in _signals.All)
+                location.Flag.Update(_signals);
+
+            var graph = BuildGateGraph();
+            foreach (var page in _pages)
+                page.UpdateFeedback(graph);
+
             if (_currentPage != null)
             {
+                // Offene Signale projektweit, damit sie auf anderen Seiten nicht übersehen werden
+                int unresolved = _signals.UnresolvedTargetCount;
                 PageStatsText =
                     $"Gatter: {_currentPage.GateCount}  |  " +
                     $"Netze: {_currentPage.NetCount}  |  " +
                     $"Offene Teilnetze: {_currentPage.UndrivenNetCount}  |  " +
-                    $"Rückkopplungen: {_currentPage.FeedbackNetCount}";
+                    $"Rückkopplungen: {_currentPage.FeedbackNetCount}" +
+                    (unresolved > 0 ? $"  |  Offene Signale: {unresolved}" : string.Empty);
             }
         }
 

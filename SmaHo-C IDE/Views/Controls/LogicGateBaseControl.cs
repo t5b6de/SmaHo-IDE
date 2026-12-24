@@ -70,7 +70,9 @@ namespace SmaHo_C_IDE.Views.Controls
 
             if (EditState.EditMode == Services.EditMode.Select)
             {
-                if (e.ClickCount >= 2 && ViewModel.HasSettings)
+                bool isDoubleClick = e.ClickCount >= 2 && ReferenceEquals(EditState.ClickedGate, this);
+                EditState.ClickedGate = this;
+                if (isDoubleClick && ViewModel.HasSettings)
                 {
                     EndDrag();
                     SettingsRequested?.Invoke(this, ViewModel);

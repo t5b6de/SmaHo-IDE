@@ -1,5 +1,4 @@
-﻿using SmaHo_C_IDE.ViewModels;
-using SmaHo_C_IDE.ViewModels.Settings;
+﻿using SmaHo_C_IDE.ViewModels.Settings;
 using System.Windows;
 
 namespace SmaHo_C_IDE.Views.Dialogs
@@ -22,22 +21,12 @@ namespace SmaHo_C_IDE.Views.Dialogs
         }
 
         /// <summary>
-        /// Öffnet den Einstellungsdialog eines Gatters modal und übernimmt die Werte bei OK.
+        /// Öffnet den Einstellungsdialog modal. Das Übernehmen der Werte ist Sache des Aufrufers.
         /// </summary>
-        /// <returns>true, wenn Einstellungen übernommen wurden.</returns>
-        public static bool ShowFor(LogicGateBaseViewModel gate, Window? owner)
+        /// <returns>true, wenn der Dialog mit gültigen Werten bestätigt wurde.</returns>
+        public static bool ShowFor(GateSettingsViewModelBase settings, Window? owner)
         {
-            var settings = gate.CreateSettingsViewModel();
-            if (settings == null)
-                return false;
-
-            var dialog = new GateSettingsDialog(settings) { Owner = owner };
-            if (dialog.ShowDialog() != true)
-                return false;
-
-            settings.Apply();
-            gate.NotifySettingsApplied();
-            return true;
+            return new GateSettingsDialog(settings) { Owner = owner }.ShowDialog() == true;
         }
 
         private void OkButton_Click(object sender, RoutedEventArgs e)

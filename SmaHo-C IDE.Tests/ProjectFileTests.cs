@@ -110,15 +110,17 @@ namespace SmaHo_C_IDE.Tests
             foreach (var type in Enum.GetValues<GateType>().Where(t => t != GateType.None))
             {
                 bool isDelay = DelayGateModel.IsDelayType(type);
+                bool isSignal = SignalFlagModel.IsSignalType(type);
                 bool usesTime2 = type is GateType.DelayOnOff or GateType.DelayTriggerPulse;
                 page.Gates.Add(new GateDocument
                 {
                     Key = page.Gates.Count,
                     Type = type,
-                    Id = page.Gates.Count,
+                    Id = isSignal ? null : page.Gates.Count,
                     X = page.Gates.Count * 100,
                     Time1 = isDelay ? (ushort)33 : null,
-                    Time2 = usesTime2 ? (ushort)44 : null
+                    Time2 = usesTime2 ? (ushort)44 : null,
+                    Signal = isSignal ? "Licht" : null
                 });
             }
 
@@ -201,6 +203,13 @@ namespace SmaHo_C_IDE.Tests
             yield return Case("Raster 0", p => p.Settings.GridStepMillimeters = 0);
             yield return Case("ID doppelt über Seiten", p => p.Pages[1].Gates[0].Id = 3);
             yield return Case("ID zu groß", p => p.Pages[1].Gates[1].Id = 20);
+            yield return Case("ID fehlt", p => p.Pages[1].Gates[1].Id = null);
+            yield return Case("Signal-Flagge mit ID", p => p.Pages[0].Gates.Add(new GateDocument { Key = 9, Type = GateType.SignalTarget, Id = 0 }));
+            yield return Case("Signal mit zwei Quellen", p =>
+            {
+                p.Pages[0].Gates.Add(new GateDocument { Key = 9, Type = GateType.SignalSource, Signal = "Licht" });
+                p.Pages[1].Gates.Add(new GateDocument { Key = 9, Type = GateType.SignalSource, Signal = "licht" });
+            });
             yield return Case("Typ fehlt", p => p.Pages[0].Gates[0].Type = GateType.None);
             yield return Case("Zeit zu groß", p => p.Pages[0].Gates[2].Time1 = 54001);
             yield return Case("Gatterverweis doppelt", p => p.Pages[0].Gates[1].Key = 0);
@@ -240,6 +249,25 @@ namespace SmaHo_C_IDE.Tests
         public void Unlesbare_Datei_wird_abgelehnt(string json)
         {
             Assert.ThrowsExactly<InvalidDataException>(() => ProjectSerializer.Deserialize(json));
+        }
+
+        [TestMethod]
+        public void Datei_mit_Format_1_wird_gelesen_und_als_aktuelles_Format_gespeichert()
+        {
+            const string json = """
+                { "formatVersion": 1, "settings": { "gridStepMillimeters": 2.5 }, "pages": [ { "title": "Alt", "gates": [
+                    { "key": 0, "type": "DIn", "id": 4, "x": 0, "y": 0 },
+                    { "key": 1, "type": "DelayOn", "id": 2, "x": 200, "y": 20, "time1": 15 } ],
+                  "nets": [ { "segments": [ { "from": { "gate": 0, "pin": 0 }, "to": { "gate": 1, "pin": 0 }, "points": "80,40 200,40" } ] } ] } ] }
+                """;
+            var editor = CreateEditor();
+
+            editor.LoadProject(ProjectSerializer.Deserialize(json));
+
+            var project = editor.ExportProject();
+            Assert.AreEqual(ProjectDocument.CurrentFormatVersion, project.FormatVersion);
+            CollectionAssert.AreEqual(new int?[] { 4, 2 }, project.Pages[0].Gates.Select(g => g.Id).ToList());
+            Assert.HasCount(1, project.Pages[0].Nets);
         }
 
         [TestMethod]

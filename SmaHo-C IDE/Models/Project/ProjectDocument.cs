@@ -12,8 +12,9 @@ namespace SmaHo_C_IDE.Models.Project
         /// <summary>
         /// Bei jeder Erweiterung des Formats erhöhen: Ältere Programmversionen lehnen die Datei dann ab,
         /// statt unbekannte Angaben beim Speichern stillschweigend zu verlieren.
+        /// Version 2: Signal-Flaggen (<see cref="GateDocument.Signal"/>, Gatter ohne ID).
         /// </summary>
-        public const int CurrentFormatVersion = 1;
+        public const int CurrentFormatVersion = 2;
 
         public int FormatVersion { get; set; } = CurrentFormatVersion;
         public ProjectSettings Settings { get; set; } = new();
@@ -50,8 +51,8 @@ namespace SmaHo_C_IDE.Models.Project
 
         public GateType Type { get; set; }
 
-        /// <summary>ID auf dem Controller, eindeutig je ID-Pool (siehe <see cref="IdManager"/>).</summary>
-        public int Id { get; set; }
+        /// <summary>ID auf dem Controller, eindeutig je ID-Pool (siehe <see cref="IdManager"/>). Fehlt nur bei Signal-Flaggen.</summary>
+        public int? Id { get; set; }
 
         public double X { get; set; }
         public double Y { get; set; }
@@ -61,6 +62,12 @@ namespace SmaHo_C_IDE.Models.Project
 
         /// <summary>Nur Verzögerungsglieder mit zweiter Zeit, in 100 ms.</summary>
         public ushort? Time2 { get; set; }
+
+        /// <summary>
+        /// Nur Signal-Flaggen: Name, der eine Quelle mit ihren Zielen auf beliebigen Seiten verbindet.
+        /// Fehlt, solange noch kein Name vergeben ist.
+        /// </summary>
+        public string? Signal { get; set; }
     }
 
     public class NetDocument

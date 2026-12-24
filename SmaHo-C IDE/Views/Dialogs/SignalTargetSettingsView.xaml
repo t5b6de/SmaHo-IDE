@@ -1,0 +1,28 @@
+<UserControl x:Class="SmaHo_C_IDE.Views.Dialogs.SignalTargetSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:settings="clr-namespace:SmaHo_C_IDE.ViewModels.Settings"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=settings:SignalTargetSettingsViewModel}">
+    <StackPanel Width="340">
+        <TextBlock Text="{Binding Hint}" TextWrapping="Wrap" Margin="0,0,0,8" />
+        <ListBox x:Name="SignalList" Height="180"
+                 HorizontalContentAlignment="Stretch"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 TextSearch.TextPath="Name"
+                 ItemsSource="{Binding Signals}"
+                 SelectedItem="{Binding SelectedSignal}">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <DockPanel ToolTip="{Binding Name}">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding PageLabel, StringFormat='Seite {0}'}"
+                                   Opacity="0.65" MaxWidth="150" TextTrimming="CharacterEllipsis" Margin="12,0,0,0" />
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </StackPanel>
+</UserControl>

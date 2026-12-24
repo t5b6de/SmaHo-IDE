@@ -44,15 +44,15 @@
 - **Disconnecting & Splitting (`RemoveSegment` & `RemoveGate`)**:
   - Removing a wire segment or deleting a gate runs `MultiPolylineConnector.PruneJunctions()` (removes degree-0/1 stubs and merges degree-2 pass-through junctions back into a single segment) and `ExtractConnectedComponents()` (BFS).
   - If disconnected into 2+ components, splits cleanly into separate `MultiPolylineConnector` nets (updating driven/undriven styles automatically).
-- **Cycle Detection & Logical Edges (`RebuildOwnershipAndGraphState`)**:
+- **Cycle Detection & Logical Edges (`RebuildOwnershipAndConnections`, `UpdateFeedback`)**:
   - Derives `GateConnectionModel` entries (`DriverPin -> InputPin`) for all driven nets.
-  - Builds the page's directed gate adjacency graph and runs BFS (`IsReachable`) to detect feedback loops (e.g., `NOT` self-oscillation or multi-gate cycles). Feedback is **allowed with warning** (amber wire style + status bar warning).
+  - `Application/GateGraph.cs` holds the directed gate graph of the **whole project** (all nets plus source -> target of each cross-page signal) and runs a BFS (`ClosesCycle`) to detect feedback loops (e.g., `NOT` self-oscillation or multi-gate cycles). Feedback is **allowed with warning** (amber wire style + status bar warning).
+  - `SchematicEditor` calls `UpdateFeedback` for all pages after every change, because a loop can run through several pages. Naming a flag can close a loop without a new wire; the settings handler then shows the warning.
   - Gates with `Model.IsSequential` (RS-/T-FF, `Delay*`, MDS) break the cycle: nets driven by them are never flagged and the BFS does not continue through them. Only purely combinational loops are reported.
   - The warning is a drawing aid, not an approval: the firmware is event-driven, and a loop that toggles on every pass blocks its logic permanently. The compiler must reject flagged nets (`../SmahoC-Firmware/docs/eeprom-speicherlayout.md` §6).
 
 ---
 
 ## 2. Open Future Extensions (Not Yet Implemented)
-- **Cross-page signal nets**: Connecting signals across `EditorPage` tabs via named virtual gates / property dialogs (currently each `EditorPage` owns its own `NetGraphManager`).
 - **Line collision avoidance / A* routing**: `OrthogonalRouter` only avoids overlapping other wires; it does not route around gate bodies. Re-routing after gate moves can still produce overlaps (no global re-check).
 - **Crossing markers (planned)**: Draw a small semicircle ("hop") where wires of different nets cross, so crossings are not mistaken for connections. Hook point: after any `NetSegment.Points` change, compute perpendicular leg intersections against other nets' legs (excluding endpoints/junctions) and render the hop on one of the two wires (e.g. the horizontal one).

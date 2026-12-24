@@ -19,13 +19,15 @@ namespace SmaHo_C_IDE.Application
     }
 
     /// <summary>
-    /// Verwaltet alle elektrischen Netze und den gerichteten Gatter-Graphen einer Zeichenseite (<see cref="EditorPage"/>).
-    /// Unterstützt das Zusammenführen und Trennen von Teilnetzen, Verzweigungen sowie Zyklus-Prüfung (BFS).
+    /// Verwaltet alle elektrischen Netze einer Zeichenseite (<see cref="EditorPage"/>).
+    /// Unterstützt das Zusammenführen und Trennen von Teilnetzen, Verzweigungen sowie die Zyklus-Prüfung
+    /// anhand des projektweiten <see cref="GateGraph"/>.
     /// </summary>
     public class NetGraphManager
     {
         private readonly Canvas _canvas;
         private readonly DrawingGrid _grid;
+        private readonly Func<GateGraph> _getProjectGraph;
         private readonly List<MultiPolylineConnector> _nets = [];
         private readonly Dictionary<(LogicGateBaseViewModel Gate, int AnchorIndex), MultiPolylineConnector> _pinOwnership = [];
 
@@ -35,10 +37,11 @@ namespace SmaHo_C_IDE.Application
 
         private (MultiPolylineConnector Net, NetSegment Segment)? _highlightedSegment;
 
-        public NetGraphManager(Canvas canvas, DrawingGrid grid)
+        public NetGraphManager(Canvas canvas, DrawingGrid grid, Func<GateGraph> getProjectGraph)
         {
             _canvas = canvas;
             _grid = grid;
+            _getProjectGraph = getProjectGraph;
         }
 
         public bool CanConnect(
@@ -151,7 +154,7 @@ namespace SmaHo_C_IDE.Application
             }
 
             AddRoutedSegment(targetNet, nodeA, nodeB, manualRoute);
-            RebuildOwnershipAndGraphState();
+            RebuildOwnershipAndConnections();
 
             if (hasFeedbackWarning)
             {
@@ -180,7 +183,7 @@ namespace SmaHo_C_IDE.Application
             ClearSegmentHighlight();
             net.RemoveSegment(segment);
             FinalizeNetAfterRemoval(net);
-            RebuildOwnershipAndGraphState();
+            RebuildOwnershipAndConnections();
         }
 
         /// <summary>
@@ -208,7 +211,7 @@ namespace SmaHo_C_IDE.Application
                 FinalizeNetAfterRemoval(net);
             }
 
-            RebuildOwnershipAndGraphState();
+            RebuildOwnershipAndConnections();
         }
 
         /// <summary>Beschreibt alle Netze für das Projektmodell.</summary>
@@ -257,7 +260,7 @@ namespace SmaHo_C_IDE.Application
             foreach (var document in documents)
                 _nets.Add(ImportNet(document, gates, usedPins));
 
-            RebuildOwnershipAndGraphState();
+            RebuildOwnershipAndConnections();
         }
 
         private MultiPolylineConnector ImportNet(
@@ -738,12 +741,10 @@ namespace SmaHo_C_IDE.Application
             }
         }
 
-        private void RebuildOwnershipAndGraphState()
+        private void RebuildOwnershipAndConnections()
         {
             _pinOwnership.Clear();
             LogicalConnections.Clear();
-
-            var directedAdj = new Dictionary<LogicGateBaseViewModel, HashSet<LogicGateBaseViewModel>>();
 
             foreach (var net in _nets)
             {
@@ -754,15 +755,8 @@ namespace SmaHo_C_IDE.Application
 
                 if (net.DriverPin is { } driver)
                 {
-                    if (!directedAdj.TryGetValue(driver.Gate, out var targets))
-                    {
-                        targets = [];
-                        directedAdj[driver.Gate] = targets;
-                    }
-
                     foreach (var input in net.InputPins)
                     {
-                        targets.Add(input.Gate);
                         LogicalConnections.Add(new GateConnectionModel
                         {
                             FromGateId = driver.Gate.Model.Id,
@@ -773,27 +767,35 @@ namespace SmaHo_C_IDE.Application
                     }
                 }
             }
+        }
 
-            int cycleCount = 0;
+        /// <summary>Trägt die Verbindungen dieser Seite in den projektweiten Graphen ein.</summary>
+        public void AddConnectionsTo(GateGraph graph)
+        {
             foreach (var net in _nets)
             {
-                bool hasCycle = false;
-                // Rückkopplungen über Speicherglieder (FF, Verzögerung, MDS) sind unkritisch.
-                if (net.DriverPin is { } driver && !driver.Gate.Model.IsSequential)
-                {
-                    hasCycle = net.InputPins.Any(inp =>
-                        ReferenceEquals(inp.Gate, driver.Gate) ||
-                        IsReachable(directedAdj, inp.Gate, driver.Gate));
-                }
+                if (net.DriverPin is not { } driver)
+                    continue;
 
-                net.HasFeedbackCycle = hasCycle;
-                if (hasCycle)
-                    cycleCount++;
+                foreach (var input in net.InputPins)
+                    graph.Add(driver.Gate, input.Gate);
+            }
+        }
 
+        /// <summary>
+        /// Kennzeichnet Netze mit Rückkopplung. Muss nach jeder Änderung für alle Seiten laufen,
+        /// da sich eine Schleife über Signal-Flaggen auf andere Seiten erstrecken kann.
+        /// </summary>
+        public void UpdateFeedback(GateGraph projectGraph)
+        {
+            foreach (var net in _nets)
+            {
+                net.HasFeedbackCycle = net.DriverPin is { } driver
+                    && projectGraph.ClosesCycle(driver.Gate, net.InputPins.Select(p => p.Gate));
                 net.UpdateVisualStyle();
             }
 
-            FeedbackCycleNetCount = cycleCount;
+            FeedbackCycleNetCount = _nets.Count(n => n.HasFeedbackCycle);
         }
 
         private bool WouldCreateCycle(
@@ -813,65 +815,7 @@ namespace SmaHo_C_IDE.Application
             if (inputGates.Count == 0)
                 return false;
 
-            if (inputGates.Contains(driverGate))
-                return true;
-
-            var adj = BuildCurrentDirectedAdjacency();
-            return inputGates.Any(inpGate => IsReachable(adj, inpGate, driverGate));
-        }
-
-        private Dictionary<LogicGateBaseViewModel, HashSet<LogicGateBaseViewModel>> BuildCurrentDirectedAdjacency()
-        {
-            var adj = new Dictionary<LogicGateBaseViewModel, HashSet<LogicGateBaseViewModel>>();
-            foreach (var net in _nets)
-            {
-                if (net.DriverPin is not { } driver)
-                    continue;
-
-                if (!adj.TryGetValue(driver.Gate, out var targets))
-                {
-                    targets = [];
-                    adj[driver.Gate] = targets;
-                }
-
-                foreach (var inp in net.InputPins)
-                    targets.Add(inp.Gate);
-            }
-
-            return adj;
-        }
-
-        private static bool IsReachable(
-            Dictionary<LogicGateBaseViewModel, HashSet<LogicGateBaseViewModel>> adj,
-            LogicGateBaseViewModel start,
-            LogicGateBaseViewModel target)
-        {
-            var visited = new HashSet<LogicGateBaseViewModel> { start };
-            var queue = new Queue<LogicGateBaseViewModel>();
-            queue.Enqueue(start);
-
-            while (queue.Count > 0)
-            {
-                var current = queue.Dequeue();
-
-                // Speicherglieder entkoppeln Ein- und Ausgang: Pfade über sie bilden keine kombinatorische Schleife.
-                if (current.Model.IsSequential)
-                    continue;
-
-                if (!adj.TryGetValue(current, out var neighbors))
-                    continue;
-
-                foreach (var next in neighbors)
-                {
-                    if (ReferenceEquals(next, target))
-                        return true;
-
-                    if (visited.Add(next))
-                        queue.Enqueue(next);
-                }
-            }
-
-            return false;
+            return _getProjectGraph().ClosesCycle(driverGate, inputGates);
         }
 
         private MultiPolylineConnector? ResolveNet(PreConnectedEndpoint ep)

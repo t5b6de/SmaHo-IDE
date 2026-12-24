@@ -23,6 +23,9 @@ namespace SmaHo_C_IDE.Helper
 
         public (LogicGateBaseModel, LogicGateBaseControl) CreateGate(GateType gt)
         {
+            if (SignalFlagModel.IsSignalType(gt))
+                return CreateWithReservedId(gt, LogicGateBaseModel.PlaceholderId);
+
             int nextGateId = _IdMgr.GetId(-1, gt);
             if (nextGateId < 0)
                 throw new InvalidOperationException($"Keine freie ID mehr für {GateTypeInfo.GetDisplayName(gt)} – Kapazität des Controllers erreicht.");
@@ -38,10 +41,20 @@ namespace SmaHo_C_IDE.Helper
                 throw new InvalidDataException("Gatter ohne Typ in der Projektdatei.");
 
             string name = GateTypeInfo.GetDisplayName(document.Type);
-            if (document.Id < 0 || _IdMgr.GetId(document.Id, document.Type) < 0)
-                throw new InvalidDataException($"{name}: ID {document.Id} ist ungültig oder doppelt vergeben.");
+            int id = LogicGateBaseModel.PlaceholderId;
+            if (SignalFlagModel.IsSignalType(document.Type))
+            {
+                if (document.Id != null)
+                    throw new InvalidDataException($"{name}: Signal-Flaggen haben keine ID.");
+            }
+            else
+            {
+                id = document.Id ?? throw new InvalidDataException($"{name}: ID fehlt.");
+                if (id < 0 || _IdMgr.GetId(id, document.Type) < 0)
+                    throw new InvalidDataException($"{name}: ID {id} ist ungültig oder doppelt vergeben.");
+            }
 
-            var (model, control) = CreateWithReservedId(document.Type, document.Id);
+            var (model, control) = CreateWithReservedId(document.Type, id);
             try
             {
                 model.ReadSettings(document);
@@ -95,6 +108,7 @@ namespace SmaHo_C_IDE.Helper
 
                 // Sonderfunktionen
                 GateType.Mds when vm is MdsGateViewModel mds => new MdsGateControl(mds),
+                _ when vm is SignalFlagViewModel signal => new SignalFlagControl(signal),
                 _ when vm is DelayGateViewModel delay => new DelayGateControl(delay),
 
                 _ => throw new NotImplementedException($"Gate control for {gt} is not implemented yet."),
@@ -141,6 +155,10 @@ namespace SmaHo_C_IDE.Helper
                 case GateType.DelayStairLight:
                     return new DelayGateViewModel(new DelayGateModel(id, gt));
 
+                case GateType.SignalSource:
+                case GateType.SignalTarget:
+                    return new SignalFlagViewModel(new SignalFlagModel(gt));
+
                 default:
                     throw new NotImplementedException();
             }
@@ -150,13 +168,13 @@ namespace SmaHo_C_IDE.Helper
         /// <exception cref="InvalidDataException">ID bereits vergeben.</exception>
         public void ReserveId(LogicGateBaseModel gate)
         {
-            if (_IdMgr.GetId(gate.Id, gate.GateType) < 0)
+            if (gate.HasControllerId && _IdMgr.GetId(gate.Id, gate.GateType) < 0)
                 throw new InvalidDataException($"{GateTypeInfo.GetDisplayName(gate.GateType)}: ID {gate.Id} ist doppelt vergeben.");
         }
 
         public void FreeId(LogicGateBaseModel gate)
         {
-            if (!_IdMgr.FreeId(gate.Id, gate.GateType))
+            if (gate.HasControllerId && !_IdMgr.FreeId(gate.Id, gate.GateType))
                 throw new InvalidOperationException("double free or invalid id/type combination");
         }
     }

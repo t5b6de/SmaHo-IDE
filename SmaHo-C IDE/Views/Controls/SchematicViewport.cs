@@ -41,6 +41,7 @@ namespace SmaHo_C_IDE.Views.Controls
         private Point _panStartOrigin;
         private bool _extentUpdatePending;
         private bool _fitWhenShown;
+        private Point? _pendingCenter;
 
         public Canvas Canvas { get; }
         public Border Surface { get; }
@@ -83,7 +84,12 @@ namespace SmaHo_C_IDE.Views.Controls
             Children.Add(_horizontalBar);
             Children.Add(_verticalBar);
 
-            Surface.SizeChanged += (_, _) => SetView(Zoom, _origin);
+            Surface.SizeChanged += (_, _) =>
+            {
+                SetView(Zoom, _origin);
+                SchedulePendingView();
+            };
+            Loaded += (_, _) => SchedulePendingView();
             Surface.MouseWheel += OnSurfaceMouseWheel;
             Surface.PreviewMouseDown += OnSurfacePreviewMouseDown;
             Surface.PreviewMouseMove += OnSurfacePreviewMouseMove;
@@ -143,13 +149,49 @@ namespace SmaHo_C_IDE.Views.Controls
         public void ZoomToFitWhenShown()
         {
             _fitWhenShown = true;
-            Loaded += OnFirstLoaded;
+            SchedulePendingView();
+        }
 
-            void OnFirstLoaded(object sender, RoutedEventArgs e)
+        /// <summary>
+        /// Rückt eine Stelle in die Mitte. Ist die Zeichenfläche noch nicht sichtbar (Seitenwechsel), geschieht das
+        /// nach dem Anzeigen und nach einem dann noch ausstehenden Einpassen.
+        /// </summary>
+        public void CenterOnWhenShown(Point center)
+        {
+            _pendingCenter = center;
+            if (IsShown)
+                ApplyPendingView();
+            else
+                SchedulePendingView();
+        }
+
+        /// <summary>WPF meldet Loaded auch für Seiten hinter einem anderen Reiter; diese haben noch keine Größe.</summary>
+        private bool IsShown => IsLoaded && Surface.ActualWidth > 0 && Surface.ActualHeight > 0;
+
+        private void SchedulePendingView()
+        {
+            // Erst nach dem Layout, vorher ist der Umfang des Inhalts unbekannt
+            if (_fitWhenShown || _pendingCenter != null)
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, ApplyPendingView);
+        }
+
+        private void ApplyPendingView()
+        {
+            if (!IsShown)
+                return;
+
+            if (_fitWhenShown)
             {
-                Loaded -= OnFirstLoaded;
                 _fitWhenShown = false;
-                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, ZoomToFit);
+                ZoomToFit();
+            }
+
+            if (_pendingCenter is Point center)
+            {
+                _pendingCenter = null;
+                SetView(Zoom, new Point(
+                    center.X - Surface.ActualWidth / Zoom / 2,
+                    center.Y - Surface.ActualHeight / Zoom / 2));
             }
         }
 
@@ -181,6 +223,7 @@ namespace SmaHo_C_IDE.Views.Controls
         private void ZoomAt(Point screen, double zoom)
         {
             zoom = Math.Clamp(zoom, MinZoom, MaxZoom);
+            _fitWhenShown = false; // ein ausdrücklich gewählter Zoom hat Vorrang
 
             // Der Punkt unter dem Mauszeiger bleibt stehen
             SetView(zoom, new Point(

@@ -59,8 +59,20 @@
 
         <!-- Statusleiste -->
         <StatusBar DockPanel.Dock="Bottom" Background="#F3F3F3" BorderBrush="#D0D0D0" BorderThickness="0,1,0,0">
+            <!-- Rechts zuerst: Bei Platzmangel wird die Meldung gekürzt, nicht die Anzeigen -->
+            <StatusBarItem DockPanel.Dock="Right">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding PageStatsText}" Foreground="#555555" Margin="0,0,6,0"
+                               ToolTip="Zahlen der aktuellen Seite. Offene Signale: Signal-Eingänge ohne Quelle im gesamten Projekt" />
+                    <TextBlock Text="{Binding GridText}" Foreground="#555555" Margin="6,0"
+                               ToolTip="Umstellen über Menü Ansicht &gt; Raster" />
+                    <TextBlock Text="{Binding ZoomText}" Foreground="#555555" Margin="6,0" MinWidth="75"
+                               ToolTip="Mausrad: Zoom&#x0a;Umschalt+Mausrad: senkrecht scrollen&#x0a;Zweites Mausrad oder Strg+Umschalt+Mausrad: waagerecht scrollen&#x0a;Mausrad gedrückt ziehen: Ausschnitt verschieben" />
+                </StackPanel>
+            </StatusBarItem>
             <StatusBarItem>
-                <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold">
+                <TextBlock Text="{Binding StatusText}" FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusText}">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
                             <Setter Property="Foreground" Value="#222222"/>
@@ -75,15 +87,6 @@
                         </Style>
                     </TextBlock.Style>
                 </TextBlock>
-            </StatusBarItem>
-            <StatusBarItem HorizontalAlignment="Right">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="{Binding PageStatsText}" Foreground="#555555" Margin="0,0,6,0" />
-                    <TextBlock Text="{Binding GridText}" Foreground="#555555" Margin="6,0"
-                               ToolTip="Umstellen über Menü Ansicht &gt; Raster" />
-                    <TextBlock Text="{Binding ZoomText}" Foreground="#555555" Margin="6,0" MinWidth="75"
-                               ToolTip="Mausrad: Zoom&#x0a;Umschalt+Mausrad: senkrecht scrollen&#x0a;Zweites Mausrad oder Strg+Umschalt+Mausrad: waagerecht scrollen&#x0a;Mausrad gedrückt ziehen: Ausschnitt verschieben" />
-                </StackPanel>
             </StatusBarItem>
         </StatusBar>
 
@@ -137,6 +140,9 @@
                             <MenuItem Header="Treppenlicht" Click="AddGate" Tag="{x:Static models:GateType.DelayStairLight}"/>
                         </MenuItem>
                         <MenuItem Header="Modus-Schalter (MDS, Hand/Auto)" Click="AddGate" Tag="{x:Static models:GateType.Mds}"/>
+                        <Separator/>
+                        <MenuItem Header="Signal-Ausgang (Signal für andere Seiten bereitstellen)" Click="AddGate" Tag="{x:Static models:GateType.SignalSource}"/>
+                        <MenuItem Header="Signal-Eingang (Signal einer anderen Seite abgreifen)" Click="AddGate" Tag="{x:Static models:GateType.SignalTarget}"/>
                     </ContextMenu>
                 </ToggleButton.ContextMenu>
                 <Viewbox Stretch="Uniform">

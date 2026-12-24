@@ -238,7 +238,6 @@ namespace SmaHo_C_IDE.Tests
         public void Undo_wechselt_zur_geaenderten_Seite_und_behaelt_Reiter_Ausschnitt_und_andere_Seiten()
         {
             LoadSample();
-            Viewport.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent)); // sonst steht noch das Einpassen beim ersten Anzeigen aus
             DeleteGate(1);
             Viewport.ZoomToCenter(2.0);
             var firstTab = _tabs.Items[0];

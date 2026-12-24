@@ -29,6 +29,8 @@ namespace SmaHo_C_IDE.Helper
             GateType.DelayPulse => "Wischrelais (Impuls)",
             GateType.DelayTriggerPulse => "Flankengetriggertes Wischrelais",
             GateType.DelayStairLight => "Treppenlicht",
+            GateType.SignalSource => "Signal-Ausgang",
+            GateType.SignalTarget => "Signal-Eingang",
             _ => type.ToString(),
         };
     }

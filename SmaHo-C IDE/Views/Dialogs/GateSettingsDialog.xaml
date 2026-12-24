@@ -14,6 +14,12 @@
         <DataTemplate DataType="{x:Type settings:DelayGateSettingsViewModel}">
             <dialogs:DelayGateSettingsView />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type settings:SignalSourceSettingsViewModel}">
+            <dialogs:SignalSourceSettingsView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type settings:SignalTargetSettingsViewModel}">
+            <dialogs:SignalTargetSettingsView />
+        </DataTemplate>
     </Window.Resources>
 
     <DockPanel Margin="12">

@@ -36,5 +36,9 @@ namespace SmaHo_C_IDE.Models
         DelayPulse,
         DelayTriggerPulse,
         DelayStairLight,
+
+        // Signal-Flaggen: reine IDE-Funktion ohne Controller-ID, der Compiler löst sie auf
+        SignalSource,
+        SignalTarget,
     }
 }

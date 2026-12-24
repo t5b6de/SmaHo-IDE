@@ -14,6 +14,9 @@ namespace SmaHo_C_IDE.Models
 
         public GateType GateType { get; private set; }
 
+        /// <summary>False bei Elementen, die nur in der IDE existieren und keinen Platz im ID-Pool belegen.</summary>
+        public virtual bool HasControllerId => true;
+
         /// <summary>
         /// True, wenn das Gatter ein Speicher-/Zeitverhalten hat (Flipflop, Verzögerungsglied, MDS).
         /// Rückkopplungen über solche Gatter sind in der Firmware unkritisch und werden

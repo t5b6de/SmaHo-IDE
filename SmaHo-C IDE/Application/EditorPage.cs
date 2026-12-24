@@ -6,6 +6,7 @@ using SmaHo_C_IDE.Models.Routing;
 using SmaHo_C_IDE.Services;
 using SmaHo_C_IDE.ViewModels;
 using SmaHo_C_IDE.ViewModels.Routing;
+using SmaHo_C_IDE.ViewModels.Settings;
 using SmaHo_C_IDE.Views.Controls;
 using SmaHo_C_IDE.Views.Controls.Routing;
 using SmaHo_C_IDE.Views.Dialogs;
@@ -16,6 +17,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 
 namespace SmaHo_C_IDE.Application
@@ -51,6 +53,9 @@ namespace SmaHo_C_IDE.Application
 
         /// <summary>Ein Verschieben wurde abgebrochen; der letzte gemeldete Stand der Seite ist wiederherzustellen.</summary>
         public event Action? RevertRequested;
+
+        /// <summary>Zur Gegenstelle einer Signal-Flagge auf dieser oder einer anderen Seite springen.</summary>
+        public event Action<SignalLocation>? JumpRequested;
 
         private readonly ObservableCollection<LogicGateBaseViewModel> _gateViewModels = [];
         private readonly NetGraphManager _netManager;
@@ -107,6 +112,7 @@ namespace SmaHo_C_IDE.Application
         public double Zoom => _viewport.Zoom;
         public SchematicViewport Viewport => _viewport;
         public IEnumerable<LogicGateBaseModel> GateModels => _gateViewModels.Select(g => g.Model);
+        public IEnumerable<SignalFlagViewModel> SignalFlags => _gateViewModels.OfType<SignalFlagViewModel>();
         private LogicGateBaseControl? DraggedGate => _canvas.Children.OfType<LogicGateBaseControl>().FirstOrDefault(c => c.IsDragging);
 
         public IReadOnlyList<GateConnectionModel> LogicalConnections => _netManager.LogicalConnections;
@@ -115,14 +121,14 @@ namespace SmaHo_C_IDE.Application
         public int UndrivenNetCount => _netManager.Nets.Count(n => !n.IsDriven);
         public int FeedbackNetCount => _netManager.FeedbackCycleNetCount;
 
-        public EditorPage(int id, SchematicViewport viewport, DrawingGrid grid)
+        public EditorPage(int id, SchematicViewport viewport, DrawingGrid grid, Func<GateGraph> getProjectGraph)
         {
             _viewport = viewport;
             _canvas = viewport.Canvas;
             _surface = viewport.Surface;
             Id = id;
             EditState = new EditState(grid);
-            _netManager = new NetGraphManager(_canvas, grid);
+            _netManager = new NetGraphManager(_canvas, grid, getProjectGraph);
 
             _surface.MouseLeftButtonDown += CanvasOnMouseDown;
             _surface.MouseMove += CanvasOnMouseMove;
@@ -460,7 +466,11 @@ namespace SmaHo_C_IDE.Application
             _lastPlacedGatePos = pos;
             GraphChanged?.Invoke();
             ChangeCompleted?.Invoke("Gatter platziert");
-            StatusChanged?.Invoke("Gatter platziert.", StatusSeverity.Info);
+            StatusChanged?.Invoke(
+                control.ViewModel is SignalFlagViewModel flag
+                    ? $"{GateTypeInfo.GetDisplayName(flag.Model.GateType)} platziert – im Auswahlmodus per Doppelklick {(flag.IsSource ? "benennen" : "das Signal wählen")}."
+                    : "Gatter platziert.",
+                StatusSeverity.Info);
         }
 
         private void AddGateControl(LogicGateBaseControl control)
@@ -469,6 +479,8 @@ namespace SmaHo_C_IDE.Application
             control.DeletionRequested += GateDeletionHandler;
             control.SettingsRequested += GateSettingsHandler;
             control.MoveCompleted += GateMovedHandler;
+            if (control is SignalFlagControl flag)
+                flag.JumpRequested += SignalJumpHandler;
 
             _gateViewModels.Add(control.ViewModel);
             _canvas.Children.Add(control);
@@ -502,7 +514,7 @@ namespace SmaHo_C_IDE.Application
                 {
                     Key = key,
                     Type = gate.Model.GateType,
-                    Id = gate.Model.Id,
+                    Id = gate.Model.HasControllerId ? gate.Model.Id : null,
                     X = gate.CurrentPosition.X,
                     Y = gate.CurrentPosition.Y
                 };
@@ -533,6 +545,27 @@ namespace SmaHo_C_IDE.Application
             }
 
             _netManager.Import(page.Nets, gates);
+        }
+
+        public void AddConnectionsTo(GateGraph graph) => _netManager.AddConnectionsTo(graph);
+
+        public void UpdateFeedback(GateGraph projectGraph) => _netManager.UpdateFeedback(projectGraph);
+
+        /// <summary>Rückt ein Gatter in die Bildmitte und lässt es kurz blinken.</summary>
+        public void ShowGate(LogicGateBaseViewModel gate)
+        {
+            var control = _canvas.Children.OfType<LogicGateBaseControl>().FirstOrDefault(c => ReferenceEquals(c.ViewModel, gate));
+            if (control == null)
+                return;
+
+            EditState.ClickedGate = null;
+            _viewport.CenterOnWhenShown(gate.CurrentPosition + new Vector(control.Width / 2, control.Height / 2));
+            control.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(1.0, 0.25, TimeSpan.FromMilliseconds(200))
+            {
+                AutoReverse = true,
+                RepeatBehavior = new RepeatBehavior(3),
+                FillBehavior = FillBehavior.Stop
+            });
         }
 
         private void CenterGateAt(LogicGateBaseControl control, Point pos)
@@ -890,13 +923,30 @@ namespace SmaHo_C_IDE.Application
 
         private void GateSettingsHandler(LogicGateBaseControl sender, LogicGateBaseViewModel viewModel)
         {
-            if (GateSettingsDialog.ShowFor(viewModel, Window.GetWindow(_canvas)))
-            {
-                GraphChanged?.Invoke();
-                ChangeCompleted?.Invoke("Gattereinstellungen geändert");
-                StatusChanged?.Invoke("Gattereinstellungen übernommen.", StatusSeverity.Info);
-            }
+            var settings = viewModel.CreateSettingsViewModel();
+            if (settings != null && GateSettingsDialog.ShowFor(settings, Window.GetWindow(_canvas)))
+                ApplyGateSettings(viewModel, settings);
         }
+
+        /// <summary>Übernimmt geprüfte Einstellungen; ein umbenanntes Signal ändert dabei auch Ziele auf anderen Seiten.</summary>
+        internal void ApplyGateSettings(LogicGateBaseViewModel viewModel, GateSettingsViewModelBase settings)
+        {
+            int feedbackNets = FeedbackNetCount;
+            settings.Apply();
+            viewModel.NotifySettingsApplied();
+            GraphChanged?.Invoke();
+            ChangeCompleted?.Invoke("Gattereinstellungen geändert");
+
+            // Ein Signalname kann eine Schleife schließen, ohne dass eine Leitung gezeichnet wird
+            if (FeedbackNetCount > feedbackNets)
+                StatusChanged?.Invoke(
+                    "Übernommen (Warnung: Rückkopplung ohne Speicherglied über dieses Signal – kann die Logik des Controllers blockieren).",
+                    StatusSeverity.Warning);
+            else
+                StatusChanged?.Invoke("Gattereinstellungen übernommen.", StatusSeverity.Info);
+        }
+
+        private void SignalJumpHandler(SignalLocation location) => JumpRequested?.Invoke(location);
 
         private void GateMovedHandler() => ChangeCompleted?.Invoke(cGateMoved);
 
@@ -905,10 +955,25 @@ namespace SmaHo_C_IDE.Application
             sender.DeletionRequested -= GateDeletionHandler;
             sender.SettingsRequested -= GateSettingsHandler;
             sender.MoveCompleted -= GateMovedHandler;
+            if (sender is SignalFlagControl flagControl)
+                flagControl.JumpRequested -= SignalJumpHandler;
+
+            var orphanedTargets = viewModel is SignalFlagViewModel { IsSource: true } flag ? flag.Counterparts : [];
             _canvas.Children.Remove(sender);
             _gateViewModels.Remove(viewModel);
             ChangeCompleted?.Invoke("Gatter gelöscht");
-            StatusChanged?.Invoke("Gatter gelöscht.", StatusSeverity.Info);
+
+            if (orphanedTargets.Count > 0)
+            {
+                string pages = string.Join(", ", orphanedTargets.Select(l => l.PageLabel).Distinct());
+                StatusChanged?.Invoke(
+                    $"Gatter gelöscht. Das Signal \"{orphanedTargets[0].Flag.SignalName}\" hat keine Quelle mehr, betroffen: Seite {pages}.",
+                    StatusSeverity.Warning);
+            }
+            else
+            {
+                StatusChanged?.Invoke("Gatter gelöscht.", StatusSeverity.Info);
+            }
         }
     }
 }

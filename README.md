@@ -33,6 +33,8 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
     | Flipflops | RS-Flipflop (Selbsthaltung), T-Flipflop (Stromstoßrelais) | `B` |
     | Zeitfunktionen | Einschalt-, Ausschalt-, Ein-/Ausschalt- und speichernde Einschaltverzögerung, Wischrelais, flankengetriggertes Wischrelais, Treppenlicht | `D` |
     | Modus-Schalter | MDS (Hand/Auto) mit 3 Eingängen und 3 Ausgängen | `M` |
+    | Signal-Flaggen | Signal-Ausgang (Quelle) und Signal-Eingang (beliebig viele Ziele) | Seite der Gegenstelle |
+  - Seitenübergreifende Signale über benannte Signal-Flaggen: Doppelklick benennt die Quelle bzw. wählt das Signal, Klick auf die Seitenangabe springt zur Gegenstelle. Ziele ohne Quelle und Rückkopplungen über mehrere Seiten werden als Warnung angezeigt.
   - Einstellungsdialog für Zeitfunktionen per Doppelklick im `Select`-Modus (0–5400 s, Auflösung 0,1 s); die eingestellte Zeit steht im Gatter.
   - Fehlermeldung, wenn die Kapazität des Controllers für eine Gatterart erschöpft ist.
   - Verschieben von Gattern, Verzweigungspunkten (Lötpunkten mit Fang-Ring) und einzelnen orthogonalen Leitungsteilstücken auf der Zeichenfläche (`Select`-Modus) sowie Löschen von Gattern oder einzelnen Leitungen (`Remove`-Modus mit hervorgehobener Oberlayer-Linie).
@@ -47,7 +49,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 
 ### Noch unvollständig / offene Baustellen
 1. **Grafische Gattersymbole**: Die Gatter zeigen bisher nur Textkürzel; geplant sind gezeichnete Symbole im Stil von LOGO!Soft.
-2. **Weitere Einstellungsdialoge & seitenübergreifende Signale**: Portnummer und Namen der Ein-/Ausgänge sowie Signale über mehrere Tabs hinweg fehlen noch.
+2. **Weitere Einstellungsdialoge**: Portnummer und Namen der Ein-/Ausgänge fehlen noch.
 3. **Undo/Redo, Projektdateien & Controller-Anbindung**: `Strg+Z` / `Strg+Y`, Speichern/Laden sowie Übertragen zum und Lesen vom Controller stehen noch aus. Die zugehörigen Menüeinträge sind noch ohne Funktion.
 4. **Leitungsführung**: Leitungen weichen Gattern nicht aus, und Kreuzungen werden noch nicht besonders gekennzeichnet.
 
@@ -58,7 +60,6 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 - **Vollständige Bearbeitungsfunktionen**:
   - `Strg+Z` (Rückgängig) und `Strg+Y` (Wiederholen) für alle Schaltplan-Aktionen. *(Copy/Paste vorerst nicht vorgesehen.)*
   - **Weitere Eigenschaftsdialoge** (Portnummer und Namen der Ein-/Ausgänge).
-  - **Seitenübergreifende Signale** über benannte virtuelle Gatter / Querverweise (Signal auf Seite A auf einen Bezeichner legen und auf anderen Seiten per Auswahl/Dialog wieder abgreifen).
 - **Projekt-Speicherung**:
   - Speichern und Laden von Projektdateien inkl. Seitenstruktur und Gatter-Positionen.
 - **Controller-Kompilierung & Upload**:
