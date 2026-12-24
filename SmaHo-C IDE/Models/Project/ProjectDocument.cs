@@ -22,8 +22,11 @@ namespace SmaHo_C_IDE.Models.Project
         public static ProjectDocument CreateEmpty(ProjectSettings? settings = null) => new()
         {
             Settings = settings ?? new ProjectSettings(),
-            Pages = [new PageDocument { Title = "Seite 1" }]
+            Pages = [new PageDocument { Title = GetNewPageTitle(0) }]
         };
+
+        /// <summary>Name einer neuen Seite. Namen müssen nicht eindeutig sein und taugen daher nicht als Verweis.</summary>
+        public static string GetNewPageTitle(int existingPageCount) => $"Neuer Schaltplan {existingPageCount + 1}";
     }
 
     /// <summary>Einstellungen, die im Projekt gespeichert werden. Die Startwerte gelten für neue Projekte.</summary>

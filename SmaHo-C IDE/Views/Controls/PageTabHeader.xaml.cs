@@ -1,0 +1,129 @@
+﻿using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+
+namespace SmaHo_C_IDE.Views.Controls
+{
+    /// <summary>
+    /// Beschriftung eines Seiten-Reiters, per Doppelklick umbenennbar. Enter übernimmt, Esc bricht ab;
+    /// beim Verlassen des Feldes wird ein gültiger Name übernommen, ein leerer verworfen.
+    /// </summary>
+    public partial class PageTabHeader : UserControl
+    {
+        private bool _wasClicked;
+        private Window? _window;
+
+        public event Action? EditStarted;
+
+        /// <summary>Enter wurde bei leerem Namen gedrückt; die Eingabe läuft weiter.</summary>
+        public event Action? EmptyTitleRejected;
+
+        /// <summary>Die Eingabe ist beendet; null = abgebrochen, sonst der neue, nicht leere Name.</summary>
+        public event Action<string?>? EditEnded;
+
+        public bool IsEditing { get; private set; }
+
+        public string Title
+        {
+            get => TitleText.Text;
+            set => TitleText.Text = value;
+        }
+
+        public PageTabHeader(string title)
+        {
+            InitializeComponent();
+            Title = title;
+        }
+
+        public void BeginEdit()
+        {
+            if (IsEditing)
+                return;
+
+            IsEditing = true;
+            TitleBox.Text = Title;
+            TitleText.Visibility = Visibility.Collapsed;
+            TitleBox.Visibility = Visibility.Visible;
+            TitleBox.Focus();
+            TitleBox.SelectAll();
+
+            // Die Zeichenfläche nimmt keinen Tastaturfokus an, ein Klick darauf würde die Eingabe sonst nicht beenden
+            _window = Window.GetWindow(this);
+            if (_window != null)
+                _window.PreviewMouseDown += Window_PreviewMouseDown;
+
+            EditStarted?.Invoke();
+        }
+
+        /// <summary>Beendet die Eingabe von außen: übernimmt einen gültigen Namen und verwirft einen leeren.</summary>
+        public void FinishEdit()
+        {
+            string title = TitleBox.Text.Trim();
+            EndEdit(title.Length == 0 ? null : title);
+        }
+
+        public void CancelEdit() => EndEdit(null);
+
+        private void EndEdit(string? title)
+        {
+            if (!IsEditing)
+                return;
+
+            IsEditing = false;
+            if (_window != null)
+                _window.PreviewMouseDown -= Window_PreviewMouseDown;
+            _window = null;
+
+            // Fokus auf den Reiter zurückgeben, statt ihn mit dem Eingabefeld zu verlieren
+            if (TitleBox.IsKeyboardFocused)
+                (Parent as TabItem)?.Focus();
+
+            TitleBox.Visibility = Visibility.Collapsed;
+            TitleText.Visibility = Visibility.Visible;
+            EditEnded?.Invoke(title);
+        }
+
+        private void OnMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (IsEditing)
+                return;
+
+            // Ein Doppelklick auf "+" trifft mit dem zweiten Klick den gerade erzeugten Reiter und zählt nicht
+            if (e.ClickCount == 1)
+            {
+                _wasClicked = true;
+            }
+            else if (e.ClickCount == 2 && _wasClicked)
+            {
+                BeginEdit();
+                e.Handled = true;
+            }
+        }
+
+        private void TitleBox_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                if (string.IsNullOrWhiteSpace(TitleBox.Text))
+                    EmptyTitleRejected?.Invoke();
+                else
+                    FinishEdit();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Escape)
+            {
+                CancelEdit();
+                e.Handled = true;
+            }
+        }
+
+        private void TitleBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => FinishEdit();
+
+        private void Window_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.OriginalSource is not Visual visual || !IsAncestorOf(visual))
+                FinishEdit();
+        }
+    }
+}

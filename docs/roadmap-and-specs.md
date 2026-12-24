@@ -34,9 +34,7 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 - **Cross-Page Signal Routing (Planned)**:
   - Large schematics are split across multiple `EditorPage` tabs. Instead of drawing wires across tabs, a signal can be assigned to a **named virtual gate / off-page connector** on one page and picked up on other pages via a counterpart gate using a dropdown/property dialog.
   - *Open design detail*: Decide whether cross-page connectors compile away as pure IDE net aliases. The firmware has no flags/markers, and its `VIn`/`VOut` are the interface to the host (set via `VINP_SET`, reported via `VOUT_CHG`), not an internal link from `VOut` to `VIn`.
-- **TODO – Rename pages**:
-  - Every page tab gets its own user-defined name; identical names are allowed, so nothing may use the page title as an identifier (cross-page references included).
-  - New pages are always created as `Neuer Schaltplan {page count + 1}` (currently `Seite n`, set in `SchematicEditor.AddNewPage` and `ProjectDocument.CreateEmpty`). `PageDocument.Title` already stores the name. Renaming must be an undo step.
+- **Rename pages**: done, see `docs/architecture.md` ("Page Names"). Names are not unique, so nothing may use the page title as an identifier (cross-page references included).
 - **TODO – Reorder pages**:
   - Drag and drop of the tabs; the `+` tab always stays last. The order is that of `ProjectDocument.Pages`; reordering must be an undo step.
 - **TODO – Delete pages** (requires cross-page signals):
@@ -73,7 +71,22 @@ The format is no longer pending. Sources of truth in the firmware repo (firmware
   2. Resolve nets: 0 sinks -> `0xFFFF`, 1 sink -> its ID, 2–16 sinks -> list gate, more -> chained lists. No topological sort is needed.
   3. Serialize into a `0xFF`-filled image. Unused `time2` must be 0, otherwise the firmware ignores the delay.
   4. Upload: check `INFO_RES` for version >= 2.1, `ENTER_CFG`, `WRITE_EE` per changed page (compare the `DATA_EE` echo), `CFG_COMMIT`.
-- **Prerequisite in the IDE**: `GateConnectionModel` needs an unambiguous gate reference and pin index first (see AGENTS.md §5).
+- **Compiler input**: `ProjectDocument`, not `SchematicEditor`, `NetGraphManager` or `GateConnectionModel`. This keeps the compiler free of WPF and testable directly with `.smaho` files. `GateConnectionModel` would first need an unambiguous gate reference and pin index (see AGENTS.md §5).
+
+### Splitting the Solution into Libraries (decided, do it with the compiler)
+Everything stays in one project until the compiler is started. Then split only where code has a second user or must stay free of WPF:
+
+| Project | Target | Content | When |
+|---|---|---|---|
+| `SmaHo-C.Core` | `net8.0` | `Models/` (incl. `ProjectDocument`, `ProjectSerializer`), compiler / EEPROM image | First step of the compiler work |
+| `SmaHo-C.Protocol` | `net8.0` | Packets, commands, CRC, TCP; extracted from `SmaHo-C Debugger` | When the IDE gets the upload |
+| `SmaHo-C IDE` | WPF | References `Core` and `Protocol` | – |
+| `SmaHo-C Debugger` | WPF | References `Protocol` | – |
+
+- Add a test project for `Core` without WPF. Keep the existing namespaces when moving `Models/`, so that the move stays small.
+- Router, `NetNode`/`NetSegment`, `EditorPage`, `NetGraphManager`, view models and views stay in the IDE: they use WPF types and have no second user. No separate projects for view models, views or services.
+- **Before the move**: `ProjectSettings.GridStepMillimeters` takes its default from `Helper/DrawingGrid.cs`, which uses the WPF type `Point`. Move the constant into `Core` (`DrawingGrid` then refers to it) and adjust the two doc comments in `ProjectDocument.cs` that reference `DrawingGrid` and `IdManager`.
+- Until then: keep `Models/` free of WPF types and add no further references to other IDE namespaces.
 
 ## 4. Reverse Flow: MCU Download -> Auto-Layout Schematic (Not Implemented)
 - Read EEPROM pages from controller via `READ_EE` (`0x0A`) / `DATA_EE` (`0xAA`): pages 0–21 for the logic, 384–511 for the names. Works outside programming mode.

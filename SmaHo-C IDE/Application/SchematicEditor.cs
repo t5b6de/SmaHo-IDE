@@ -7,6 +7,7 @@ using SmaHo_C_IDE.ViewModels;
 using SmaHo_C_IDE.Views.Controls;
 using System.ComponentModel;
 using System.IO;
+using System.Windows;
 using System.Windows.Controls;
 
 namespace SmaHo_C_IDE.Application
@@ -26,6 +27,7 @@ namespace SmaHo_C_IDE.Application
 
         private DrawingGrid _grid = new();
         private bool _isUpdatingTabs;
+        private PageTabHeader? _editedHeader;
         private readonly UndoHistory _history = new();
 
         /// <summary>Stand beim letzten Speichern/Öffnen, Vergleichswert für <see cref="IsModified"/>.</summary>
@@ -191,12 +193,16 @@ namespace SmaHo_C_IDE.Application
             ProjectPath = path;
         }
 
-        /// <summary>Beschreibt das gesamte Projekt unabhängig von der Oberfläche.</summary>
-        public ProjectDocument ExportProject() => new()
+        /// <summary>Beschreibt das gesamte Projekt unabhängig von der Oberfläche. Beendet laufende Eingaben.</summary>
+        public ProjectDocument ExportProject()
         {
-            Settings = new ProjectSettings { GridStepMillimeters = GridStepMillimeters },
-            Pages = _pages.Select(p => p.Export()).ToList()
-        };
+            _editedHeader?.FinishEdit();
+            return new()
+            {
+                Settings = new ProjectSettings { GridStepMillimeters = GridStepMillimeters },
+                Pages = _pages.Select(p => p.Export()).ToList()
+            };
+        }
 
         /// <summary>
         /// Ersetzt den gesamten Schaltplan. Der neue Stand wird zuerst vollständig aufgebaut und erst dann übernommen.
@@ -232,6 +238,7 @@ namespace SmaHo_C_IDE.Application
             }
 
             // Ab hier wird der neue Stand übernommen
+            _editedHeader?.CancelEdit();
             _currentPage?.ClearTransientVisuals();
             _grid = grid;
             _gateFactory = gateFactory;
@@ -280,7 +287,7 @@ namespace SmaHo_C_IDE.Application
 
         private void MoveInHistory(IReadOnlyList<PageSnapshot>? target, Action move, string doneMessage, string emptyMessage)
         {
-            if (_currentPage != null && _currentPage.CancelActiveOperation())
+            if (CancelActiveOperation())
                 return;
 
             if (target == null)
@@ -387,7 +394,7 @@ namespace SmaHo_C_IDE.Application
                 for (int i = 0; i < tabs.Count; i++)
                 {
                     tabs[i].Content = pages[i].Viewport;
-                    tabs[i].Header = pages[i].Title;
+                    ((PageTabHeader)tabs[i].Header).Title = pages[i].Title;
                     if (!_tabControl.Items.Contains(tabs[i]))
                         _tabControl.Items.Insert(i, tabs[i]);
                 }
@@ -432,16 +439,31 @@ namespace SmaHo_C_IDE.Application
 
         public void HandleEscape()
         {
-            if (_currentPage != null && _currentPage.CancelActiveOperation())
+            if (CancelActiveOperation())
                 return;
 
             CurrentEditMode = EditMode.Select;
         }
 
+        /// <summary>Solange ein Seitenname eingegeben wird, gehören Tasten wie Esc, Pos1 oder Strg+Z dem Eingabefeld.</summary>
+        public bool IsRenamingPage => _editedHeader != null;
+
+        /// <summary>Bricht das Umbenennen oder die laufende Aktion der Seite ab. Gibt false zurück, wenn nichts zu tun war.</summary>
+        private bool CancelActiveOperation()
+        {
+            if (_editedHeader != null)
+            {
+                _editedHeader.CancelEdit();
+                return true;
+            }
+
+            return _currentPage != null && _currentPage.CancelActiveOperation();
+        }
+
         private void AddNewPage()
         {
             var page = CreatePage(_pageCounter++, _grid);
-            page.Title = "Seite " + (_pages.Count + 1);
+            page.Title = ProjectDocument.GetNewPageTitle(_pages.Count);
             var tab = CreateTab(page);
             _pages.Add(page);
 
@@ -455,7 +477,36 @@ namespace SmaHo_C_IDE.Application
             RecordState("Seite hinzugefügt", [.. _history.Current, Capture(page)]);
         }
 
-        private static TabItem CreateTab(EditorPage page) => new() { Header = page.Title, Content = page.Viewport };
+        private TabItem CreateTab(EditorPage page)
+        {
+            var header = new PageTabHeader(page.Title);
+            var tab = new TabItem { Header = header, Content = page.Viewport, Padding = new Thickness(0) };
+
+            header.EditStarted += () =>
+            {
+                _editedHeader = header;
+                OnPageStatusChanged("Seite umbenennen: Enter übernimmt den Namen, Esc bricht ab.", StatusSeverity.Info);
+            };
+            header.EmptyTitleRejected += () =>
+                OnPageStatusChanged("Der Seitenname darf nicht leer sein.", StatusSeverity.Warning);
+            header.EditEnded += title =>
+            {
+                _editedHeader = null;
+                UpdateDefaultModeStatus();
+
+                // Undo ersetzt die Seite hinter dem Reiter, daher erst jetzt nachschlagen
+                if (title != null)
+                    RenamePage(_tabControl.Items.IndexOf(tab), title);
+            };
+
+            return tab;
+        }
+
+        private void RenamePage(int index, string title)
+        {
+            ((PageTabHeader)((TabItem)_tabControl.Items[index]).Header).Title = title;
+            _pages[index].Rename(title);
+        }
 
         private EditorPage CreatePage(int id, DrawingGrid grid)
         {

@@ -21,6 +21,7 @@ namespace SmaHo_C_IDE.Tests
         public UndoRedoTests() => _editor = new SchematicEditor(_tabs);
 
         private string Text => ProjectSerializer.Serialize(_editor.ExportProject());
+        private PageTabHeader Header(int index) => (PageTabHeader)((TabItem)_tabs.Items[index]).Header;
         private SchematicViewport Viewport => _editor.CurrentPage.Viewport;
         private List<LogicGateBaseControl> Gates => Viewport.Canvas.Children.OfType<LogicGateBaseControl>().ToList();
 
@@ -225,6 +226,8 @@ namespace SmaHo_C_IDE.Tests
 
             _tabs.SelectedIndex = 2; // "+"
             Assert.AreEqual(4, _tabs.Items.Count);
+            Assert.AreEqual("Neuer Schaltplan 3", _editor.CurrentPage.Title);
+            Assert.AreEqual("Neuer Schaltplan 3", Header(2).Title);
             AssertSingleStep(before, "Seite hinzugefügt");
 
             Assert.AreEqual(3, _tabs.Items.Count);

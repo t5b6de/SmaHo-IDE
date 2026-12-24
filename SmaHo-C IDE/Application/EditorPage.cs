@@ -474,6 +474,12 @@ namespace SmaHo_C_IDE.Application
             _canvas.Children.Add(control);
         }
 
+        public void Rename(string title)
+        {
+            Title = title;
+            ChangeCompleted?.Invoke("Seite umbenannt");
+        }
+
         /// <summary>Beschreibt die Seite für das Projektmodell.</summary>
         public PageDocument Export()
         {

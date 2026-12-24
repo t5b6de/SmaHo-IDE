@@ -213,6 +213,14 @@ namespace SmaHo_C_IDE
 
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
         {
+            if (_Editor.IsRenamingPage)
+            {
+                // Dateibefehle bleiben möglich (sie übernehmen den Namen), alles andere gehört dem Eingabefeld
+                if (e.Key is Key.N or Key.O or Key.S && HandleShortcut(e.Key))
+                    e.Handled = true;
+                return;
+            }
+
             if (e.Key == Key.Escape)
             {
                 _Editor.HandleEscape();

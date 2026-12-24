@@ -43,6 +43,11 @@
 - **Unsaved changes**: `SchematicEditor.IsModified` compares the current export with the last saved text; no dirty flags needed. File dialogs and prompts live in `MainWindow`.
 - `ProjectSettings` currently holds only the grid step. Its initial values are the defaults for new projects (`ProjectDocument.CreateEmpty(settings)` accepts user defaults later).
 
+### Page Names (`Views/Controls/PageTabHeader`)
+- The header of every page tab is a `PageTabHeader`: double-click edits the name, `Enter` applies it, `Esc` cancels. Leaving the field (click elsewhere, other tab, saving) applies a valid name and discards an empty one. Names are trimmed; `Enter` on an empty name shows a warning and keeps the field open.
+- Names are stored in `PageDocument.Title` and may occur several times, so never use them as an identifier. New pages get `ProjectDocument.GetNewPageTitle(page count)` (`Neuer Schaltplan n`).
+- `SchematicEditor` applies the name via `EditorPage.Rename` (one undo step). While `IsRenamingPage` is true, `MainWindow` leaves all keys except the file shortcuts to the text field. `ExportProject` finishes a running rename; `Undo`, `Redo` and `LoadProject` cancel it.
+
 ### Undo / Redo (`Application/UndoHistory.cs`)
 - Snapshots instead of commands: each history entry lists all pages as `PageSnapshot(PageId, JSON)`; unchanged pages share the same object. Max. 100 steps, in memory only, never part of the project file. Kept on save, reset by `LoadProject`.
 - **Recording**: `EditorPage.ChangeCompleted(description)` after every finished change -> `SchematicEditor.RecordPageChange` serializes only that page (`EditorPage.Describe`, which does not touch previews or running actions). Identical states are ignored. New pages are recorded in `AddNewPage`.

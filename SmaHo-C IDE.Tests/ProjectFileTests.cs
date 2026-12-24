@@ -81,6 +81,15 @@ namespace SmaHo_C_IDE.Tests
         }
 
         [TestMethod]
+        public void Neues_Projekt_beginnt_mit_benannter_Seite()
+        {
+            var pages = CreateEditor().ExportProject().Pages;
+
+            Assert.HasCount(1, pages);
+            Assert.AreEqual("Neuer Schaltplan 1", pages[0].Title);
+        }
+
+        [TestMethod]
         [DataRow(0.025)]
         [DataRow(10.0)]
         public void Laden_verschiebt_Elemente_neben_dem_Raster_nicht(double gridStep)

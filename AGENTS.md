@@ -16,7 +16,7 @@ WPF desktop schematic editor (`.NET 8`, `net8.0-windows`) for a custom Smart Hom
 |---|---|---|
 | `SmaHo-C IDE.sln` | VS solution (.NET 8 WPF, `Nullable=enable`) | Active |
 | `SmaHo-C IDE/` | Schematic editor application | Partial WIP (`dev` branch) |
-| `SmaHo-C IDE.Tests/` | MSTest project, run with `dotnet test "SmaHo-C IDE.Tests"` (STA, no window needed) | Project file and Undo/Redo tests |
+| `SmaHo-C IDE.Tests/` | MSTest project, run with `dotnet test "SmaHo-C IDE.Tests"` (STA, no window needed) | Project file, Undo/Redo and page rename tests |
 | `SmaHo-C Debugger/` | TCP raw-packet debugger for the MCU | Working baseline |
 | `docs/` | Focused deep-dive references for agents | See index below |
 | `../SmahoC-Firmware/` | Sibling repo with the controller firmware and its `docs/` (separate checkout, may be missing) | Source of truth for the MCU |
@@ -36,7 +36,8 @@ Follows a pragmatic MVVM-like split coordinated by `Application/`:
 ## 4. Current Status & Where Work Stopped
 - **Working**: Multi-tab canvases, zoom/scroll/pan on an unbounded drawing area, toolbar mode switching + tooltips + `Esc`/right-click cancel, status bar diagnostics, configurable snap grid (`Ansicht > Raster`, default 2.5 mm; not drawn yet), gate preview under the cursor while placing, placing/dragging/deleting all gate types from the firmware (`DIn`, `DOut`, `VIn`, `VOut`, `And`, `Or`, `Nand`, `Nor`, `Xor`, `Not`, `RSFlipFlop`, `TFlipFlop`, 7 `Delay*` via one `DelayGateControl`, `Mds` with 3 outputs), delay time settings dialog (double-click), ID reuse on deletion, full page-wide net wiring (pin-to-pin, pin-to-wire branching with solder dots, undriven input-to-input sub-nets, merging sub-nets, splitting/disconnecting single wire segments, BFS feedback cycle warnings), overlap-avoiding orthogonal auto-routing, click drawing of wires (KiCad/Eagle style), dragging wire legs with sliding junctions, `SmaHo-C Debugger` TCP client + CRC8.
 - **Project files**: new/open/save/save as (`.smaho`, JSON), prompt for unsaved changes, automated round-trip tests.
-- **Undo/Redo**: all schematic changes including page creation, up to 100 steps, in memory only; `Esc` during a drag restores the state before it.
+- **Pages**: renamed by double-clicking the tab (see docs/architecture.md, "Page Names"); names are not unique and never an identifier.
+- **Undo/Redo**: all schematic changes including page creation and renaming, up to 100 steps, in memory only; `Esc` during a drag restores the state before it.
 - **Where work stopped**: project model, persistence and Undo/Redo are in place; nothing is compiled yet.
 - **Rule**: everything that belongs to a schematic must be part of `ProjectDocument`. When adding a property, extend export, import and the tests, and raise `CurrentFormatVersion`. Every finished user change must raise `EditorPage.ChangeCompleted`, otherwise it has no undo step.
 - **Unimplemented**: menu actions (except `Ansicht`, Undo/Redo and project files), application settings dialog and visible background grid (see roadmap §2), graphical gate symbols instead of text labels (LOGO!Soft-like, see roadmap §2), settings for I/O gates (port number / 32-byte names), cross-page virtual signals, compiler, MCU upload/download integration, auto-layout, wire crossing markers.

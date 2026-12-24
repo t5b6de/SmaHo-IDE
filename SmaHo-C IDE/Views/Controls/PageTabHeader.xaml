@@ -1,0 +1,14 @@
+﻿<UserControl x:Class="SmaHo_C_IDE.Views.Controls.PageTabHeader"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="False">
+    <!-- Der Abstand liegt hier statt im TabItem, damit der Doppelklick auf dem ganzen Reiter wirkt -->
+    <Border Background="Transparent" Padding="6,2" MouseLeftButtonDown="OnMouseLeftButtonDown">
+        <Grid MinWidth="20">
+            <TextBlock x:Name="TitleText" />
+            <!-- Ohne Kontextmenü: Es nähme dem Feld den Fokus und würde damit das Umbenennen beenden -->
+            <TextBox x:Name="TitleBox" Visibility="Collapsed" MinWidth="80" Padding="0" Margin="0,-1" ContextMenu="{x:Null}"
+                     PreviewKeyDown="TitleBox_PreviewKeyDown" LostKeyboardFocus="TitleBox_LostKeyboardFocus" />
+        </Grid>
+    </Border>
+</UserControl>
