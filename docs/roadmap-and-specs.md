@@ -46,14 +46,24 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 - **TODO – Delete pages**:
   - Refuse to delete a page while it has cross-page connections, and tell the user which signals/pages are affected (`SignalFlagViewModel.Counterparts`). At least one page must remain. Must be an undo step.
 - **TODO – Texts and frames**:
-  - Free text and frame elements on the drawing area for documentation and visual grouping; ignored by the compiler. Best done together with multi-selection.
+  - Free text and frame elements on the drawing area for documentation and visual grouping; ignored by the compiler. Best done together with multi-selection (below).
 - **TODO – Print / PDF export**:
   - Menu entries exist without function. Always use the light color scheme; scale is 4 units = 1 mm.
 - **TODO – Crossing markers**: draw unconnected wire crossings as a small arc, see `docs/routing-and-nets.md` §2.
 - **Undo / Redo (`Ctrl+Z` / `Ctrl+Y`)**: done, see `docs/architecture.md` ("Undo / Redo").
 - **Crash recovery (idea)**: periodic autosave to a separate file; not covered by the undo history.
 - **Stable gate keys in project files (idea)**: `key` is renumbered on every export, so deleting a gate changes all following references and inflates Git diffs.
-- **Copy / Paste**: Intentionally omitted for now (design direction not yet decided).
+- **TODO – Menu entry `Beenden`** in `Datei`: closes the window through the normal path, so the prompt for unsaved changes (`MainWindow.OnClosing`) still appears.
+- **TODO – Clicking existing gates while placing** (`EditMode.AddGate`):
+  - Double-clicking an existing gate opens its `GateSettingsDialog`, as in select mode.
+  - Avoid stacking gates by repeated clicking: a click on an existing gate should not place a new one (`EditorPage.HandlePlaceGate` currently always does). This is also what makes the double-click possible, otherwise its first click would already place a gate. A double-click that starts on empty space places one gate and must not open its dialog. Low priority beyond that; no general overlap check needed.
+- **TODO – Multi-selection**:
+  - Select whole parts of a schematic (e.g. by a selection rectangle, `Shift`/`Ctrl` click to add or remove); selected elements are visibly highlighted. Move and delete the selection as a whole, each as a single undo step.
+  - Wires inside the selection move along unchanged; wires leading out of it stay connected and are adjusted. The group keeps its internal layout: snap the group once, not every element.
+- **TODO – Copy / Paste** (requires multi-selection):
+  - Copy parts of a schematic within a page, between pages and, via the Windows clipboard, between several running IDE instances. Suggested clipboard format: a versioned JSON fragment based on `PageDocument`, validated like a project file on paste.
+  - Pasted gates get new controller IDs. Check the free IDs per pool **before** pasting; if the resources do not suffice, refuse the whole paste and say what is missing. Paste is a single undo step.
+  - Open: what to do with wires leading out of the copied part (suggestion: drop them), with I/O gates (each ID is a real port) and with signal sources (a signal has exactly one source, so names may collide).
 - **Project File Persistence**: done, see `docs/architecture.md` ("Project Model").
 
 ## 3. MCU Binary Compilation & Upload (Specified, Not Implemented)

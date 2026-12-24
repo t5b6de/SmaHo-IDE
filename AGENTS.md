@@ -8,7 +8,7 @@ WPF desktop schematic editor (`.NET 8`, `net8.0-windows`) for a custom Smart Hom
 
 - **Forward flow (planned)**: Draw logic schematic -> compile to the controller's EEPROM image (format specified in the firmware repo, see §5) -> upload via the `0x5A` packet protocol (TCP).
 - **Reverse flow (planned)**: Read binary program from controller -> reconstruct schematic via auto-layout (no positions stored on MCU; positions live only in IDE project files).
-- **Editing UX**: Multi-page canvases (cross-page signals via named signal flags), gate property dialogs (for timers/delays/params), Undo/Redo (`Ctrl+Z` / `Ctrl+Y`, project snapshots). Copy/Paste is intentionally deferred.
+- **Editing UX**: Multi-page canvases (cross-page signals via named signal flags), gate property dialogs (for timers/delays/params), Undo/Redo (`Ctrl+Z` / `Ctrl+Y`, project snapshots). Multi-selection and Copy/Paste are planned (roadmap §2).
 - **MCU semantics**: Event-driven, not cyclic: only signal *changes* travel from gate to gate through a 32-entry queue. Feedback through flip-flops, delays or MDS is fine. A purely combinational loop that keeps toggling (e.g. `NOT` onto itself) produces endless events and **blocks the logic permanently**. The IDE currently only warns about such loops; the compiler must reject them.
 
 ## 2. Repository Layout
