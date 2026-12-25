@@ -22,24 +22,7 @@ namespace SmaHo_C_IDE.Core.Tests
         [TestMethod]
         public void Beispielschaltung_der_Firmware_Doku()
         {
-            var i0 = _page.Add(GateType.DIn, 0);
-            var i1 = _page.Add(GateType.DIn, 1);
-            var i2 = _page.Add(GateType.DIn, 2);
-            var i3 = _page.Add(GateType.DIn, 3);
-            var toggle = _page.Add(GateType.TFlipFlop, 0);
-            var and = _page.Add(GateType.And, 1);
-            var stairLight = _page.Add(GateType.DelayStairLight, 0, time1: 1800);
-            var q0 = _page.Add(GateType.DOut, 0);
-            var q1 = _page.Add(GateType.DOut, 1);
-            var q2 = _page.Add(GateType.DOut, 2);
-            var vq0 = _page.Add(GateType.VOut, 0);
-            _page.Wire(i0.Out(), toggle.In());
-            _page.Wire(vq0.In(), toggle.Out(), q0.In());
-            _page.Wire(i1.Out(), stairLight.In());
-            _page.Wire(stairLight.Out(), q1.In());
-            _page.Wire(i2.Out(), and.In(0));
-            _page.Wire(i3.Out(), and.In(1));
-            _page.Wire(and.Out(), q2.In());
+            _page.AddFirmwareExample();
 
             AssertNetlist(
                 "DIn0.0 -> TFlipFlop0.0",
@@ -515,7 +498,7 @@ namespace SmaHo_C_IDE.Core.Tests
             Assert.IsEmpty(result.Netlist.Sources);
             CollectionAssert.AreEqual(
                 new[] { (MessageCode.UndrivenSignalSource, At(0, sourceA)), (MessageCode.UndrivenSignalSource, At(0, sourceB)) },
-                result.Messages.Select(m => (m.Code, m.Location)).ToArray());
+                result.Messages.Select(m => (m.Code, m.Locations.Single())).ToArray());
         }
 
         [TestMethod]

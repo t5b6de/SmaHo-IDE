@@ -24,6 +24,8 @@ namespace SmaHo_C_IDE.Compiler
         SignalTargetWithoutSource,
         SignalLoop,
         CombinationalLoop,
+        InvalidIoName,
+        TooManyLists,
 
         // Warnungen
         GateWithoutInput,
@@ -31,6 +33,7 @@ namespace SmaHo_C_IDE.Compiler
         UndrivenNet,
         UndrivenSignalSource,
         UnconnectedIo,
+        TooManyEvents,
     }
 
     /// <summary>
@@ -45,9 +48,6 @@ namespace SmaHo_C_IDE.Compiler
     {
         internal CompilerMessage(MessageSeverity severity, MessageCode code, string text, IReadOnlyList<MessageLocation> locations)
         {
-            if (locations.Count == 0)
-                throw new ArgumentException("Eine Meldung braucht eine Fundstelle.", nameof(locations));
-
             Severity = severity;
             Code = code;
             Text = text;
@@ -60,11 +60,14 @@ namespace SmaHo_C_IDE.Compiler
 
         public string Text { get; }
 
-        /// <summary>Alle beteiligten Stellen, mindestens eine; z. B. jedes Gatter einer Schleife.</summary>
+        /// <summary>
+        /// Alle beteiligten Stellen, z. B. jedes Gatter einer Schleife. Leer nur bei Angaben, die im Schaltplan
+        /// nicht vorkommen: Namen von Ports ohne platziertes Gatter.
+        /// </summary>
         public IReadOnlyList<MessageLocation> Locations { get; }
 
-        /// <summary>Stelle, zu der die Oberfläche springt.</summary>
-        public MessageLocation Location => Locations[0];
+        /// <summary>Stelle, zu der die Oberfläche springt; null, wenn es keine gibt.</summary>
+        public MessageLocation? Location => Locations.Count > 0 ? Locations[0] : null;
 
         public override string ToString() => $"{Severity} {Code}: {Text}";
     }
@@ -76,16 +79,18 @@ namespace SmaHo_C_IDE.Compiler
 
         public bool HasErrors => _messages.Exists(m => m.Severity == MessageSeverity.Error);
 
+        public void AddRange(IEnumerable<CompilerMessage> messages) => _messages.AddRange(messages);
+
         public void Error(MessageCode code, string text, params MessageLocation[] locations) =>
             _messages.Add(new CompilerMessage(MessageSeverity.Error, code, text, locations));
 
         public void Warning(MessageCode code, string text, params MessageLocation[] locations) =>
             _messages.Add(new CompilerMessage(MessageSeverity.Warning, code, text, locations));
 
-        /// <summary>Fehler zuerst, darin nach Seiten geordnet.</summary>
+        /// <summary>Fehler zuerst, darin nach Seiten geordnet, Meldungen ohne Fundstelle am Anfang.</summary>
         public IReadOnlyList<CompilerMessage> ToSortedList() => _messages
             .OrderByDescending(m => m.Severity)
-            .ThenBy(m => m.Location.PageIndex)
+            .ThenBy(m => m.Location?.PageIndex ?? -1)
             .ToList();
     }
 }

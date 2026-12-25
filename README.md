@@ -2,7 +2,7 @@
 
 Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Home-Steuerung auf Mikrocontroller-Basis (Logikgatter-Programmierung ähnlich Siemens LOGO!).
 
-> **Projektstatus**: **Work in Progress (unvollständig)** – Schaltpläne lassen sich mit allen Gattertypen der Firmware zeichnen, verdrahten, speichern und laden, auch über mehrere Seiten und mit Undo/Redo. Compiler sowie Übertragen zum und Lesen vom Controller fehlen noch.
+> **Projektstatus**: **Work in Progress (unvollständig)** – Schaltpläne lassen sich mit allen Gattertypen der Firmware zeichnen, verdrahten, speichern und laden, auch über mehrere Seiten und mit Undo/Redo. Der Compiler erzeugt bereits das EEPROM-Abbild, ist aber noch nicht in die Oberfläche eingebunden. Übertragen zum und Lesen vom Controller fehlen noch.
 
 ---
 
@@ -11,7 +11,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 | Projekt | Technologie | Beschreibung | Stand |
 |---|---|---|---|
 | **SmaHo-C IDE** | .NET 8 / WPF (C#) | Grafischer Schaltplaneditor für Logikgatter-Schaltungen | Teilimplementiert (`dev`) |
-| **SmaHo-C.Core** | .NET 8 (C#, ohne WPF) | Modelle, Projektdatei, Pin-Tabelle der Gattertypen sowie Netzliste und Prüfung des Schaltplans; Grundlage für den Compiler | Aktiv |
+| **SmaHo-C.Core** | .NET 8 (C#, ohne WPF) | Modelle, Projektdatei, Pin-Tabelle der Gattertypen sowie der Compiler vom Schaltplan zum EEPROM-Abbild | Aktiv |
 | **SmaHo-C Debugger** | .NET 8 / WPF (C#) | TCP-Protokoll-Debugger zur Rohpaket-Kommunikation mit dem Controller (`0x5A`-Framing, EEPROM-Blöcke, CRC-8) | Grundfunktionalität vorhanden |
 | **SmaHo-C.Core.Tests**, **SmaHo-C IDE.Tests** | MSTest | Automatische Tests ohne bzw. mit WPF | Aktiv |
 
@@ -82,8 +82,8 @@ dotnet test "SmaHo-C IDE.sln"
   - Mehrfachauswahl sowie Kopieren und Einfügen, auch zwischen Seiten und mehreren laufenden Programmen.
 - **Controller-Kompilierung & Upload**:
   - Übersetzen des Schaltplans in das EEPROM-Abbild des Mikrocontrollers, anschließend Übertragung in 128-Byte-Seiten mit CRC-8. Format und Protokoll sind im Firmware-Repository `SmahoC-Firmware` unter `docs/` beschrieben (Firmware ab 2.1).
-  - Der Compiler entsteht in `SmaHo-C.Core` in mehreren Schritten. Erledigt sind die Auslagerung der Modelle samt Pin-Tabelle sowie Netzliste und Prüfung des Schaltplans (noch ohne Menüeintrag); als Nächstes folgt das EEPROM-Abbild.
-  - **Hinweis zu Rückkopplungen**: Der Mikrocontroller arbeitet ereignisgesteuert und reicht nur Signaländerungen weiter. Eine schwingende Rückkopplung ohne Speicherglied (z. B. ein `NOT`-Gatter auf den eigenen Eingang) erzeugt endlos Ereignisse und blockiert die Logik dauerhaft. Der Editor warnt davor; der Compiler soll solche Schleifen ablehnen.
+  - Der Compiler entsteht in `SmaHo-C.Core` in mehreren Schritten. Erledigt sind die Auslagerung der Modelle samt Pin-Tabelle sowie Prüfung des Schaltplans, Netzliste und EEPROM-Abbild; als Nächstes folgt die Einbindung in die Oberfläche.
+  - **Hinweis zu Rückkopplungen**: Der Mikrocontroller arbeitet ereignisgesteuert und reicht nur Signaländerungen weiter. Eine schwingende Rückkopplung ohne Speicherglied (z. B. ein `NOT`-Gatter auf den eigenen Eingang) erzeugt endlos Ereignisse und blockiert die Logik dauerhaft. Der Editor warnt davor; der Compiler lehnt solche Schleifen ab.
 - **Rücklesen & Auto-Layout**:
   - Auslesen der aktiven Logik vom Controller und automatische Generierung eines Schaltplans ohne gespeicherte Koordinaten (Auto-Layout).
 

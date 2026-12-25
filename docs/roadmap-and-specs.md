@@ -21,7 +21,7 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
   - **Rule (decided)**: all properties of a single gate are edited in the shared `GateSettingsDialog` (double-click in every mode except `Remove`), for every gate type: delay times, I/O port number and name, signal name of cross-page flags. No separate per-gate dialogs or inline editing.
 - **I/O names**: done (names, port number, swapping ports, overview table of all ports), see `docs/architecture.md` ("I/O Ports and Names").
   - **TODO – Reconsider how names are shown on the gate**: words wider than the body are currently cut with "…" (`K4.2 Drainagepumpe` -> `K4.2` / `Drainagep…`), which is not fully satisfying yet. At font size 10 only about 54 units fit; `Drainagepumpe` needs 71 (57 at size 8). Ideas: shrink the font down to 8 when a word does not fit, hyphenate, or solve it together with the graphical gate symbols below, which change the body layout anyway. Breaking inside a word without a hyphen was tried and rejected.
-  - **Compiler**: write the names of physical I/Os as UTF-8 padded with `0x00` (32 bytes, firmware docs `eeprom-speicherlayout.md` §4.6). The firmware has no name area for virtual I/Os yet, so ignore those names until it does.
+  - **Compiler**: done for physical I/Os (step C in §3). The firmware has no name area for virtual I/Os yet, so the compiler ignores those names until it does.
 - **TODO – Graphical gate symbols (LOGO!Soft-like)**:
   - Gate bodies currently show text labels (`&`, `≥1`, `RS`, `Ein-V`, `Trepp.`, `MDS`, …). Replace them with drawn symbols similar to LOGO!Soft Comfort (e.g. timing-diagram pictograms for `Delay*`, flip-flop/relay symbols, MDS switch symbol), ideally as shared XAML resources/`DrawingImage`s reused by all gate controls.
 - **TODO – Application settings dialog**:
@@ -75,7 +75,7 @@ The format is no longer pending. Sources of truth in the firmware repo (firmware
   | Input / output names | `0xC000` / `0xE000` | 256 × 32 each | text |
 - **Connections** are stored in the source only: each source holds one 16-bit target `gateInputId = (gateId << 2) | pin`. Global `gateId` = standard gate n, delay 250 + n, MDS 280 + n, list 300 + n; virtual output m = `0xF800 + m`, physical output k = `0xFC00 + k`, not connected = `0xFFFF`.
 - **Execution**: event-driven, 32-entry queue; full queues drop events silently. Combinational loops can block the logic permanently.
-- **Compiler pipeline** (1 and 2 done, see step B below):
+- **Compiler pipeline** (1 to 4 done, see steps B and C below):
   1. Validate: one driver per net, valid IDs and pins, times 0–54000, **reject** combinational feedback loops (across pages), signal targets without a source and unnamed flags, IDs outside their pool (which covers the pool capacities).
   2. Merge cross-page signals: the net feeding a `SignalSource` also drives the sinks of all nets driven by the `SignalTarget`s of the same name (names are compared case-insensitively, `SignalFlagModel.NameComparer`). Flags may be chained; an unwired source leaves its targets undriven. Afterwards no flag is left.
   3. Resolve nets: 0 sinks -> `0xFFFF`, 1 sink -> its ID, 2–16 sinks -> list gate, more -> chained lists. No topological sort is needed.
@@ -86,8 +86,8 @@ The format is no longer pending. Sources of truth in the firmware repo (firmware
 ### Compiler Work Steps (each its own session and commit)
 - [x] **A – `SmaHo-C.Core`**: done. Library split off (see below), `SmaHo-C.Core.Tests` without WPF, pin layout of all gate types in `Models/GatePinLayout.cs` (see `docs/architecture.md`, "Pin Table"). An IDE test compares the gate controls with it.
 - [x] **B – Netlist and validation**: done, pipeline steps 1 and 2. `NetlistCompiler.Compile(ProjectDocument)` in `SmaHo-C.Core/Compiler/` returns the list of sources with their sinks and all messages with page index and gate key (see `docs/architecture.md`, "Netlist and Validation"). Not called by the IDE yet (step D).
-- [ ] **C – EEPROM image**: input is the `Netlist` (connections) plus the `ProjectDocument` (delay times, port names). List gates, serialization, port names; pipeline steps 3 and 4. Reference test: the worked example in the firmware docs (`eeprom-speicherlayout.md` §7), byte by byte. A chained list needs one of its 16 entries for the next list. Warn if one source triggers more than about 25 events at once (queue of 32).
-- [ ] **D – IDE integration**: menu entry to check the schematic, list of messages with a jump to the gate (`CompilerMessage.Location`), usage of the controller resources including lists. Works without a controller. `Helper/IdManager.cs` still has its own pool sizes; take them from `Models/GatePool.cs` then.
+- [x] **C – EEPROM image**: done, pipeline steps 3 and 4. `EepromCompiler.Compile(ProjectDocument)` in `SmaHo-C.Core/Compiler/` includes step B and returns the complete 64-KiB image and all messages (see `docs/architecture.md`, "EEPROM Image"). Checked byte by byte against the worked example in the firmware docs (§7), not yet on a real controller.
+- [ ] **D – IDE integration**: menu entry to check the schematic, list of messages with a jump to the gate (`CompilerMessage.Location`), usage of the controller resources including lists. Works without a controller. `Helper/IdManager.cs` still has its own pool sizes; take them from `Models/GatePool.cs` then. Call `EepromCompiler.Compile`, not only `NetlistCompiler`, so that list shortage and invalid names are shown too; `CompilerMessage.Location` can be null.
 - [ ] **E – `SmaHo-C.Protocol` and upload**: pipeline step 5.
 
 ### Splitting the Solution into Libraries (`Core` done, `Protocol` open)
@@ -95,7 +95,7 @@ Split only where code has a second user or must stay free of WPF:
 
 | Project | Target | Content | When |
 |---|---|---|---|
-| `SmaHo-C.Core` | `net8.0` | `Models/` (incl. `ProjectDocument`, `ProjectSerializer`), `Compiler/` (netlist and validation, later the EEPROM image) | Done (steps A and B) |
+| `SmaHo-C.Core` | `net8.0` | `Models/` (incl. `ProjectDocument`, `ProjectSerializer`), `Compiler/` (netlist, validation, EEPROM image) | Done (steps A to C) |
 | `SmaHo-C.Protocol` | `net8.0` | Packets, commands, CRC, TCP; extracted from `SmaHo-C Debugger` | When the IDE gets the upload |
 | `SmaHo-C IDE` | WPF | References `Core` and `Protocol` | – |
 | `SmaHo-C Debugger` | WPF | References `Protocol` | – |

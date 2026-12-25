@@ -17,20 +17,36 @@ namespace SmaHo_C_IDE.Models
         /// <exception cref="InvalidDataException">Port unbekannt oder doppelt, Name ungültig.</exception>
         public IoNameTable(IEnumerable<IoNameDocument> documents)
         {
+            foreach (var (document, error) in Check(documents))
+            {
+                if (error != null)
+                    throw new InvalidDataException(error);
+                if (IoPort.NormalizeName(document.Name) is string name)
+                    _names.Add((document.Type, document.Id), name);
+            }
+        }
+
+        /// <summary>Prüft gespeicherte Namen einzeln; der Fehlertext ist null, wenn der Eintrag zulässig ist.</summary>
+        public static IEnumerable<(IoNameDocument Document, string? Error)> Check(IEnumerable<IoNameDocument> documents)
+        {
+            var named = new HashSet<(GateType, int)>();
             foreach (var document in documents)
+                yield return (document, GetError(document));
+
+            string? GetError(IoNameDocument document)
             {
                 if (!IoPort.IsIoType(document.Type))
-                    throw new InvalidDataException($"Name \"{document.Name}\": {document.Type} ist kein Ein-/Ausgang.");
-                if (document.Id < 0 || document.Id >= IoPort.GetCount(document.Type))
-                    throw new InvalidDataException($"Name \"{document.Name}\": Den Port {IoPort.GetLabel(document.Type, document.Id)} gibt es nicht.");
+                    return $"Name \"{document.Name}\": {document.Type} ist kein Ein-/Ausgang.";
 
                 string label = IoPort.GetLabel(document.Type, document.Id);
+                if (document.Id < 0 || document.Id >= IoPort.GetCount(document.Type))
+                    return $"Name \"{document.Name}\": Den Port {label} gibt es nicht.";
                 if (IoPort.ValidateName(document.Name) is string error)
-                    throw new InvalidDataException($"{label}: {error}");
-                if (IoPort.NormalizeName(document.Name) is not string name)
-                    continue;
-                if (!_names.TryAdd((document.Type, document.Id), name))
-                    throw new InvalidDataException($"Der Port {label} hat mehr als einen Namen.");
+                    return $"{label}: {error}";
+
+                return IoPort.NormalizeName(document.Name) != null && !named.Add((document.Type, document.Id))
+                    ? $"Der Port {label} hat mehr als einen Namen."
+                    : null;
             }
         }
 
