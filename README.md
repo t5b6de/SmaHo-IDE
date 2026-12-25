@@ -85,8 +85,8 @@ dotnet test "SmaHo-C IDE.sln"
 ## Geplante Funktionen (Roadmap)
 
 - **Controller-Kompilierung & Upload**:
-  - Übersetzen des Schaltplans in das EEPROM-Abbild des Mikrocontrollers, anschließend Übertragung in 128-Byte-Seiten mit CRC-8. Format und Protokoll sind im Firmware-Repository `SmahoC-Firmware` unter `docs/` beschrieben (Firmware ab 2.1).
-  - Der Compiler entsteht in `SmaHo-C.Core` in mehreren Schritten. Erledigt sind die Auslagerung der Modelle samt Pin-Tabelle, Prüfung des Schaltplans, Netzliste, EEPROM-Abbild und die Einbindung in die Oberfläche; als Nächstes folgt die Übertragung zum Controller.
+  - Übersetzen des Schaltplans in das EEPROM-Abbild des Mikrocontrollers, anschließend Übertragung in 128-Byte-Seiten mit CRC-8. Format und Protokoll sind im Firmware-Repository `SmahoC-Firmware` unter `docs/` beschrieben (Firmware ab 2.2; das erzeugte Abbild entspricht noch dem Speicherlayout von 2.1 und wird als Nächstes angepasst).
+  - Der Compiler entsteht in `SmaHo-C.Core` in mehreren Schritten. Erledigt sind die Auslagerung der Modelle samt Pin-Tabelle, Prüfung des Schaltplans, Netzliste, EEPROM-Abbild und die Einbindung in die Oberfläche; als Nächstes folgt die Anpassung an Firmware 2.2, danach die Übertragung zum Controller.
   - **Hinweis zu Rückkopplungen**: Der Mikrocontroller arbeitet ereignisgesteuert und reicht nur Signaländerungen weiter. Eine schwingende Rückkopplung ohne Speicherglied (z. B. ein `NOT`-Gatter auf den eigenen Eingang) erzeugt endlos Ereignisse und blockiert die Logik dauerhaft. Der Editor warnt davor; der Compiler lehnt solche Schleifen ab.
 - **Rücklesen & Auto-Layout**:
   - Auslesen der aktiven Logik vom Controller und automatische Generierung eines Schaltplans ohne gespeicherte Koordinaten (Auto-Layout).
