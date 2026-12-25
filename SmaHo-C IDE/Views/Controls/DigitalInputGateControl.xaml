@@ -5,7 +5,8 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:local="clr-namespace:SmaHo_C_IDE.Views.Controls"
              mc:Ignorable="d" 
-             Height="108" Width="80">
+             Height="108" Width="80"
+             ToolTip="{Binding ToolTipText}">
     <Canvas>
         <!-- Rechteck-Gatterkörper -->
         <Rectangle Width="60" Height="90"
@@ -30,7 +31,14 @@
                Canvas.Left="13" Canvas.Top="25"
                TextAlignment="Center" Width="54" />
 
-        <TextBlock Text="{Binding Model.IdText, StringFormat='I{0}'}"
+        <!-- Portname: bricht nur zwischen Wörtern um; zu lange Wörter und überzählige Zeilen werden mit "…" gekürzt -->
+        <TextBlock Name="NameLabel" Text="{Binding PortName}"
+                   FontSize="10"
+                   Canvas.Left="13" Canvas.Top="50"
+                   Width="54" MaxHeight="42"
+                   TextAlignment="Center" TextWrapping="WrapWithOverflow" TextTrimming="CharacterEllipsis" />
+
+        <TextBlock Text="{Binding PortLabel}"
                FontSize="10"
                Canvas.Left="10" Canvas.Top="93"
                TextAlignment="Left" Width="60" />

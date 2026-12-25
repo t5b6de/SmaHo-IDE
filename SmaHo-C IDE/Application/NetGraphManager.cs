@@ -32,7 +32,19 @@ namespace SmaHo_C_IDE.Application
         private readonly Dictionary<(LogicGateBaseViewModel Gate, int AnchorIndex), MultiPolylineConnector> _pinOwnership = [];
 
         public IReadOnlyList<MultiPolylineConnector> Nets => _nets;
-        public List<GateConnectionModel> LogicalConnections { get; } = [];
+        /// <summary>Wird bei jedem Zugriff neu abgeleitet, weil sich die ID eines Ein-/Ausgangs auch ohne Änderung am Netz ändern kann.</summary>
+        public IReadOnlyList<GateConnectionModel> LogicalConnections => (
+            from net in _nets
+            where net.DriverPin != null
+            from input in net.InputPins
+            select new GateConnectionModel
+            {
+                FromGateId = net.DriverPin!.Gate.Model.Id,
+                FromIndex = net.DriverPin.AnchorIndex,
+                ToGateId = input.Gate.Model.Id,
+                ToIndex = input.AnchorIndex
+            }).ToList();
+
         public int FeedbackCycleNetCount { get; private set; }
 
         private (MultiPolylineConnector Net, NetSegment Segment)? _highlightedSegment;
@@ -154,7 +166,7 @@ namespace SmaHo_C_IDE.Application
             }
 
             AddRoutedSegment(targetNet, nodeA, nodeB, manualRoute);
-            RebuildOwnershipAndConnections();
+            RebuildOwnership();
 
             if (hasFeedbackWarning)
             {
@@ -183,7 +195,7 @@ namespace SmaHo_C_IDE.Application
             ClearSegmentHighlight();
             net.RemoveSegment(segment);
             FinalizeNetAfterRemoval(net);
-            RebuildOwnershipAndConnections();
+            RebuildOwnership();
         }
 
         /// <summary>
@@ -211,7 +223,7 @@ namespace SmaHo_C_IDE.Application
                 FinalizeNetAfterRemoval(net);
             }
 
-            RebuildOwnershipAndConnections();
+            RebuildOwnership();
         }
 
         /// <summary>Beschreibt alle Netze für das Projektmodell.</summary>
@@ -260,7 +272,7 @@ namespace SmaHo_C_IDE.Application
             foreach (var document in documents)
                 _nets.Add(ImportNet(document, gates, usedPins));
 
-            RebuildOwnershipAndConnections();
+            RebuildOwnership();
         }
 
         private MultiPolylineConnector ImportNet(
@@ -741,30 +753,15 @@ namespace SmaHo_C_IDE.Application
             }
         }
 
-        private void RebuildOwnershipAndConnections()
+        private void RebuildOwnership()
         {
             _pinOwnership.Clear();
-            LogicalConnections.Clear();
 
             foreach (var net in _nets)
             {
                 foreach (var pin in net.Nodes.OfType<PinNetNode>())
                 {
                     _pinOwnership[(pin.Gate, pin.AnchorIndex)] = net;
-                }
-
-                if (net.DriverPin is { } driver)
-                {
-                    foreach (var input in net.InputPins)
-                    {
-                        LogicalConnections.Add(new GateConnectionModel
-                        {
-                            FromGateId = driver.Gate.Model.Id,
-                            FromIndex = driver.AnchorIndex,
-                            ToGateId = input.Gate.Model.Id,
-                            ToIndex = input.AnchorIndex
-                        });
-                    }
                 }
             }
         }

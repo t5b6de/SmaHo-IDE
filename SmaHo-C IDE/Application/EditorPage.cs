@@ -116,6 +116,7 @@ namespace SmaHo_C_IDE.Application
         public SchematicViewport Viewport => _viewport;
         public IEnumerable<LogicGateBaseModel> GateModels => _gateViewModels.Select(g => g.Model);
         public IEnumerable<SignalFlagViewModel> SignalFlags => _gateViewModels.OfType<SignalFlagViewModel>();
+        public IEnumerable<IoGateViewModel> IoGates => _gateViewModels.OfType<IoGateViewModel>();
         private LogicGateBaseControl? DraggedGate => _canvas.Children.OfType<LogicGateBaseControl>().FirstOrDefault(c => c.IsDragging);
 
         public IReadOnlyList<GateConnectionModel> LogicalConnections => _netManager.LogicalConnections;
@@ -950,7 +951,7 @@ namespace SmaHo_C_IDE.Application
                 ApplyGateSettings(viewModel, settings);
         }
 
-        /// <summary>Übernimmt geprüfte Einstellungen; ein umbenanntes Signal ändert dabei auch Ziele auf anderen Seiten.</summary>
+        /// <summary>Übernimmt geprüfte Einstellungen; ein umbenanntes Signal oder ein Porttausch ändert dabei auch andere Seiten.</summary>
         internal void ApplyGateSettings(LogicGateBaseViewModel viewModel, GateSettingsViewModelBase settings)
         {
             int feedbackNets = FeedbackNetCount;

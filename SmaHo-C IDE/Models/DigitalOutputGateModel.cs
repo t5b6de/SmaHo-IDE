@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace SmaHo_C_IDE.Models
 {
-    public class DigitalOutputGateModel : LogicGateBaseModel
+    public class DigitalOutputGateModel : IoGateModel
     {
         public DigitalOutputGateModel(int id)
             : base(id, GateType.DOut)

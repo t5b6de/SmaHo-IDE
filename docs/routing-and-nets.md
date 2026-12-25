@@ -44,7 +44,7 @@
 - **Disconnecting & Splitting (`RemoveSegment` & `RemoveGate`)**:
   - Removing a wire segment or deleting a gate runs `MultiPolylineConnector.PruneJunctions()` (removes degree-0/1 stubs and merges degree-2 pass-through junctions back into a single segment) and `ExtractConnectedComponents()` (BFS).
   - If disconnected into 2+ components, splits cleanly into separate `MultiPolylineConnector` nets (updating driven/undriven styles automatically).
-- **Cycle Detection & Logical Edges (`RebuildOwnershipAndConnections`, `UpdateFeedback`)**:
+- **Cycle Detection & Logical Edges (`RebuildOwnership`, `LogicalConnections`, `UpdateFeedback`)**:
   - Derives `GateConnectionModel` entries (`DriverPin -> InputPin`) for all driven nets.
   - `Application/GateGraph.cs` holds the directed gate graph of the **whole project** (all nets plus source -> target of each cross-page signal) and runs a BFS (`ClosesCycle`) to detect feedback loops (e.g., `NOT` self-oscillation or multi-gate cycles). Feedback is **allowed with warning** (amber wire style + status bar warning).
   - `SchematicEditor` calls `UpdateFeedback` for all pages after every change, because a loop can run through several pages. Naming a flag can close a loop without a new wire; the settings handler then shows the warning.

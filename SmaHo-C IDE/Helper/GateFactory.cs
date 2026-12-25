@@ -119,8 +119,6 @@ namespace SmaHo_C_IDE.Helper
         {
             switch (gt)
             {
-                // TODO bei EA-Typen, Durchreichen des ID-Managers oder Event beim
-                // Anpassen der ID, da diese den eigentlichen Ein/Ausgang bestimmt
                 case GateType.DIn:
                     return new DigitalInputGateViewModel(new DigitalInputGateModel(id));
 
@@ -170,6 +168,17 @@ namespace SmaHo_C_IDE.Helper
         {
             if (gate.HasControllerId && _IdMgr.GetId(gate.Id, gate.GateType) < 0)
                 throw new InvalidDataException($"{GateTypeInfo.GetDisplayName(gate.GateType)}: ID {gate.Id} ist doppelt vergeben.");
+        }
+
+        /// <summary>Setzt einen Ein-/Ausgang auf einen anderen, freien Port.</summary>
+        /// <exception cref="InvalidOperationException">Port unbekannt oder belegt; das Gatter bleibt unverändert.</exception>
+        public void MoveToFreePort(IoGateModel gate, int id)
+        {
+            if (id < 0 || _IdMgr.GetId(id, gate.GateType) < 0)
+                throw new InvalidOperationException($"Der Port {IoPort.GetLabel(gate.GateType, id)} ist nicht frei.");
+
+            FreeId(gate);
+            gate.SetPort(id);
         }
 
         public void FreeId(LogicGateBaseModel gate)

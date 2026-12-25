@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace SmaHo_C_IDE.ViewModels
 {
-    public class VirtualOutputGateViewModel : LogicGateBaseViewModel
+    public class VirtualOutputGateViewModel : IoGateViewModel
     {
         public VirtualOutputGateViewModel(VirtualOutputGateModel model)
             : base(model)

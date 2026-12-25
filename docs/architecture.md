@@ -38,13 +38,13 @@
 - Scroll range = content + current view + half a view of margin, so it is always possible to scroll on; it stays fixed while a thumb is dragged. Technical limit: +/-100 000 units. Call `InvalidateExtent()` after content changes (`EditorPage` does so on `GraphChanged`, the viewport itself on mouse up). `ViewChanged` fires on every zoom/scroll.
 
 ### Project Model (`Models/Project/`)
-- `ProjectDocument` = settings + pages; `PageDocument` = title + gates + nets; a net = junctions + segments with their route. Plain classes without WPF, the exact content of a project file.
+- `ProjectDocument` = settings + I/O names + pages; `PageDocument` = title + gates + nets; a net = junctions + segments with their route. Plain classes without WPF, the exact content of a project file.
 - **Export**: `SchematicEditor.ExportProject` -> `EditorPage.Export` -> `NetGraphManager.Export`. Ends running drags (`ClearTransientVisuals`). Routes are cleaned (base resolution, no redundant points), so export -> load -> export is identical.
-- **Load**: `SchematicEditor.LoadProject` builds new grid, ID pools, pages and tabs completely and swaps them in only if nothing failed; otherwise `InvalidDataException` and the current project stays. Checks: IDs per pool, one source per signal, times, pin indexes, one net per pin, one output per net, connected nets. Route ends that no longer meet their pins are adjusted, empty routes are auto-routed.
-- **References**: gates have a page-local `key`, independent of the controller ID (which may become editable for I/O gates). `pin` is the global anchor index (inputs, then outputs), so the anchor order of existing gate types is part of the file format.
+- **Load**: `SchematicEditor.LoadProject` builds new grid, ID pools, pages and tabs completely and swaps them in only if nothing failed; otherwise `InvalidDataException` and the current project stays. Checks: IDs per pool, I/O names (existing port, one name each, length), one source per signal, times, pin indexes, one net per pin, one output per net, connected nets. Route ends that no longer meet their pins are adjusted, empty routes are auto-routed.
+- **References**: gates have a page-local `key`, independent of the controller ID (which the user can change for I/O gates). `pin` is the global anchor index (inputs, then outputs), so the anchor order of existing gate types is part of the file format.
 - **File** (`ProjectSerializer`): indented JSON, enum names as text, routes as `"x,y x,y"`. Files with a higher `formatVersion` are refused. Saving writes `<file>.tmp` first, then replaces the target.
 - **Gate settings**: `LogicGateBaseModel.WriteSettings` / `ReadSettings`, overridden by `DelayGateModel` and `SignalFlagModel`.
-- **Format versions**: 1 = initial; 2 = signal flags (`signal`, gates without `id`). Version 1 files are still read and saved as version 2.
+- **Format versions**: 1 = initial; 2 = signal flags (`signal`, gates without `id`). 3 = names of inputs/outputs (`ioNames`). Older files are still read and saved as the current version.
 - **Unsaved changes**: `SchematicEditor.IsModified` compares the current export with the last saved text; no dirty flags needed. File dialogs and prompts live in `MainWindow`.
 - `ProjectSettings` currently holds only the grid step. Its initial values are the defaults for new projects (`ProjectDocument.CreateEmpty(settings)` accepts user defaults later).
 
@@ -58,7 +58,7 @@
 - The last page cannot be deleted (`IsLastPage`); the window offers a new empty project instead, including the usual prompt for unsaved changes.
 - Refused while signals connect the page with **other** pages; `GetCrossPageConnections` lists the signals and pages. Signals used only within the page, targets without source and unnamed flags do not block it.
 - A page with gates needs a confirmation. `DeletePage` itself never asks, but throws `InvalidOperationException` for the last page and for connected pages.
-- One undo step: `DeletePage` restores the current history state without the page (`TryRestorePages`), which also rebuilds the ID pools and so frees the gate IDs. Undo creates the page anew, zoomed to fit.
+- One undo step: `DeletePage` restores the current history state without the page (`TryRestoreState`), which also rebuilds the ID pools and so frees the gate IDs. Undo creates the page anew, zoomed to fit.
 
 ### Cross-Page Signals (`SignalFlagModel`, `SignalFlagViewModel`, `SignalDirectory`, `SignalFlagControl`)
 - `GateType.SignalSource` ("Signal-Ausgang", one input pin) takes a signal, any number of `SignalTarget` ("Signal-Eingang", one output pin) on any page return it. They are linked **only by the signal name** (trimmed, case-insensitive); one source per name, enforced by the dialog and on load. Page titles are display only; at runtime a page is referenced by `EditorPage.Id`.
@@ -68,10 +68,19 @@
 - **Warnings** (orange flag): target without source, flag without name. The status bar counts targets without source in the whole project ("Offene Signale"); deleting a source names the affected pages. Targets keep their name, so a new source with that name connects them again.
 - **Jump**: the text below the flag shows the page(s) of the counterpart; clicking it in `EditMode.Select` selects the page, centers the flag (`SchematicViewport.CenterOnWhenShown`) and lets it blink. A source with several targets opens a menu.
 
+### I/O Ports and Names (`IoPort`, `IoNameTable`, `IoGateModel`, `IoGateViewModel`, `IoPortDirectory`)
+- A port = category (`DIn`, `DOut`, `VIn`, `VOut`) + ID. The port number in the UI is the controller ID, counted from 0 as on the gate (`I0`, `O0`, `VI0`, `VQ0`). `Models/IoPort.cs` holds counts, label prefixes and the name rules.
+- **Names belong to the port, not to the gate**: `SchematicEditor` owns one `IoNameTable` for the project, stored as `ProjectDocument.IoNames` (category + ID + name). Unplaced ports can have names, and a name survives deleting the gate or its page. Names need not be unique.
+- **Limit**: 32 **bytes** in UTF-8 after trimming, no control characters (`IoPort.ValidateName`); same for virtual I/Os, although the firmware cannot store their names yet.
+- `IoPortDirectory` is a snapshot of all placed I/O gates, rebuilt in `SchematicEditor.RefreshStatsAndConnections` like `SignalDirectory`; `IoGateViewModel` reads its name through it.
+- **Dialog** (`IoGateSettingsViewModel`): the name field always shows the name of the entered port; only the name visible on OK is stored. An occupied port shows its page and needs the check box for swapping.
+- **Swap / change port** (`IoPortDirectory.AssignPort`): only the IDs of the gates change, so names stay with the ports, wires and positions with the gates. A free port goes through `GateFactory.MoveToFreePort`, which updates the ID pool.
+- **On the gate**: the name wraps between words to at most three lines inside the body; words wider than the body and surplus lines are cut with "…", never broken inside a word. The tooltip shows it in full.
+
 ### Undo / Redo (`Application/UndoHistory.cs`)
-- Snapshots instead of commands: each history entry lists all pages as `PageSnapshot(PageId, JSON)`; unchanged pages share the same object. Max. 100 steps, in memory only, never part of the project file. Kept on save, reset by `LoadProject`.
-- **Recording**: `EditorPage.ChangeCompleted(description)` after every finished change -> `SchematicEditor.RecordPageChange` serializes that page and all pages with signal flags, because renaming a signal changes several pages in one step (`EditorPage.Describe`, which does not touch previews or running actions). Identical states are ignored. New pages are recorded in `AddNewPage`, deleted ones in `DeletePage`.
-- **Restoring**: `SchematicEditor.TryRestorePages` builds only the differing pages anew (new `EditorPage` + viewport, same `Id`, tab, zoom and position), rebuilds the ID pools for the whole project and swaps everything in only if nothing failed. It then shows a changed page. References to `EditorPage`, gates or nets are therefore invalid after an undo.
+- Snapshots instead of commands: each history entry is a `ProjectSnapshot`: all pages as `PageSnapshot(PageId, JSON)` plus the project-wide I/O names; unchanged pages share the same object. Max. 100 steps, in memory only, never part of the project file. Kept on save, reset by `LoadProject`.
+- **Recording**: `EditorPage.ChangeCompleted(description)` after every finished change -> `SchematicEditor.RecordPageChange` serializes that page and all pages with signal flags or I/O gates, because renaming a signal or swapping ports changes several pages in one step (`EditorPage.Describe`, which does not touch previews or running actions). Identical states are ignored. New pages are recorded in `AddNewPage`, deleted ones in `DeletePage`.
+- **Restoring**: `SchematicEditor.TryRestoreState` builds only the differing pages anew (new `EditorPage` + viewport, same `Id`, tab, zoom and position), rebuilds the ID pools for the whole project and swaps everything in only if nothing failed. It then shows a changed page; if only an I/O name differs, that is the page with the gate on this port. References to `EditorPage`, gates or nets are therefore invalid after an undo.
 - **Running actions**: `Ctrl+Z`, `Ctrl+Y`, `Esc` and right click only cancel a running action; a started drag is reverted via `EditorPage.RevertRequested`. If a drag is interrupted otherwise (save, mode change, lost mouse capture), the reached position stays and becomes a step.
 - The grid step is a working setting and not part of the history.
 
@@ -110,12 +119,12 @@
   - Supports reserving next free (`id < 0`) or specific (`id >= 0`, for project loading).
 
 ### Gate Settings Dialogs (`ViewModels/Settings/`, `Views/Dialogs/`)
-1. Double-click in `EditMode.Select` -> `LogicGateBaseControl.SettingsRequested` (only if `ViewModel.HasSettings`).
+1. Double-click in every mode except `Remove` -> `LogicGateBaseControl.SettingsRequested` (only if `ViewModel.HasSettings`).
 2. `EditorPage.GateSettingsHandler` creates the settings VM and calls `GateSettingsDialog.ShowFor(settings, owner)`.
 3. `CreateSettingsViewModel()` returns a `GateSettingsViewModelBase` holding an editable copy of the model values; a `DataTemplate` in `GateSettingsDialog.xaml` selects the view.
 4. OK runs `Validate()`; an error text keeps the dialog open. When valid, `EditorPage.ApplyGateSettings` calls `Apply()` (writes to the model) and then `NotifySettingsApplied()` (refreshes the gate's display). Cancel discards the copy.
 
-Gates with settings: `DelayGateViewModel` (`DelayGateSettingsViewModel` + `DelayGateSettingsView`: Time 1 / Time 2 in seconds, 0–5400 s, 0.1 s resolution) and `SignalFlagViewModel` (`SignalSource…` / `SignalTargetSettingsViewModel` + views).
+Gates with settings: `DelayGateViewModel` (`DelayGateSettingsViewModel` + `DelayGateSettingsView`: Time 1 / Time 2 in seconds, 0–5400 s, 0.1 s resolution) and `SignalFlagViewModel` (`SignalSource…` / `SignalTargetSettingsViewModel` + views) and all `IoGateViewModel`s (`IoGateSettingsViewModel` + `IoGateSettingsView`).
 
 ---
 

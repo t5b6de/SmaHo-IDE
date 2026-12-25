@@ -13,11 +13,16 @@ namespace SmaHo_C_IDE.Models.Project
         /// Bei jeder Erweiterung des Formats erhöhen: Ältere Programmversionen lehnen die Datei dann ab,
         /// statt unbekannte Angaben beim Speichern stillschweigend zu verlieren.
         /// Version 2: Signal-Flaggen (<see cref="GateDocument.Signal"/>, Gatter ohne ID).
+        /// Version 3: Namen der Ein-/Ausgänge (<see cref="IoNames"/>).
         /// </summary>
-        public const int CurrentFormatVersion = 2;
+        public const int CurrentFormatVersion = 3;
 
         public int FormatVersion { get; set; } = CurrentFormatVersion;
         public ProjectSettings Settings { get; set; } = new();
+
+        /// <summary>Namen der Ein-/Ausgänge, auch nicht platzierter; Ports ohne Namen fehlen.</summary>
+        public List<IoNameDocument> IoNames { get; set; } = [];
+
         public List<PageDocument> Pages { get; set; } = [];
 
         public static ProjectDocument CreateEmpty(ProjectSettings? settings = null) => new()
@@ -34,6 +39,18 @@ namespace SmaHo_C_IDE.Models.Project
     public class ProjectSettings
     {
         public double GridStepMillimeters { get; set; } = DrawingGrid.DefaultStepMillimeters;
+    }
+
+    /// <summary>Name eines Ein-/Ausgangs. Er gehört zum Port (Art und ID), nicht zu einem Gatter.</summary>
+    public record IoNameDocument
+    {
+        /// <summary>Nur <see cref="GateType.DIn"/>, <see cref="GateType.DOut"/>, <see cref="GateType.VIn"/> oder <see cref="GateType.VOut"/>.</summary>
+        public GateType Type { get; init; }
+
+        public int Id { get; init; }
+
+        /// <summary>Höchstens <see cref="IoPort.MaxNameBytes"/> Byte in UTF-8.</summary>
+        public string Name { get; init; } = string.Empty;
     }
 
     public class PageDocument

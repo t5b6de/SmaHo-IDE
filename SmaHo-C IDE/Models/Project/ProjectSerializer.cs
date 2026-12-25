@@ -75,6 +75,7 @@ namespace SmaHo_C_IDE.Models.Project
         private static bool IsComplete(ProjectDocument document)
         {
             return document.Settings != null
+                && document.IoNames != null && document.IoNames.All(n => n != null && n.Name != null)
                 && document.Pages != null
                 && document.Pages.All(p => p != null && p.Title != null && p.Description != null
                     && p.Gates != null && p.Gates.All(g => g != null)

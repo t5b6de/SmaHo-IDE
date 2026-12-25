@@ -335,14 +335,14 @@ namespace SmaHo_C_IDE.Tests
         {
             var history = new UndoHistory();
             for (int i = 0; i < UndoHistory.MaxSteps + 20; i++)
-                Assert.IsTrue(history.Record($"{i}", [new PageSnapshot(0, $"{i}")]));
+                Assert.IsTrue(history.Record($"{i}", new ProjectSnapshot([new PageSnapshot(0, $"{i}")], [])));
 
             int steps = 0;
             for (; history.CanUndo; steps++)
                 history.Undo();
 
             Assert.AreEqual(UndoHistory.MaxSteps, steps);
-            Assert.AreEqual("19", history.Current[0].Content);
+            Assert.AreEqual("19", history.Current.Pages[0].Content);
         }
     }
 }

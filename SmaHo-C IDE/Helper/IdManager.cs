@@ -24,10 +24,10 @@ namespace SmaHo_C_IDE.Helper
                 #define GATE_LIST_ENTRIES 16 
              */
             // Nach Initialisierung sind erst einmal alle False.
-            _DIn = new bool[256];
-            _DOut = new bool[256];
-            _VIn = new bool[64];
-            _VOut = new bool[64];
+            _DIn = new bool[IoPort.GetCount(GateType.DIn)];
+            _DOut = new bool[IoPort.GetCount(GateType.DOut)];
+            _VIn = new bool[IoPort.GetCount(GateType.VIn)];
+            _VOut = new bool[IoPort.GetCount(GateType.VOut)];
 
             _DefaultGateIDs = new bool[250];
             _DelayGateIDs = new bool[30];

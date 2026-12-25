@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace SmaHo_C_IDE.Models
 {
-    public class VirtualInputGateModel : LogicGateBaseModel
+    public class VirtualInputGateModel : IoGateModel
     {
         public VirtualInputGateModel(int id)
         : base(id, GateType.VIn)

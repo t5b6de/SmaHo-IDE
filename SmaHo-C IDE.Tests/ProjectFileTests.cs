@@ -18,6 +18,14 @@ namespace SmaHo_C_IDE.Tests
         private static ProjectDocument CreateSample() => new()
         {
             Settings = new ProjectSettings { GridStepMillimeters = 1.25 },
+            IoNames =
+            [
+                new IoNameDocument { Type = GateType.DIn, Id = 7, Name = "Taster Küche" },
+                new IoNameDocument { Type = GateType.DIn, Id = 255, Name = "nicht platziert" },
+                new IoNameDocument { Type = GateType.DOut, Id = 0, Name = "Lampe" },
+                new IoNameDocument { Type = GateType.VIn, Id = 63, Name = "App \"Licht\"" },
+                new IoNameDocument { Type = GateType.VOut, Id = 1, Name = "Lampe" }
+            ],
             Pages =
             [
                 new PageDocument
@@ -210,6 +218,15 @@ namespace SmaHo_C_IDE.Tests
                 p.Pages[0].Gates.Add(new GateDocument { Key = 9, Type = GateType.SignalSource, Signal = "Licht" });
                 p.Pages[1].Gates.Add(new GateDocument { Key = 9, Type = GateType.SignalSource, Signal = "licht" });
             });
+            static Action<ProjectDocument> AddName(GateType type, int id, string name) =>
+                p => p.IoNames.Add(new IoNameDocument { Type = type, Id = id, Name = name });
+            yield return Case("Name für ein Gatter", AddName(GateType.And, 0, "X"));
+            yield return Case("Name für Eingang 256", AddName(GateType.DIn, 256, "X"));
+            yield return Case("Name für virtuellen Eingang 64", AddName(GateType.VIn, 64, "X"));
+            yield return Case("Name für Port -1", AddName(GateType.DOut, -1, "X"));
+            yield return Case("Port mit zwei Namen", AddName(GateType.DIn, 7, "X"));
+            yield return Case("Name mit 33 Byte", AddName(GateType.DOut, 5, new string('a', 31) + "ä"));
+            yield return Case("Name mit Steuerzeichen", AddName(GateType.DOut, 5, "a\0b"));
             yield return Case("Typ fehlt", p => p.Pages[0].Gates[0].Type = GateType.None);
             yield return Case("Zeit zu groß", p => p.Pages[0].Gates[2].Time1 = 54001);
             yield return Case("Gatterverweis doppelt", p => p.Pages[0].Gates[1].Key = 0);
@@ -244,6 +261,9 @@ namespace SmaHo_C_IDE.Tests
         [DataRow("""{ "formatVersion": "1" }""")]
         [DataRow("""{ "formatVersion": 1, "pages": null }""")]
         [DataRow("""{ "formatVersion": 1, "pages": [ null ] }""")]
+        [DataRow("""{ "formatVersion": 3, "ioNames": null, "pages": [] }""")]
+        [DataRow("""{ "formatVersion": 3, "ioNames": [ null ], "pages": [] }""")]
+        [DataRow("""{ "formatVersion": 3, "ioNames": [ { "type": "DIn", "id": 0, "name": null } ], "pages": [] }""")]
         [DataRow("""{ "formatVersion": 1, "pages": [ { "gates": [ { "type": "Unbekannt" } ] } ] }""")]
         [DataRow("""{ "formatVersion": 1, "pages": [ { "nets": [ { "segments": [ { "points": "1;2" } ] } ] } ] }""")]
         public void Unlesbare_Datei_wird_abgelehnt(string json)
@@ -252,10 +272,12 @@ namespace SmaHo_C_IDE.Tests
         }
 
         [TestMethod]
-        public void Datei_mit_Format_1_wird_gelesen_und_als_aktuelles_Format_gespeichert()
+        [DataRow(1)]
+        [DataRow(2)]
+        public void Datei_mit_Format_1_oder_2_wird_gelesen_und_als_aktuelles_Format_gespeichert(int version)
         {
-            const string json = """
-                { "formatVersion": 1, "settings": { "gridStepMillimeters": 2.5 }, "pages": [ { "title": "Alt", "gates": [
+            string json = $$"""
+                { "formatVersion": {{version}}, "settings": { "gridStepMillimeters": 2.5 }, "pages": [ { "title": "Alt", "gates": [
                     { "key": 0, "type": "DIn", "id": 4, "x": 0, "y": 0 },
                     { "key": 1, "type": "DelayOn", "id": 2, "x": 200, "y": 20, "time1": 15 } ],
                   "nets": [ { "segments": [ { "from": { "gate": 0, "pin": 0 }, "to": { "gate": 1, "pin": 0 }, "points": "80,40 200,40" } ] } ] } ] }
@@ -268,6 +290,7 @@ namespace SmaHo_C_IDE.Tests
             Assert.AreEqual(ProjectDocument.CurrentFormatVersion, project.FormatVersion);
             CollectionAssert.AreEqual(new int?[] { 4, 2 }, project.Pages[0].Gates.Select(g => g.Id).ToList());
             Assert.HasCount(1, project.Pages[0].Nets);
+            Assert.IsEmpty(project.IoNames);
         }
 
         [TestMethod]

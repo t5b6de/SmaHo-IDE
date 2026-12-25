@@ -30,6 +30,7 @@ namespace SmaHo_C_IDE.Application
         private PageTabHeader? _editedHeader;
         private readonly UndoHistory _history = new();
         private SignalDirectory _signals = new([]);
+        private IoNameTable _ioNames = new();
 
         /// <summary>Stand beim letzten Speichern/Öffnen, Vergleichswert für <see cref="IsModified"/>.</summary>
         private string _savedState = string.Empty;
@@ -204,6 +205,7 @@ namespace SmaHo_C_IDE.Application
             return new()
             {
                 Settings = new ProjectSettings { GridStepMillimeters = GridStepMillimeters },
+                IoNames = _ioNames.Export(),
                 Pages = _pages.Select(p => p.Export()).ToList()
             };
         }
@@ -227,6 +229,7 @@ namespace SmaHo_C_IDE.Application
             if (document.Pages.Count == 0)
                 throw new InvalidDataException("Das Projekt enthält keine Seiten.");
 
+            var ioNames = new IoNameTable(document.IoNames);
             var gateFactory = new GateFactory(new IdManager());
             var logicGates = new List<LogicGateBaseModel>();
             var pages = new List<EditorPage>();
@@ -248,6 +251,7 @@ namespace SmaHo_C_IDE.Application
             _editedHeader?.CancelEdit();
             _currentPage?.ClearTransientVisuals();
             _grid = grid;
+            _ioNames = ioNames;
             _gateFactory = gateFactory;
             _logicGates = logicGates;
             _pages = pages;
@@ -264,7 +268,7 @@ namespace SmaHo_C_IDE.Application
             ActivatePage(pages[0]);
             NotifyGridChanged();
 
-            _history.Reset(pages.Select(Capture).ToList());
+            _history.Reset(new ProjectSnapshot(pages.Select(Capture).ToList(), _ioNames.Export()));
             NotifyHistoryChanged();
         }
 
@@ -292,7 +296,7 @@ namespace SmaHo_C_IDE.Application
         /// <summary>Stellt die zuletzt zurückgenommene Änderung wieder her; eine laufende Aktion wird nur abgebrochen.</summary>
         public void Redo() => MoveInHistory(_history.RedoTarget, _history.Redo, RedoText, "Nichts zu wiederholen.");
 
-        private void MoveInHistory(IReadOnlyList<PageSnapshot>? target, Action move, string doneMessage, string emptyMessage)
+        private void MoveInHistory(ProjectSnapshot? target, Action move, string doneMessage, string emptyMessage)
         {
             if (CancelActiveOperation())
                 return;
@@ -303,7 +307,7 @@ namespace SmaHo_C_IDE.Application
                 return;
             }
 
-            if (!TryRestorePages(target))
+            if (!TryRestoreState(target))
                 return;
 
             move();
@@ -315,18 +319,18 @@ namespace SmaHo_C_IDE.Application
 
         private void RecordPageChange(EditorPage page, string description)
         {
-            // Ein umbenanntes Signal ändert auch Ziele auf anderen Seiten; alles zusammen ergibt einen Schritt
+            // Ein umbenanntes Signal oder ein Porttausch ändert auch andere Seiten; alles zusammen ergibt einen Schritt
             var snapshots = _pages
-                .Where(p => p == page || p.SignalFlags.Any())
+                .Where(p => p == page || p.SignalFlags.Any() || p.IoGates.Any())
                 .ToDictionary(p => p.Id, Capture);
-            RecordState(description, _history.Current
+            RecordState(description, _history.Current.Pages
                 .Select(old => snapshots.TryGetValue(old.PageId, out var current) && current != old ? current : old)
                 .ToList());
         }
 
         private void RecordState(string description, IReadOnlyList<PageSnapshot> pages)
         {
-            if (_history.Record(description, pages))
+            if (_history.Record(description, new ProjectSnapshot(pages, _ioNames.Export())))
                 NotifyHistoryChanged();
         }
 
@@ -341,14 +345,16 @@ namespace SmaHo_C_IDE.Application
         /// <summary>
         /// Stellt einen Stand aus dem Verlauf her. Nur abweichende Seiten werden neu aufgebaut, sie behalten Reiter
         /// und Ausschnitt; angezeigt wird danach eine geänderte Seite. Seiten, die im Stand fehlen, werden entfernt.
+        /// Haben sich nur Namen von Ein-/Ausgängen geändert, gilt die Seite mit dem betroffenen Gatter als geändert.
         /// Bei einem Fehler bleibt alles unverändert.
         /// </summary>
         /// <param name="discardedPageId">Seite, deren Inhalt unabhängig vom Verlauf zu verwerfen ist.</param>
-        private bool TryRestorePages(IReadOnlyList<PageSnapshot> target, int? discardedPageId = null)
+        private bool TryRestoreState(ProjectSnapshot target, int? discardedPageId = null)
         {
             var existing = _pages
                 .Select((page, index) => (Page: page, Tab: (TabItem)_tabControl.Items[index]))
                 .ToDictionary(p => p.Page.Id);
+            var ioNames = new IoNameTable(target.IoNames);
             var gateFactory = new GateFactory(new IdManager());
             var logicGates = new List<LogicGateBaseModel>();
             var pages = new List<EditorPage>();
@@ -357,10 +363,10 @@ namespace SmaHo_C_IDE.Application
 
             try
             {
-                foreach (var snapshot in target)
+                foreach (var snapshot in target.Pages)
                 {
                     bool exists = existing.TryGetValue(snapshot.PageId, out var old);
-                    if (exists && snapshot.PageId != discardedPageId && _history.Current.Contains(snapshot))
+                    if (exists && snapshot.PageId != discardedPageId && _history.Current.Pages.Contains(snapshot))
                     {
                         foreach (var model in old.Page.GateModels)
                         {
@@ -370,6 +376,8 @@ namespace SmaHo_C_IDE.Application
 
                         pages.Add(old.Page);
                         tabs.Add(old.Tab);
+                        if (old.Page.IoGates.Any(g => g.PortName != ioNames.GetName(g.Model.GateType, g.Model.Id)))
+                            changedPages.Add(old.Page);
                         continue;
                     }
 
@@ -399,6 +407,7 @@ namespace SmaHo_C_IDE.Application
                 ?? pages.Find(p => p.Id == currentId)
                 ?? pages[Math.Clamp(currentIndex, 0, pages.Count - 1)];
 
+            _ioNames = ioNames;
             _gateFactory = gateFactory;
             _logicGates = logicGates;
             _pages = pages;
@@ -489,7 +498,7 @@ namespace SmaHo_C_IDE.Application
             });
 
             ActivatePage(page);
-            RecordState("Seite hinzugefügt", [.. _history.Current, Capture(page)]);
+            RecordState("Seite hinzugefügt", [.. _history.Current.Pages, Capture(page)]);
         }
 
         /// <summary>Die letzte Seite kann nicht gelöscht werden, ein Projekt hat immer mindestens eine.</summary>
@@ -524,8 +533,8 @@ namespace SmaHo_C_IDE.Application
             if (GetCrossPageConnections(page).Count > 0)
                 throw new InvalidOperationException("Die Seite ist über Signale mit anderen Seiten verbunden.");
 
-            var remaining = _history.Current.Where(s => s.PageId != page.Id).ToList();
-            if (!TryRestorePages(remaining))
+            var remaining = _history.Current.Pages.Where(s => s.PageId != page.Id).ToList();
+            if (!TryRestoreState(_history.Current with { Pages = remaining }))
                 return;
 
             RecordState("Seite gelöscht", remaining);
@@ -570,6 +579,12 @@ namespace SmaHo_C_IDE.Application
         private static SignalDirectory CreateSignalDirectory(IEnumerable<EditorPage> pages) => new(
             pages.SelectMany((page, index) => page.SignalFlags.Select(flag => new SignalLocation(page.Id, index + 1, page.Title, flag))));
 
+        // Lambda statt Methodenverweis, weil Undo und Laden die GateFactory austauschen
+        private IoPortDirectory CreateIoPortDirectory() => new(
+            _pages.SelectMany((page, index) => page.IoGates.Select(gate => new IoPortLocation(index + 1, page.Title, gate))),
+            _ioNames,
+            (gate, id) => _gateFactory.MoveToFreePort(gate, id));
+
         /// <summary>Signalfluss des gesamten Projekts; Signal-Flaggen verbinden dabei die Seiten.</summary>
         private GateGraph BuildGateGraph()
         {
@@ -608,7 +623,7 @@ namespace SmaHo_C_IDE.Application
             page.StatusChanged += OnPageStatusChanged;
             page.JumpRequested += JumpToSignal;
             page.ChangeCompleted += description => RecordPageChange(page, description);
-            page.RevertRequested += () => TryRestorePages(_history.Current, page.Id);
+            page.RevertRequested += () => TryRestoreState(_history.Current, page.Id);
             viewport.ZoomChanged += RefreshZoomText;
 
             return page;
@@ -666,6 +681,10 @@ namespace SmaHo_C_IDE.Application
             _signals = CreateSignalDirectory(_pages);
             foreach (var location in _signals.All)
                 location.Flag.Update(_signals);
+
+            var ports = CreateIoPortDirectory();
+            foreach (var location in ports.All)
+                location.Gate.Update(ports);
 
             var graph = BuildGateGraph();
             foreach (var page in _pages)
