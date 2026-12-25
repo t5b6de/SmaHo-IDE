@@ -88,7 +88,8 @@ The format is no longer pending. Sources of truth in the firmware repo (firmware
 - [x] **B – Netlist and validation**: done, pipeline steps 1 and 2. `NetlistCompiler.Compile(ProjectDocument)` in `SmaHo-C.Core/Compiler/` returns the list of sources with their sinks and all messages with page index and gate key (see `docs/architecture.md`, "Netlist and Validation").
 - [x] **C – EEPROM image**: done, pipeline steps 3 and 4. `EepromCompiler.Compile(ProjectDocument)` in `SmaHo-C.Core/Compiler/` includes step B and returns the complete 64-KiB image and all messages (see `docs/architecture.md`, "EEPROM Image"). Checked byte by byte against the worked example in the firmware docs (§7), not yet on a real controller.
 - [x] **D – IDE integration**: done. `Werkzeuge > Schaltplan prüfen` (`F7`) runs `EepromCompiler.Compile` without a controller and shows messages with jumps and the usage of the controller resources (see `docs/architecture.md`, "Checking the Schematic").
-- [ ] **E – `SmaHo-C.Protocol` and upload**: pipeline step 5.
+- [ ] **E – `SmaHo-C.Protocol` and upload** (**on hold**, decided 2026-12-25): pipeline step 5. Needs a test controller with firmware >= 2.1. The only spare hardware (main board with LAN-UART extension) is unassembled, runs older firmware and is kept as a replacement in case of failure. Continue with work that needs no controller.
+  - When resumed: read and back up the existing EEPROM to a file before the first write, and refuse to write to firmware < 2.1.
 
 ### Splitting the Solution into Libraries (`Core` done, `Protocol` open)
 Split only where code has a second user or must stay free of WPF:
