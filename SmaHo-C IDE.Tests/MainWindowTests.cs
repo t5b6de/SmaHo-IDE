@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 
 namespace SmaHo_C_IDE.Tests
@@ -80,6 +81,31 @@ namespace SmaHo_C_IDE.Tests
 
             button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Assert.AreEqual(1, window.PagesTabControl.SelectedIndex);
+        }
+
+        [TestMethod]
+        public void Entf_loescht_die_Auswahl_aber_nicht_beim_Schreiben_im_Textfeld()
+        {
+            var window = new MainWindow();
+            var editor = (SchematicEditor)window.DataContext;
+            editor.LoadProject(new ProjectDocument
+            {
+                Pages = [new PageDocument { Title = "Bad", Gates = [new GateDocument { Type = GateType.And, Id = 0 }] }]
+            });
+            Layout(window);
+            using var source = new HwndSource(new HwndSourceParameters("Test", 100, 100) { WindowStyle = 0 });
+            void PressDelete(UIElement focused) =>
+                focused.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Delete) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+
+            var tab = (TabItem)window.PagesTabControl.Items[0];
+            var titleBox = ((PageTabHeader)tab.Header).TitleBox;
+            editor.SelectAll();
+
+            PressDelete(titleBox);
+            Assert.AreEqual(1, editor.CurrentPage.GateCount);
+
+            PressDelete(tab);
+            Assert.AreEqual(0, editor.CurrentPage.GateCount);
         }
 
         private static CheckResultPanel Layout(MainWindow window)

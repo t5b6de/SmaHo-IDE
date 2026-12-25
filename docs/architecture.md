@@ -10,7 +10,7 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/`, which lies in the WPF-fr
   - `WndProc` hook forwards `WM_MOUSEHWHEEL` (second/tilt wheel, no WPF event) to the current page.
   - Left `StackPanel` binds `ToggleButton.IsChecked` to `SchematicEditor.CurrentEditMode` via `Helper/EnumToBoolConverter.cs`.
   - `AddGate` button opens a `ContextMenu` with `MenuItem.Tag` = `GateType`, covering all gate types (I/O, basic gates, flip-flops, submenu `Zeitfunktionen` for the 7 delays, MDS). Clicking an item sets `_Editor.AddGateType(gateType)` and `CurrentEditMode = EditMode.AddGate`.
-  - Bottom `StatusBar` displays `StatusText` (colored by `StatusSeverity`: `Info`, `Warning`, `Error`), `PageStatsText` and `ZoomText`. `Esc` cancels the active wire/junction/leg operation or else returns to `EditMode.Select`; `Backspace` removes the last corner while click drawing.
+  - Bottom `StatusBar` displays `StatusText` (colored by `StatusSeverity`: `Info`, `Warning`, `Error`), `PageStatsText` and `ZoomText`. `Esc` cancels the active operation, or else clears the selection, or else returns to `EditMode.Select`; `Ctrl+A` selects all gates of the page and `Del` deletes the selection (both are left to a focused text field or menu); `Backspace` removes the last corner while click drawing.
   - `Views/Toolbar/` and `Views/Pages/` exist in `.csproj` as empty folders.
 
 ### Application Layer (`Application/`)
@@ -21,18 +21,30 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/`, which lies in the WPF-fr
   - Propagates `CurrentEditMode` (default `EditMode.Select`) and `IsActivated` to the active `EditorPage`.
 - `EditorPage.cs`:
   - Subscribes to `SchematicViewport.Surface` (not the `Canvas`, which has size 0) `MouseLeftButtonDown`, `MouseMove`, `MouseLeftButtonUp`, `MouseRightButtonDown`, `MouseLeave`.
-  - `EditMode.Select`: drags `JunctionNetNode`s and single wire legs (`SegmentDragSession`) on the canvas; gate dragging is handled by `LogicGateBaseControl`.
+  - `EditMode.Select`: drags `JunctionNetNode`s and single wire legs (`SegmentDragSession`) on the canvas; a drag starting on empty space opens the selection rectangle. `LogicGateBaseControl` recognizes clicks and drags on gates, but only reports them (`Pressed`, `Clicked`, `Dragged`); `EditorPage` changes the selection and moves the gates (see "Selection").
   - `EditMode.AddGate`: invokes `GateRequested()`, attaches `EditState`, `DeletionRequested` and `SettingsRequested`, adds `ViewModel` to `_gateViewModels`, adds control to `_canvas`, centers it on the click (`CenterGateAt`). While hovering, `UpdateGatePreview` shows a half-transparent gate from `GatePreviewRequested()` (`GateFactory.CreatePreview`, placeholder ID, label `?`); it is display only (not hit-testable) and never enters `_gateViewModels`, the ID pool or the net graph. It is hidden over existing gates.
     - Clicks on existing gates are handled by `LogicGateBaseControl` and never place a gate; a double-click opens the settings dialog. Only the first click of a sequence sets `EditState.ClickedGate`, and the surface ignores clicks with `ClickCount >= 2`, so a double-click on empty space places exactly one gate and opens no dialog.
     - `EditorPage.ShowSettingsDialog` is the replaceable dialog call for tests.
   - `EditMode.Connect`: magnetic snap ring (`cAnchorHitRadius = 10.0`, `cWireHitRadius = 8.0`; screen units, converted by `HitScale`, at most doubled when zoomed out), live preview of the real route (`Polyline`) colored by `NetGraphManager.CanConnect`, wiring by drag or by click drawing, delegates commit to `NetGraphManager.TryConnect`. A double-click on a gate opens its settings dialog, unless the first click started a wire or one is being drawn (pins and wires take precedence); `EditorPage.CanvasOnMouseDown` handles this, not the gate control.
-  - `EditMode.Remove`: hovering highlights wire segments in `Crimson`; clicking a wire calls `NetGraphManager.RemoveSegment`. Deleting a gate triggers `CollectionChanged` -> `NetGraphManager.RemoveGate`.
+  - `EditMode.Remove`: hovering highlights wire segments in `Crimson`; clicking a wire calls `NetGraphManager.RemoveSegment`. Deleting gates (single or selection) runs through `EditorPage.DeleteGates` -> `NetGraphManager.RemoveGates`.
 - `NetGraphManager.cs`:
   - Page-level net & directed graph coordinator (merges, splits, junction pruning, cycle detection via BFS). See [routing-and-nets.md](routing-and-nets.md).
 - `GateGraph.cs`:
   - Directed signal flow between gates of **all** pages including signal flags, built on demand by `SchematicEditor.BuildGateGraph`; `ClosesCycle` is the feedback check.
 - `SegmentDragSession.cs`:
   - One drag of a wire leg, including junctions that slide along with it.
+- `PageSelection.cs`, `InnerWires.cs`, `GateMoveSession.cs`:
+  - Selected gates of a page, the wires between them, and moving gates as a rigid group (see "Selection").
+
+### Selection (`Application/PageSelection.cs`)
+- `EditorPage.Selection` holds the selected `Gates` (page order) and the `Wires` between them. Only gates are selected; wires follow automatically. Meant to be reused by copy/paste.
+- **Not part of the project**: no undo step, no effect on `IsModified`; exporting (saving) keeps it. It refers to live objects, so it is cleared on page change, mode change, undo/redo and load. Cancelling a drag also rebuilds the page, but `SchematicEditor.RevertPage` restores the selection by gate position in the list.
+- **Selecting** (`EditMode.Select` only): click = this gate only, `Shift`/`Ctrl` click = add/remove, rectangle = gates whose whole control lies inside (`Shift`/`Ctrl` adds), click on empty space = clear. Wires and junctions take precedence over the rectangle, and dragging them keeps the selection. An already selected gate changes the selection only on release without dragging, because pressing it may start a group drag. Clicks with `Shift`/`Ctrl` never count as a double-click.
+- **Inner wires** (`NetGraphManager.FindInnerWires`): the parts of a net on the way between two pins of the group. A junction belongs to it only if at least two of its wires lead to selected gates; an unselected gate in between interrupts the path.
+- **Moving** (`GateMoveSession`, also for a single gate): the dragged gate snaps to the grid, all others and the inner junctions move by the same distance. Inner segments are shifted as a whole (`NetSegment.BeginRigidMove` / `MoveRigidly` / `EndRigidMove`) and ignore their end nodes meanwhile; outer segments adapt through their end nodes as usual.
+- **Deleting**: `DeleteSelection` removes all gates at once (one graph update, one undo step). Does nothing while an operation is running.
+- **Display**: `LogicGateBaseControl.OnRender` draws the frame behind the gate (not hit-testable, so it never covers a wire); one `WireSelectionHighlight` per page draws a halo behind all inner wires, whose own color and dashes stay visible. Colors are in `Views/SelectionBrushes.cs`. Do not use one extra line per wire: with several hundred gates that made selecting and dragging noticeably slow.
+- Tests replace the modifier keys via `EditState.GetModifiers`.
 
 ### Viewport (`Views/Controls/SchematicViewport.cs`)
 - `Surface` (clipping `Border`, receives all mouse input and capture) -> `Canvas` (size 0, `RenderTransform` = zoom + offset) plus two own `ScrollBar`s. Always query positions relative to `Canvas`; they are drawing coordinates independent of zoom.

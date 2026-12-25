@@ -24,7 +24,9 @@
    - `EditMode.Select` sub-line drags run through `SegmentDragSession`. If the dragged leg is the first/last leg of its segment and ends at a `JunctionNetNode`, a `JunctionSlider` moves the junction along with it (e.g. stem of a T slides along the bar, or a bar moves and the stem stretches).
    - Range = extent of the other incident legs that lie along the movement axis (last grid point at least 2 units before a node); legs across the axis simply move along. Beyond the range the junction stops and the normal connector stub appears. Incident segments are frozen (`FreezeRoute`) during the drag and cleaned up afterwards (`NormalizeRoute`).
    - Snapping (`DrawingGrid.Snap`: grid point or guide within 8 screen px, whichever is closer); guides are parallel neighbour legs, axes of fixed endpoints (`NetSegment.GetSnapCoordinates`) and corners of wires adjoining a sliding junction. Aligned legs become one line on mouse up.
-6. **Net (`MultiPolylineConnector` in `Views/Controls/Routing/MultiPolylineConnector.cs`)**:
+6. **Moving gates (`Application/GateMoveSession.cs`)**:
+   - Wires between the moved gates are shifted unchanged including corners and junctions (`FindInnerWires`), also a wire from a gate back to itself. All other wires adapt through `NetSegment.OnEndpointChanged`. See "Selection" in `architecture.md`.
+7. **Net (`MultiPolylineConnector` in `Views/Controls/Routing/MultiPolylineConnector.cs`)**:
    - Owns a connected graph `(Nodes, Segments)` for one electrical net on a `Canvas`.
    - **Visual states**:
      - **Undriven** (`OutputPins.Count == 0`): `DarkOrange` dashed line (`[5, 3]`) — indicates inputs wired together before an output driver is attached.
@@ -41,8 +43,8 @@
 - **Merging & Branching (`TryConnect`)**:
   - Connecting onto a `NetSegment` splits it via `MultiPolylineConnector.SplitSegment` by inserting a `JunctionNetNode`.
   - Connecting two separate nets merges them via `MultiPolylineConnector.Absorb`.
-- **Disconnecting & Splitting (`RemoveSegment` & `RemoveGate`)**:
-  - Removing a wire segment or deleting a gate runs `MultiPolylineConnector.PruneJunctions()` (removes degree-0/1 stubs and merges degree-2 pass-through junctions back into a single segment) and `ExtractConnectedComponents()` (BFS).
+- **Disconnecting & Splitting (`RemoveSegment` & `RemoveGates`)**:
+  - Removing a wire segment or deleting gates runs `MultiPolylineConnector.PruneJunctions()` (removes degree-0/1 stubs and merges degree-2 pass-through junctions back into a single segment) and `ExtractConnectedComponents()` (BFS).
   - If disconnected into 2+ components, splits cleanly into separate `MultiPolylineConnector` nets (updating driven/undriven styles automatically).
 - **Cycle Detection & Logical Edges (`RebuildOwnership`, `LogicalConnections`, `UpdateFeedback`)**:
   - Derives `GateConnectionModel` entries (`DriverPin -> InputPin`) for all driven nets.

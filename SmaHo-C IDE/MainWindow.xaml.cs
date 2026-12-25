@@ -256,6 +256,11 @@ namespace SmaHo_C_IDE
                 case (Key.Z, ModifierKeys.Control | ModifierKeys.Shift):
                     _Editor.Redo();
                     return true;
+                case (Key.A, ModifierKeys.Control):
+                    _Editor.SelectAll();
+                    return true;
+                case (Key.Delete, ModifierKeys.None):
+                    return _Editor.DeleteSelection();
                 case (Key.F7, ModifierKeys.None):
                     _Editor.CheckSchematic();
                     return true;
@@ -274,6 +279,10 @@ namespace SmaHo_C_IDE
                     e.Handled = true;
                 return;
             }
+
+            // Entf und Strg+A gehören einem Textfeld oder offenen Menü, solange dieses den Fokus hat
+            if (e.Key is Key.Delete or Key.A && e.OriginalSource is TextBoxBase or PasswordBox or MenuItem)
+                return;
 
             if (e.Key == Key.Escape)
             {

@@ -51,6 +51,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
   - Portnummer und Name (höchstens 32 Byte in UTF-8) aller physischen und virtuellen Ein-/Ausgänge per Doppelklick. Der Name gehört zum Port; belegte Ports lassen sich tauschen, auch über Seiten hinweg. Im Gatter steht der Name gekürzt, vollständig im Tooltip.
   - Übersichtstabelle aller Ein-/Ausgänge (`Bearbeiten` > `Namen der Ein-/Ausgänge...`), auch der nicht platzierten: Namen zügig über die Tastatur eingeben, mit Suche und Filter.
   - Fehlermeldung, wenn die Kapazität des Controllers für eine Gatterart erschöpft ist.
+  - Mehrfachauswahl per Klick, Umschalt-/Strg-Klick, Auswahlrahmen oder `Strg+A`: gemeinsam verschieben oder mit `Entf` löschen. Leitungen zwischen den ausgewählten Gattern wandern unverändert mit.
   - Verschieben von Gattern, Verzweigungspunkten (Lötpunkten mit Fang-Ring) und einzelnen orthogonalen Leitungsteilstücken auf der Zeichenfläche (`Select`-Modus) sowie Löschen von Gattern oder einzelnen Leitungen (`Remove`-Modus mit hervorgehobener Oberlayer-Linie).
 - **Netz- & Graph-Verdrahtung (`NetGraphManager`, `MultiPolylineConnector`)**
   - Seitenweite Netze: 1 Ausgang kann bis zu 15 Eingänge treiben; richtungsunabhängiges Verbinden von Pins, Knotenpunkten und bestehenden Leitungen (inkl. T-Abzweigungen mit Lötpunkt).
@@ -65,7 +66,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 1. **Grafische Gattersymbole**: Die Gatter zeigen bisher nur Textkürzel; geplant sind gezeichnete Symbole im Stil von LOGO!Soft.
 2. **Controller-Anbindung**: Übertragen zum und Lesen vom Controller stehen noch aus.
 3. **Leitungsführung**: Leitungen weichen Gattern nicht aus, und Kreuzungen werden noch nicht besonders gekennzeichnet.
-4. **Weitere Funktionen**: Mehrfachauswahl, Kopieren/Einfügen, Drucken/PDF-Export, sichtbares Raster und ein Dialog für Programmeinstellungen fehlen noch.
+4. **Weitere Funktionen**: Kopieren/Einfügen, Drucken/PDF-Export, sichtbares Raster und ein Dialog für Programmeinstellungen fehlen noch.
 
 ---
 
@@ -83,7 +84,7 @@ dotnet test "SmaHo-C IDE.sln"
 ## Geplante Funktionen (Roadmap)
 
 - **Bearbeitungsfunktionen**:
-  - Mehrfachauswahl sowie Kopieren und Einfügen, auch zwischen Seiten und mehreren laufenden Programmen.
+  - Kopieren und Einfügen, auch zwischen Seiten und mehreren laufenden Programmen.
 - **Controller-Kompilierung & Upload**:
   - Übersetzen des Schaltplans in das EEPROM-Abbild des Mikrocontrollers, anschließend Übertragung in 128-Byte-Seiten mit CRC-8. Format und Protokoll sind im Firmware-Repository `SmahoC-Firmware` unter `docs/` beschrieben (Firmware ab 2.1).
   - Der Compiler entsteht in `SmaHo-C.Core` in mehreren Schritten. Erledigt sind die Auslagerung der Modelle samt Pin-Tabelle, Prüfung des Schaltplans, Netzliste, EEPROM-Abbild und die Einbindung in die Oberfläche; als Nächstes folgt die Übertragung zum Controller.

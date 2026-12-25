@@ -7,11 +7,10 @@ using SmaHo_C_IDE.Services;
 using SmaHo_C_IDE.ViewModels;
 using SmaHo_C_IDE.ViewModels.Routing;
 using SmaHo_C_IDE.ViewModels.Settings;
+using SmaHo_C_IDE.Views;
 using SmaHo_C_IDE.Views.Controls;
 using SmaHo_C_IDE.Views.Controls.Routing;
 using SmaHo_C_IDE.Views.Dialogs;
-using System.Collections.ObjectModel;
-using System.Collections.Specialized;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -60,7 +59,7 @@ namespace SmaHo_C_IDE.Application
         /// <summary>Zeigt den Einstellungsdialog an, true = OK. In Tests ersetzbar.</summary>
         internal Func<GateSettingsViewModelBase, Window?, bool> ShowSettingsDialog { get; set; } = GateSettingsDialog.ShowFor;
 
-        private readonly ObservableCollection<LogicGateBaseViewModel> _gateViewModels = [];
+        private readonly List<LogicGateBaseControl> _gates = [];
         private readonly NetGraphManager _netManager;
         private readonly SchematicViewport _viewport;
         private readonly Canvas _canvas;
@@ -69,6 +68,7 @@ namespace SmaHo_C_IDE.Application
         private const double cClickTolerance = 4.0;
 
         private const string cGateMoved = "Gatter verschoben";
+        private const string cSelectionMoved = "Auswahl verschoben";
         private const string cJunctionMoved = "Verzweigungspunkt verschoben";
         private const string cWireMoved = "Leitungsführung angepasst";
         private const string cConnected = "Leitung verbunden";
@@ -89,13 +89,24 @@ namespace SmaHo_C_IDE.Application
 
         private SegmentDragSession? _segmentDrag;
 
+        /// <summary>Läuft, sobald ein gezogenes Gatter wirklich bewegt wurde.</summary>
+        private GateMoveSession? _gateMove;
+
+        /// <summary>Änderung der Auswahl beim Loslassen; entfällt, wenn stattdessen gezogen wird.</summary>
+        private Action? _selectionOnClick;
+
+        private readonly Rectangle _selectionBand;
+        private bool _isBandActive;
+        private bool _bandExtendsSelection;
+        private Point _bandEnd;
+
         // Erst nach merklicher Mausbewegung verschieben, damit ein bloßer Klick nichts ins Raster zieht
         private Point _selectMouseDownPos;
-        private bool _hasSelectionMoved;
+        private bool _hasDragMoved;
 
         private const double cGatePreviewOpacity = 0.5;
 
-        // Reine Anzeige: weder in _gateViewModels noch im ID-Pool oder Netzgraphen bekannt
+        // Reine Anzeige: weder in _gates noch im ID-Pool oder Netzgraphen bekannt
         private LogicGateBaseControl? _gatePreview;
         private Point? _lastPlacedGatePos;
 
@@ -114,13 +125,20 @@ namespace SmaHo_C_IDE.Application
 
         public double Zoom => _viewport.Zoom;
         public SchematicViewport Viewport => _viewport;
-        public IEnumerable<LogicGateBaseModel> GateModels => _gateViewModels.Select(g => g.Model);
-        public IEnumerable<SignalFlagViewModel> SignalFlags => _gateViewModels.OfType<SignalFlagViewModel>();
-        public IEnumerable<IoGateViewModel> IoGates => _gateViewModels.OfType<IoGateViewModel>();
-        private LogicGateBaseControl? DraggedGate => _canvas.Children.OfType<LogicGateBaseControl>().FirstOrDefault(c => c.IsDragging);
+        public IEnumerable<LogicGateBaseModel> GateModels => GateViewModels.Select(g => g.Model);
+        public IEnumerable<SignalFlagViewModel> SignalFlags => GateViewModels.OfType<SignalFlagViewModel>();
+        public IEnumerable<IoGateViewModel> IoGates => GateViewModels.OfType<IoGateViewModel>();
+        private IEnumerable<LogicGateBaseViewModel> GateViewModels => _gates.Select(g => g.ViewModel);
+        private LogicGateBaseControl? DraggedGate => _gates.Find(g => g.IsDragging);
+
+        /// <summary>Ausgewählte Gatter samt den Leitungen dazwischen.</summary>
+        public PageSelection Selection { get; }
+
+        private bool IsOperationRunning =>
+            _isDraggingWire || _draggingJunction != null || _segmentDrag != null || _isBandActive || DraggedGate != null;
 
         public IReadOnlyList<GateConnectionModel> LogicalConnections => _netManager.LogicalConnections;
-        public int GateCount => _gateViewModels.Count;
+        public int GateCount => _gates.Count;
         public int NetCount => _netManager.Nets.Count;
         public int UndrivenNetCount => _netManager.Nets.Count(n => !n.IsDriven);
         public int FeedbackNetCount => _netManager.FeedbackCycleNetCount;
@@ -133,17 +151,22 @@ namespace SmaHo_C_IDE.Application
             Id = id;
             EditState = new EditState(grid);
             _netManager = new NetGraphManager(_canvas, grid, getProjectGraph);
+            Selection = new PageSelection(_gates, _netManager);
 
             _surface.MouseLeftButtonDown += CanvasOnMouseDown;
             _surface.MouseMove += CanvasOnMouseMove;
             _surface.MouseLeftButtonUp += CanvasOnMouseUp;
             _surface.MouseRightButtonDown += CanvasOnMouseRightButtonDown;
             _surface.MouseLeave += CanvasOnMouseLeave;
+            _surface.LostMouseCapture += (_, e) =>
+            {
+                // Maus entzogen (z. B. Fensterwechsel): Das Loslassen käme nie an
+                if (e.OriginalSource == _surface)
+                    EndSelectionBand();
+            };
 
             Title = string.Empty;
             Description = string.Empty;
-
-            _gateViewModels.CollectionChanged += GateViewModels_CollectionChanged;
 
             _temporaryLine = new Polyline
             {
@@ -166,6 +189,14 @@ namespace SmaHo_C_IDE.Application
             };
             Panel.SetZIndex(_snapIndicator, 10);
             _canvas.Children.Add(_snapIndicator);
+
+            _selectionBand = new Rectangle
+            {
+                Stroke = SelectionBrushes.Outline,
+                Fill = SelectionBrushes.BandFill,
+                IsHitTestVisible = false
+            };
+            Panel.SetZIndex(_selectionBand, 11);
 
             GraphChanged += _viewport.InvalidateExtent;
             _viewport.ViewChanged += OnViewChanged;
@@ -194,6 +225,7 @@ namespace SmaHo_C_IDE.Application
         public void ClearTransientVisuals()
         {
             string? completedMove = EndMove();
+            EndSelectionBand();
 
             if (_isDraggingWire)
             {
@@ -227,7 +259,10 @@ namespace SmaHo_C_IDE.Application
         private string? EndMove()
         {
             if (DraggedGate is LogicGateBaseControl gate)
-                return gate.EndDrag() ? cGateMoved : null;
+            {
+                gate.EndDrag();
+                return EndGateMove();
+            }
 
             if (_draggingJunction == null && _segmentDrag == null)
                 return null;
@@ -239,13 +274,23 @@ namespace SmaHo_C_IDE.Application
             if (_surface.IsMouseCaptured)
                 _surface.ReleaseMouseCapture();
 
-            return _hasSelectionMoved ? description : null;
+            return _hasDragMoved ? description : null;
+        }
+
+        private string? EndGateMove()
+        {
+            if (_gateMove is not { } move)
+                return null;
+
+            _gateMove = null;
+            move.End();
+            return move.GateCount > 1 ? cSelectionMoved : cGateMoved;
         }
 
         /// <summary>Bricht die laufende Aktion ab und nimmt ein begonnenes Verschieben zurück. False, wenn keine lief.</summary>
         public bool CancelActiveOperation()
         {
-            bool hadOperation = _isDraggingWire || _draggingJunction != null || _segmentDrag != null || DraggedGate != null;
+            bool hadOperation = IsOperationRunning;
             bool hasMoved = EndMove() != null;
             ClearTransientVisuals();
             if (hasMoved)
@@ -254,24 +299,6 @@ namespace SmaHo_C_IDE.Application
                 StatusChanged?.Invoke("Aktion abgebrochen.", StatusSeverity.Info);
 
             return hadOperation;
-        }
-
-        private void GateViewModels_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
-        {
-            if (e.Action != NotifyCollectionChangedAction.Remove || e.OldItems == null)
-                return;
-
-            foreach (var item in e.OldItems)
-            {
-                if (item is LogicGateBaseViewModel lgbvm)
-                {
-                    _netManager.RemoveGate(lgbvm);
-                    GateViewModelDeleted?.Invoke(lgbvm, lgbvm.Model);
-                    lgbvm.Dispose();
-                }
-            }
-
-            GraphChanged?.Invoke();
         }
 
         private void CanvasOnMouseDown(object sender, MouseButtonEventArgs e)
@@ -343,9 +370,9 @@ namespace SmaHo_C_IDE.Application
 
             if (EditState.EditMode == EditMode.Select)
             {
-                if (_draggingJunction != null || _segmentDrag != null)
+                if (_draggingJunction != null || _segmentDrag != null || _isBandActive)
                 {
-                    DragSelection(pos);
+                    HandleSelectMouseMove(pos);
                     return;
                 }
 
@@ -366,12 +393,12 @@ namespace SmaHo_C_IDE.Application
             }
         }
 
-        internal void DragSelection(Point pos)
+        internal void HandleSelectMouseMove(Point pos)
         {
-            if (!_hasSelectionMoved && IsSameClickPosition(pos, _selectMouseDownPos))
+            if (!_hasDragMoved && IsSameClickPosition(pos, _selectMouseDownPos))
                 return;
 
-            _hasSelectionMoved = true;
+            _hasDragMoved = true;
 
             if (_draggingJunction != null)
             {
@@ -380,6 +407,9 @@ namespace SmaHo_C_IDE.Application
             }
 
             _segmentDrag?.Move(pos, GuideSnapDistance);
+
+            if (_isBandActive)
+                UpdateSelectionBand(pos);
         }
 
         private Point SnapToGridOrGuides(Point pos, IReadOnlyCollection<Point> guides)
@@ -393,13 +423,19 @@ namespace SmaHo_C_IDE.Application
         private PreConnectedEndpoint? FindConnectTarget(Point pos)
         {
             Point? alignWith = _isDraggingWire && _wirePoints.Count > 0 ? _wirePoints[^1] : null;
-            return _netManager.FindConnectTarget(pos, _gateViewModels, AnchorHitRadius, WireHitRadius, alignWith);
+            return _netManager.FindConnectTarget(pos, GateViewModels, AnchorHitRadius, WireHitRadius, alignWith);
         }
 
         private void CanvasOnMouseUp(object sender, MouseButtonEventArgs e)
         {
             if (!EditState.IsActivated)
                 return;
+
+            if (_isBandActive)
+            {
+                CompleteSelectionBand();
+                return;
+            }
 
             if (_draggingJunction != null || _segmentDrag != null)
             {
@@ -502,10 +538,13 @@ namespace SmaHo_C_IDE.Application
             control.DeletionRequested += GateDeletionHandler;
             control.SettingsRequested += GateSettingsHandler;
             control.MoveCompleted += GateMovedHandler;
+            control.Pressed += GatePressedHandler;
+            control.Clicked += GateClickedHandler;
+            control.Dragged += GateDraggedHandler;
             if (control is SignalFlagControl flag)
                 flag.JumpRequested += SignalJumpHandler;
 
-            _gateViewModels.Add(control.ViewModel);
+            _gates.Add(control);
             _canvas.Children.Add(control);
         }
 
@@ -531,7 +570,7 @@ namespace SmaHo_C_IDE.Application
         {
             var page = new PageDocument { Title = Title, Description = Description };
             var gateKeys = new Dictionary<LogicGateBaseViewModel, int>();
-            foreach (var gate in _gateViewModels)
+            foreach (var gate in GateViewModels)
             {
                 int key = gateKeys.Count;
                 gateKeys.Add(gate, key);
@@ -549,7 +588,7 @@ namespace SmaHo_C_IDE.Application
             }
 
             page.Nets = _netManager.Export(gateKeys);
-            gates = _gateViewModels.ToList();
+            gates = GateViewModels.ToList();
             return page;
         }
 
@@ -578,12 +617,12 @@ namespace SmaHo_C_IDE.Application
 
         public void UpdateFeedback(GateGraph projectGraph) => _netManager.UpdateFeedback(projectGraph);
 
-        public bool Contains(LogicGateBaseViewModel gate) => _gateViewModels.Contains(gate);
+        public bool Contains(LogicGateBaseViewModel gate) => GateViewModels.Contains(gate);
 
         /// <summary>Rückt ein Gatter in die Bildmitte und lässt es kurz blinken.</summary>
         public void ShowGate(LogicGateBaseViewModel gate)
         {
-            var control = _canvas.Children.OfType<LogicGateBaseControl>().FirstOrDefault(c => ReferenceEquals(c.ViewModel, gate));
+            var control = _gates.Find(c => ReferenceEquals(c.ViewModel, gate));
             if (control == null)
                 return;
 
@@ -643,6 +682,8 @@ namespace SmaHo_C_IDE.Application
             // Beim Zoomen/Scrollen bleibt die Maus stehen, die Zeichenfläche darunter nicht
             if (_gatePreview != null)
                 UpdateGatePreview(Mouse.GetPosition(_canvas));
+            else if (_isBandActive && _hasDragMoved)
+                UpdateSelectionBand(Mouse.GetPosition(_canvas));
         }
 
         private bool IsSameClickPosition(Point a, Point b)
@@ -690,7 +731,7 @@ namespace SmaHo_C_IDE.Application
         internal void HandleSelectMouseDown(Point pos)
         {
             _selectMouseDownPos = pos;
-            _hasSelectionMoved = false;
+            _hasDragMoved = false;
 
             var junctionHit = _netManager.FindNearestJunction(pos, AnchorHitRadius);
             if (junctionHit != null)
@@ -717,7 +758,130 @@ namespace SmaHo_C_IDE.Application
                 _netManager.SetSegmentHighlight(_segmentDrag.Net, _segmentDrag.Segment, Brushes.DodgerBlue);
                 _surface.Cursor = _segmentDrag.IsHorizontal ? Cursors.SizeNS : Cursors.SizeWE;
                 _surface.CaptureMouse();
+                return;
             }
+
+            _isBandActive = true;
+            _bandExtendsSelection = EditState.IsExtendingSelection;
+            _surface.CaptureMouse();
+        }
+
+        private void UpdateSelectionBand(Point pos)
+        {
+            _bandEnd = pos;
+            var area = new Rect(_selectMouseDownPos, pos);
+            _selectionBand.Width = area.Width;
+            _selectionBand.Height = area.Height;
+            _selectionBand.StrokeThickness = 1.0 / _viewport.Zoom;
+            Canvas.SetLeft(_selectionBand, area.X);
+            Canvas.SetTop(_selectionBand, area.Y);
+
+            if (!_canvas.Children.Contains(_selectionBand))
+                _canvas.Children.Add(_selectionBand);
+        }
+
+        /// <summary>Wählt aus, was vollständig im Rahmen liegt; ein bloßer Klick ins Leere hebt die Auswahl auf.</summary>
+        private void CompleteSelectionBand()
+        {
+            bool wasDragged = _hasDragMoved;
+            bool extend = _bandExtendsSelection;
+            var area = new Rect(_selectMouseDownPos, _bandEnd);
+            EndSelectionBand();
+
+            if (wasDragged)
+            {
+                var enclosed = _gates.Where(g => area.Contains(new Rect(g.ViewModel.CurrentPosition, new Size(g.Width, g.Height))));
+                Select(extend ? Selection.Gates.Concat(enclosed) : enclosed);
+            }
+            else if (!extend)
+            {
+                Select([]);
+            }
+        }
+
+        private void EndSelectionBand()
+        {
+            if (!_isBandActive)
+                return;
+
+            _isBandActive = false;
+            _canvas.Children.Remove(_selectionBand);
+            if (_surface.IsMouseCaptured)
+                _surface.ReleaseMouseCapture();
+        }
+
+        /// <summary>Ändert die Auswahl auf Wunsch des Benutzers und meldet das Ergebnis in der Statuszeile.</summary>
+        private void Select(IEnumerable<LogicGateBaseControl> gates)
+        {
+            bool wasEmpty = Selection.IsEmpty;
+            Selection.Set(gates);
+            if (Selection.IsEmpty && wasEmpty)
+                return;
+
+            StatusChanged?.Invoke(
+                Selection.IsEmpty
+                    ? "Auswahl aufgehoben."
+                    : $"{Selection.Gates.Count} Gatter ausgewählt: Ziehen verschiebt, Entf löscht, Esc hebt die Auswahl auf.",
+                StatusSeverity.Info);
+        }
+
+        /// <summary>Wählt im Auswahl-Modus alle Gatter der Seite aus; während einer laufenden Aktion ohne Wirkung.</summary>
+        public void SelectAll()
+        {
+            if (EditState.EditMode == EditMode.Select && !IsOperationRunning)
+                Select(_gates);
+        }
+
+        /// <summary>Hebt die Auswahl auf (Esc). False, wenn nichts ausgewählt war.</summary>
+        public bool ClearSelection()
+        {
+            if (Selection.IsEmpty)
+                return false;
+
+            Select([]);
+            return true;
+        }
+
+        /// <summary>Löscht die ausgewählten Gatter als einen Schritt. False, wenn nichts ausgewählt ist oder eine Aktion läuft.</summary>
+        public bool DeleteSelection()
+        {
+            if (Selection.IsEmpty || IsOperationRunning)
+                return false;
+
+            DeleteGates(Selection.Gates);
+            return true;
+        }
+
+        /// <summary>
+        /// Auswahl als Positionen in der Gatterliste, um sie nach dem Neuaufbau desselben Standes mit
+        /// <see cref="RestoreSelection"/> wiederherzustellen.
+        /// </summary>
+        internal IReadOnlyList<int> DescribeSelection() =>
+            Enumerable.Range(0, _gates.Count).Where(i => _gates[i].IsSelected).ToList();
+
+        internal void RestoreSelection(IEnumerable<int> indexes) => Selection.Set(indexes.Select(i => _gates[i]));
+
+        private void GatePressedHandler(LogicGateBaseControl sender, bool extend)
+        {
+            _selectionOnClick = null;
+            if (!sender.IsSelected)
+                Select(extend ? Selection.Gates.Append(sender) : [sender]);
+            else if (extend)
+                _selectionOnClick = () => Select(Selection.Gates.Where(g => g != sender));
+            else if (Selection.Gates.Count > 1)
+                _selectionOnClick = () => Select([sender]);
+        }
+
+        private void GateClickedHandler(LogicGateBaseControl sender)
+        {
+            _selectionOnClick?.Invoke();
+            _selectionOnClick = null;
+        }
+
+        private void GateDraggedHandler(LogicGateBaseControl sender, Vector distance)
+        {
+            _gateMove ??= new GateMoveSession(sender.IsSelected ? Selection.Gates : [sender], _netManager);
+            _gateMove.MoveTo(distance);
         }
 
         private void UpdateSelectHover(Point pos, object? originalSource)
@@ -977,32 +1141,64 @@ namespace SmaHo_C_IDE.Application
 
         private void SignalJumpHandler(SignalLocation location) => JumpRequested?.Invoke(location);
 
-        private void GateMovedHandler() => ChangeCompleted?.Invoke(cGateMoved);
-
-        private void GateDeletionHandler(LogicGateBaseControl sender, LogicGateBaseViewModel viewModel)
+        private void GateMovedHandler()
         {
-            sender.DeletionRequested -= GateDeletionHandler;
-            sender.SettingsRequested -= GateSettingsHandler;
-            sender.MoveCompleted -= GateMovedHandler;
-            if (sender is SignalFlagControl flagControl)
-                flagControl.JumpRequested -= SignalJumpHandler;
+            if (EndGateMove() is string description)
+                ChangeCompleted?.Invoke(description);
+        }
 
-            var orphanedTargets = viewModel is SignalFlagViewModel { IsSource: true } flag ? flag.Counterparts : [];
-            _canvas.Children.Remove(sender);
-            _gateViewModels.Remove(viewModel);
-            ChangeCompleted?.Invoke("Gatter gelöscht");
+        private void GateDeletionHandler(LogicGateBaseControl sender, LogicGateBaseViewModel viewModel) => DeleteGates([sender]);
 
+        /// <summary>Löscht Gatter samt ihren Leitungen als eine gemeinsame Änderung.</summary>
+        private void DeleteGates(IReadOnlyList<LogicGateBaseControl> controls)
+        {
+            Selection.Clear();
+
+            var viewModels = controls.Select(c => c.ViewModel).ToHashSet();
+
+            // Ziele, die mitgelöscht werden, verlieren nichts
+            var orphanedTargets = viewModels.OfType<SignalFlagViewModel>()
+                .Where(f => f.IsSource)
+                .SelectMany(f => f.Counterparts)
+                .Where(l => !viewModels.Contains(l.Flag))
+                .ToList();
+
+            foreach (var control in controls)
+            {
+                control.DeletionRequested -= GateDeletionHandler;
+                control.SettingsRequested -= GateSettingsHandler;
+                control.MoveCompleted -= GateMovedHandler;
+                control.Pressed -= GatePressedHandler;
+                control.Clicked -= GateClickedHandler;
+                control.Dragged -= GateDraggedHandler;
+                if (control is SignalFlagControl flagControl)
+                    flagControl.JumpRequested -= SignalJumpHandler;
+
+                _canvas.Children.Remove(control);
+            }
+
+            _gates.RemoveAll(g => viewModels.Contains(g.ViewModel));
+            _netManager.RemoveGates(viewModels);
+            foreach (var viewModel in viewModels)
+            {
+                GateViewModelDeleted?.Invoke(viewModel, viewModel.Model);
+                viewModel.Dispose();
+            }
+
+            GraphChanged?.Invoke();
+            ChangeCompleted?.Invoke(controls.Count > 1 ? "Auswahl gelöscht" : "Gatter gelöscht");
+
+            string message = controls.Count > 1 ? $"{controls.Count} Gatter gelöscht." : "Gatter gelöscht.";
             if (orphanedTargets.Count > 0)
             {
+                var signals = orphanedTargets.Select(l => $"\"{l.Flag.SignalName}\"").Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
                 string pages = string.Join(", ", orphanedTargets.Select(l => l.PageLabel).Distinct());
-                StatusChanged?.Invoke(
-                    $"Gatter gelöscht. Das Signal \"{orphanedTargets[0].Flag.SignalName}\" hat keine Quelle mehr, betroffen: Seite {pages}.",
-                    StatusSeverity.Warning);
+                message += signals.Count > 1
+                    ? $" Die Signale {string.Join(", ", signals)} haben keine Quelle mehr, betroffen: Seite {pages}."
+                    : $" Das Signal {signals[0]} hat keine Quelle mehr, betroffen: Seite {pages}.";
             }
-            else
-            {
-                StatusChanged?.Invoke("Gatter gelöscht.", StatusSeverity.Info);
-            }
+
+            StatusChanged?.Invoke(message, orphanedTargets.Count > 0 ? StatusSeverity.Warning : StatusSeverity.Info);
         }
     }
 }

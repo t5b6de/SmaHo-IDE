@@ -41,7 +41,7 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
   - Drag and drop of the tabs; the `+` tab always stays last. The order is that of `ProjectDocument.Pages`; reordering must be an undo step.
 - **Delete pages**: done (context menu of the page tab), see `docs/architecture.md` ("Deleting Pages").
 - **TODO – Texts and frames**:
-  - Free text and frame elements on the drawing area for documentation and visual grouping; ignored by the compiler. Best done together with multi-selection (below).
+  - Free text and frame elements on the drawing area for documentation and visual grouping; ignored by the compiler. They must become selectable, movable and deletable like gates (`PageSelection`, `GateMoveSession`).
 - **TODO – Print / PDF export**:
   - Menu entries exist without function. Always use the light color scheme; scale is 4 units = 1 mm.
 - **TODO – Crossing markers**: draw unconnected wire crossings as a small arc, see `docs/routing-and-nets.md` §2.
@@ -50,10 +50,9 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 - **Stable gate keys in project files (idea)**: `key` is renumbered on every export, so deleting a gate changes all following references and inflates Git diffs.
 - **Menu entry `Beenden`**: done, closes via `MainWindow.OnClosing` including the prompt for unsaved changes.
 - **Clicking existing gates while placing** (`EditMode.AddGate`): done, see `docs/architecture.md` (`EditorPage.cs`). There is deliberately no general overlap check.
-- **TODO – Multi-selection**:
-  - Select whole parts of a schematic (e.g. by a selection rectangle, `Shift`/`Ctrl` click to add or remove); selected elements are visibly highlighted. Move and delete the selection as a whole, each as a single undo step.
-  - Wires inside the selection move along unchanged; wires leading out of it stay connected and are adjusted. The group keeps its internal layout: snap the group once, not every element.
-- **TODO – Copy / Paste** (requires multi-selection):
+- **Multi-selection**: done, see `docs/architecture.md` ("Selection").
+- **TODO – Copy / Paste** (next step; multi-selection is done):
+  - Starting point: `EditorPage.Selection` (`Gates` in page order, `Wires` = the segments and junctions between them). Export only these instead of the whole page.
   - Copy parts of a schematic within a page, between pages and, via the Windows clipboard, between several running IDE instances. Suggested clipboard format: a versioned JSON fragment based on `PageDocument`, validated like a project file on paste.
   - Pasted gates get new controller IDs. Check the free IDs per pool **before** pasting; if the resources do not suffice, refuse the whole paste and say what is missing. Paste is a single undo step.
   - Open: what to do with wires leading out of the copied part (suggestion: drop them), with I/O gates (each ID is a real port) and with signal sources (a signal has exactly one source, so names may collide).

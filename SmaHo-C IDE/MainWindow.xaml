@@ -111,7 +111,7 @@
 
             <ToggleButton
                     Width="32" Height="32" Margin="2,2,2,1"
-                    ToolTip="Auswählen &amp; Verschieben (Esc): Gatter oder Verzweigungspunkte bewegen"
+                    ToolTip="Auswählen &amp; Verschieben (Esc): Gatter, Verzweigungspunkte und Leitungen bewegen&#x0a;Umschalt-/Strg-Klick: Auswahl erweitern oder verkleinern&#x0a;Ziehen auf freier Fläche: Auswahlrahmen&#x0a;Strg+A: alles auswählen, Entf: Auswahl löschen"
                     IsChecked="{Binding CurrentEditMode, 
                     Converter={StaticResource EnumToBoolConverter}, 
                     ConverterParameter={x:Static modes:EditMode.Select}}">

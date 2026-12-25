@@ -20,7 +20,7 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
         private static readonly Brush DrivenBrush = Brushes.Black;
         private static readonly Brush UndrivenBrush = Brushes.DarkOrange;
         private static readonly Brush FeedbackBrush = Brushes.DarkGoldenrod;
-        private static readonly DoubleCollection UndrivenDashArray = [5, 3];
+        private static readonly DoubleCollection UndrivenDashArray = (DoubleCollection)new DoubleCollection([5, 3]).GetAsFrozen();
 
         private readonly Canvas _canvas;
         private readonly DrawingGrid _grid;

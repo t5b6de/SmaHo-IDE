@@ -21,6 +21,9 @@ namespace SmaHo_C_IDE.ViewModels.Routing
         private LegOrientation _startOrientation = LegOrientation.Horizontal;
         private LegOrientation _endOrientation = LegOrientation.Horizontal;
 
+        /// <summary>Linienführung zu Beginn eines starren Verschiebens; null, wenn keines läuft.</summary>
+        private List<Point>? _rigidMoveStart;
+
         public IReadOnlyList<Point> Points => _points;
 
         /// <summary>Ausrichtung der Teillinie an <see cref="NodeA"/>.</summary>
@@ -243,6 +246,32 @@ namespace SmaHo_C_IDE.ViewModels.Routing
             NormalizeRoute();
         }
 
+        /// <summary>
+        /// Beginnt das gemeinsame Verschieben mit beiden Endknoten. Bis <see cref="EndRigidMove"/> folgt die Linienführung
+        /// nur <see cref="MoveRigidly"/>, weil die Endknoten nacheinander wandern und sie sonst verformen würden.
+        /// </summary>
+        public void BeginRigidMove() => _rigidMoveStart = [.. _points];
+
+        /// <summary>Verschiebt alle Stützpunkte gegenüber dem Beginn; die Endknoten müssen bereits verschoben sein.</summary>
+        public void MoveRigidly(Vector offset)
+        {
+            if (_rigidMoveStart == null)
+                throw new InvalidOperationException("Es läuft kein gemeinsames Verschieben.");
+
+            _points = _rigidMoveStart.Select(p => DrawingGrid.Clean(p + offset)).ToList();
+            _points[0] = NodeA.Position;
+            _points[^1] = NodeB.Position;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Points)));
+        }
+
+        public void EndRigidMove()
+        {
+            _rigidMoveStart = null;
+
+            // Um weniger als einen Rasterschritt verschoben, kann die Führung von der automatischen abweichen
+            _hasCustomRoute |= !OrthogonalRouter.AreEqual(_points, BuildOrthogonalPoints(NodeA.Position, NodeB.Position));
+        }
+
         private List<Point> BuildOrthogonalPoints(Point start, Point end)
         {
             return OrthogonalRouter.Build(start, end, _startOrientation, _endOrientation, _grid);
@@ -270,7 +299,7 @@ namespace SmaHo_C_IDE.ViewModels.Routing
 
         private void OnEndpointChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName != nameof(NetNode.Position))
+            if (e.PropertyName != nameof(NetNode.Position) || _rigidMoveStart != null)
                 return;
 
             Point newStart = NodeA.Position;

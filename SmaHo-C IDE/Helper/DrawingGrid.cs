@@ -89,5 +89,8 @@ namespace SmaHo_C_IDE.Helper
 
         // Entfernt Gleitkomma-Reste (z. B. 0,30000000000000004)
         private static double Clean(double value) => Math.Round(value, 4);
+
+        /// <summary>Entfernt Rundungsreste nach dem Verschieben, ohne den Punkt ins Raster zu ziehen.</summary>
+        public static Point Clean(Point point) => new(Clean(point.X), Clean(point.Y));
     }
 }

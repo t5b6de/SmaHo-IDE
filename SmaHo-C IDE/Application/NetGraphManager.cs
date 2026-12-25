@@ -48,12 +48,14 @@ namespace SmaHo_C_IDE.Application
         public int FeedbackCycleNetCount { get; private set; }
 
         private (MultiPolylineConnector Net, NetSegment Segment)? _highlightedSegment;
+        private readonly WireSelectionHighlight _selectionHighlight = new();
 
         public NetGraphManager(Canvas canvas, DrawingGrid grid, Func<GateGraph> getProjectGraph)
         {
             _canvas = canvas;
             _grid = grid;
             _getProjectGraph = getProjectGraph;
+            _canvas.Children.Add(_selectionHighlight);
         }
 
         public bool CanConnect(
@@ -199,32 +201,78 @@ namespace SmaHo_C_IDE.Application
         }
 
         /// <summary>
-        /// Entfernt alle Leitungssegmente eines gelöschten Gatters und teilt betroffene Netze sauber auf.
+        /// Entfernt alle Leitungssegmente gelöschter Gatter und teilt betroffene Netze sauber auf.
         /// </summary>
-        public void RemoveGate(LogicGateBaseViewModel gate)
+        public void RemoveGates(IReadOnlySet<LogicGateBaseViewModel> gates)
         {
             ClearSegmentHighlight();
 
-            var affectedNets = _nets
-                .Where(n => n.Nodes.OfType<PinNetNode>().Any(p => ReferenceEquals(p.Gate, gate)))
-                .ToList();
-
-            foreach (var net in affectedNets)
+            foreach (var net in _nets.ToList())
             {
-                var gateNodes = net.Nodes.OfType<PinNetNode>().Where(p => ReferenceEquals(p.Gate, gate)).ToList();
-                foreach (var pinNode in gateNodes)
-                {
-                    foreach (var seg in net.GetIncidentSegments(pinNode))
-                    {
-                        net.RemoveSegment(seg);
-                    }
-                }
+                var gatePins = net.Nodes.OfType<PinNetNode>().Where(p => gates.Contains(p.Gate)).ToList();
+                if (gatePins.Count == 0)
+                    continue;
+
+                foreach (var segment in gatePins.SelectMany(net.GetIncidentSegments).Distinct().ToList())
+                    net.RemoveSegment(segment);
 
                 FinalizeNetAfterRemoval(net);
             }
 
             RebuildOwnership();
         }
+
+        /// <summary>
+        /// Ermittelt die Leitungen zwischen den Pins der angegebenen Gatter. Führt ein Netz auch zu anderen Gattern,
+        /// gehören nur die Teilstücke dazu, die auf dem Weg zwischen zwei Pins der Gruppe liegen.
+        /// </summary>
+        public InnerWires FindInnerWires(IReadOnlySet<LogicGateBaseViewModel> gates)
+        {
+            var segments = new HashSet<NetSegment>();
+            var junctions = new HashSet<JunctionNetNode>();
+            foreach (var net in _nets)
+            {
+                if (net.Nodes.OfType<PinNetNode>().Count(p => gates.Contains(p.Gate)) >= 2)
+                    CollectInnerWires(net, gates, segments, junctions);
+            }
+
+            return new InnerWires(segments, junctions);
+        }
+
+        private static void CollectInnerWires(
+            MultiPolylineConnector net,
+            IReadOnlySet<LogicGateBaseViewModel> gates,
+            HashSet<NetSegment> segments,
+            HashSet<JunctionNetNode> junctions)
+        {
+            bool IsOutside(NetNode node) => node is PinNetNode pin && !gates.Contains(pin.Gate);
+
+            var inner = net.Segments.Where(s => !IsOutside(s.NodeA) && !IsOutside(s.NodeB)).ToHashSet();
+            var bySegmentEnd = inner
+                .SelectMany(s => new[] { (Node: s.NodeA, Segment: s), (Node: s.NodeB, Segment: s) })
+                .ToLookup(e => e.Node, e => e.Segment);
+
+            // Verzweigungspunkte, die nur noch an einer Leitung hängen, führen nach außen: von dort aus abbauen
+            var openEnds = new Queue<NetNode>(bySegmentEnd.Select(g => g.Key));
+            while (openEnds.TryDequeue(out var node))
+            {
+                if (node is not JunctionNetNode)
+                    continue;
+
+                var remaining = bySegmentEnd[node].Where(inner.Contains).ToList();
+                if (remaining.Count != 1)
+                    continue;
+
+                inner.Remove(remaining[0]);
+                openEnds.Enqueue(remaining[0].GetOther(node));
+            }
+
+            segments.UnionWith(inner);
+            junctions.UnionWith(inner.SelectMany(s => new[] { s.NodeA, s.NodeB }).OfType<JunctionNetNode>());
+        }
+
+        /// <summary>Hebt die ausgewählten Leitungen hervor.</summary>
+        public void ShowSelection(InnerWires wires) => _selectionHighlight.Show(wires.Segments);
 
         /// <summary>Beschreibt alle Netze für das Projektmodell.</summary>
         public List<NetDocument> Export(IReadOnlyDictionary<LogicGateBaseViewModel, int> gateKeys)

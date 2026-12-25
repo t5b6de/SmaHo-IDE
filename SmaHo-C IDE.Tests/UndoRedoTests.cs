@@ -97,7 +97,7 @@ namespace SmaHo_C_IDE.Tests
         private void StartWireDrag(Point from, Point to)
         {
             _editor.CurrentPage.HandleSelectMouseDown(from);
-            _editor.CurrentPage.DragSelection(to);
+            _editor.CurrentPage.HandleSelectMouseMove(to);
         }
 
         /// <summary>Prüft genau einen neuen Schritt sowie Undo und Redo, jeweils auf den exakten Stand.</summary>

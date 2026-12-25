@@ -65,6 +65,7 @@ namespace SmaHo_C_IDE.Application
                 if (_currentPage != null)
                 {
                     _currentPage.ClearTransientVisuals();
+                    _currentPage.Selection.Clear();
                     _currentPage.EditState.EditMode = value;
                 }
 
@@ -532,11 +533,16 @@ namespace SmaHo_C_IDE.Application
 
         public void HandleEscape()
         {
-            if (CancelActiveOperation())
+            if (CancelActiveOperation() || _currentPage?.ClearSelection() == true)
                 return;
 
             CurrentEditMode = EditMode.Select;
         }
+
+        public void SelectAll() => _currentPage?.SelectAll();
+
+        /// <summary>Löscht die ausgewählten Gatter der aktuellen Seite. Gibt false zurück, wenn nichts zu tun war.</summary>
+        public bool DeleteSelection() => _currentPage != null && _currentPage.DeleteSelection();
 
         /// <summary>Solange ein Seitenname eingegeben wird, gehören Tasten wie Esc, Pos1 oder Strg+Z dem Eingabefeld.</summary>
         public bool IsRenamingPage => _editedHeader != null;
@@ -732,10 +738,18 @@ namespace SmaHo_C_IDE.Application
             page.StatusChanged += OnPageStatusChanged;
             page.JumpRequested += JumpToSignal;
             page.ChangeCompleted += description => RecordPageChange(page, description);
-            page.RevertRequested += () => TryRestoreState(_history.Current, page.Id);
+            page.RevertRequested += () => RevertPage(page);
             viewport.ZoomChanged += RefreshZoomText;
 
             return page;
+        }
+
+        /// <summary>Verwirft ein abgebrochenes Verschieben. Die Seite wird dabei neu aufgebaut, die Auswahl bleibt bestehen.</summary>
+        private void RevertPage(EditorPage page)
+        {
+            var selection = page.DescribeSelection();
+            if (TryRestoreState(_history.Current, page.Id))
+                _pages.Find(p => p.Id == page.Id)?.RestoreSelection(selection);
         }
 
         private void ActivatePage(EditorPage page)
@@ -743,6 +757,7 @@ namespace SmaHo_C_IDE.Application
             if (_currentPage != null)
             {
                 _currentPage.ClearTransientVisuals();
+                _currentPage.Selection.Clear();
                 _currentPage.EditState.IsActivated = false;
             }
 
@@ -861,7 +876,7 @@ namespace SmaHo_C_IDE.Application
             StatusSeverity = StatusSeverity.Info;
             StatusText = _currentMode switch
             {
-                EditMode.Select => "Auswählen: Gatter oder Verzweigungspunkte per Drag & Drop verschieben, Doppelklick öffnet Gattereinstellungen.",
+                EditMode.Select => "Auswählen: Klick oder Rahmen wählt Gatter aus (Umschalt/Strg erweitert), Ziehen verschiebt, Doppelklick öffnet Gattereinstellungen.",
                 EditMode.AddGate => $"Gatter platzieren ({GateTypeInfo.GetDisplayName(_currentNewGateType)}): Auf Zeichenfläche klicken (Esc = Zurück).",
                 EditMode.Connect => "Verbinden: Von Pin, Knotenpunkt oder Leitung zu Pin/Leitung ziehen oder nacheinander anklicken (Rechtsklick/Esc = Abbrechen).",
                 EditMode.Remove => "Löschen / Trennen: Auf Gatter klicken (löscht Gatter) oder auf Leitung klicken (trennt Segment/Netz).",

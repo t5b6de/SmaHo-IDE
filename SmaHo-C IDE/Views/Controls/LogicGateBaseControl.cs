@@ -25,8 +25,19 @@ namespace SmaHo_C_IDE.Views.Controls
         // neben dem Raster schon beim Anklicken einrastet.
         private const double cDragThreshold = 4.0;
 
+        private static readonly Pen SelectionPen = CreateSelectionPen();
+
+        private static Pen CreateSelectionPen()
+        {
+            var pen = new Pen(SelectionBrushes.Outline, 1.5);
+            pen.Freeze();
+            return pen;
+        }
+
         private Point _DragOffset;
         private Point _DragStartScreenPos;
+        private Point _DragStartPosition;
+        private Vector _DragDistance;
         private bool _HasMoved;
 
         public EditState? EditState { get; set; }
@@ -42,8 +53,36 @@ namespace SmaHo_C_IDE.Views.Controls
         /// </summary>
         public event GateSettingsRequestedEventHandler? SettingsRequested;
 
+        /// <summary>Im Auswahl-Modus angeklickt, noch vor einem möglichen Ziehen. True = Auswahl erweitern (Umschalt/Strg).</summary>
+        internal event Action<LogicGateBaseControl, bool>? Pressed;
+
+        /// <summary>Nach <see cref="Pressed"/> ohne Ziehen losgelassen.</summary>
+        internal event Action<LogicGateBaseControl>? Clicked;
+
+        /// <summary>
+        /// Das Gatter soll gegenüber dem Beginn des Ziehens um diesen Weg versetzt werden, bereits eingerastet.
+        /// Das Verschieben übernimmt der Besitzer, weil weitere Gatter und Leitungen mitwandern können.
+        /// </summary>
+        internal event Action<LogicGateBaseControl, Vector>? Dragged;
+
         /// <summary>Wird nach dem Verschieben mit der Maus ausgelöst, nicht bei einem bloßen Klick.</summary>
         public event Action? MoveCompleted;
+
+        private bool _isSelected;
+
+        /// <summary>Hebt das Gatter als ausgewählt hervor; gesetzt von <see cref="Application.PageSelection"/>.</summary>
+        public bool IsSelected
+        {
+            get => _isSelected;
+            internal set
+            {
+                if (_isSelected == value)
+                    return;
+
+                _isSelected = value;
+                InvalidateVisual();
+            }
+        }
 
         public LogicGateBaseControl(LogicGateBaseViewModel model, int inCount, int outCount)
         {
@@ -71,8 +110,10 @@ namespace SmaHo_C_IDE.Views.Controls
 
             if (EditState.EditMode == Services.EditMode.Select)
             {
-                bool isDoubleClick = e.ClickCount >= 2 && ReferenceEquals(EditState.ClickedGate, this);
-                EditState.ClickedGate = this;
+                // Zweimaliges Umschalten der Auswahl ist kein Doppelklick
+                bool extend = EditState.IsExtendingSelection;
+                bool isDoubleClick = !extend && e.ClickCount >= 2 && ReferenceEquals(EditState.ClickedGate, this);
+                EditState.ClickedGate = extend ? null : this;
                 if (isDoubleClick && ViewModel.HasSettings)
                 {
                     EndDrag();
@@ -81,6 +122,7 @@ namespace SmaHo_C_IDE.Views.Controls
                     return;
                 }
 
+                Pressed?.Invoke(this, extend);
                 BeginDrag(e.GetPosition(this), e.GetPosition(null));
                 this.CaptureMouse();
                 e.Handled = true;
@@ -130,6 +172,8 @@ namespace SmaHo_C_IDE.Views.Controls
             _HasMoved = false;
             _DragOffset = offset;
             _DragStartScreenPos = screenPos;
+            _DragStartPosition = ViewModel.CurrentPosition;
+            _DragDistance = new Vector();
         }
 
         internal void DragTo(Point canvasPos, Point screenPos)
@@ -139,9 +183,12 @@ namespace SmaHo_C_IDE.Views.Controls
 
             _HasMoved = true;
 
-            Point target = EditState!.Grid.Snap(canvasPos - (Vector)_DragOffset);
-            if (target != ViewModel.CurrentPosition)
-                SetPosition(target.X, target.Y);
+            Vector distance = EditState!.Grid.Snap(canvasPos - (Vector)_DragOffset) - _DragStartPosition;
+            if (distance == _DragDistance)
+                return;
+
+            _DragDistance = distance;
+            Dragged?.Invoke(this, distance);
         }
 
         public void SetPosition(double x, double y)
@@ -159,7 +206,10 @@ namespace SmaHo_C_IDE.Views.Controls
 
             if (EditState.EditMode == Services.EditMode.Select)
             {
+                bool isClick = IsDragging && !_HasMoved;
                 CompleteDrag();
+                if (isClick)
+                    Clicked?.Invoke(this);
             }
         }
 
@@ -182,6 +232,15 @@ namespace SmaHo_C_IDE.Views.Controls
             return _HasMoved;
         }
 
+        protected override void OnRender(DrawingContext drawingContext)
+        {
+            base.OnRender(drawingContext);
+            if (IsSelected)
+                drawingContext.DrawRoundedRectangle(SelectionBrushes.Halo, SelectionPen, new Rect(2, 0, ActualWidth - 4, ActualHeight), 5, 5);
+        }
+
+        /// <summary>Nur der sichtbare Inhalt ist anklickbar, nicht die Hervorhebung; sonst verdeckte sie Leitungen.</summary>
+        protected override HitTestResult? HitTestCore(PointHitTestParameters hitTestParameters) => null;
 
     }
 }

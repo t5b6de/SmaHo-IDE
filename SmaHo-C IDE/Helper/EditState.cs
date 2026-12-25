@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using System.Windows.Input;
 
 namespace SmaHo_C_IDE.Helper
 {
@@ -17,6 +18,12 @@ namespace SmaHo_C_IDE.Helper
         /// nach einem Sprung zu einer anderen Stelle läge der zweite sonst auf einem fremden.
         /// </summary>
         public object? ClickedGate { get; set; }
+
+        /// <summary>Gedrückte Zusatztasten. In Tests ersetzbar.</summary>
+        internal Func<ModifierKeys> GetModifiers { get; set; } = () => Keyboard.Modifiers;
+
+        /// <summary>Umschalt oder Strg: Die Auswahl wird erweitert statt ersetzt.</summary>
+        public bool IsExtendingSelection => (GetModifiers() & (ModifierKeys.Shift | ModifierKeys.Control)) != 0;
 
         /// <summary>Projektweites Raster, von allen Seiten gemeinsam genutzt.</summary>
         public DrawingGrid Grid { get; }
