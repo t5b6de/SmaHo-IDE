@@ -585,6 +585,35 @@ namespace SmaHo_C_IDE.Application
             _ioNames,
             (gate, id) => _gateFactory.MoveToFreePort(gate, id));
 
+        /// <summary>Tabelle aller Ein-/Ausgänge zum Bearbeiten ihrer Namen. Beendet laufende Eingaben.</summary>
+        public IoOverviewViewModel CreateIoOverview()
+        {
+            _editedHeader?.FinishEdit();
+            _currentPage?.ClearTransientVisuals();
+            return new IoOverviewViewModel(CreateIoPortDirectory());
+        }
+
+        /// <summary>Übernimmt alle in der Tabelle geänderten Namen als einen Undo-Schritt.</summary>
+        /// <exception cref="InvalidOperationException">Die Tabelle enthält ungültige Namen.</exception>
+        public void ApplyIoOverview(IoOverviewViewModel overview)
+        {
+            if (!overview.IsValid)
+                throw new InvalidOperationException(overview.ErrorText);
+
+            var changes = overview.Rows.Where(r => r.IsChanged).ToList();
+            if (changes.Count == 0)
+                return;
+
+            foreach (var row in changes)
+                _ioNames.SetName(row.Type, row.Id, row.Name);
+
+            RefreshStatsAndConnections();
+
+            // Die Namen stehen nicht in den Seiten, daher bleiben deren Stände gültig
+            RecordState("Namen der Ein-/Ausgänge geändert", _history.Current.Pages);
+            OnPageStatusChanged($"Namen der Ein-/Ausgänge geändert: {changes.Count}.", StatusSeverity.Info);
+        }
+
         /// <summary>Signalfluss des gesamten Projekts; Signal-Flaggen verbinden dabei die Seiten.</summary>
         private GateGraph BuildGateGraph()
         {

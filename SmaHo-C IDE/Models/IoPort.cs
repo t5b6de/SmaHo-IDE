@@ -15,6 +15,10 @@ namespace SmaHo_C_IDE.Models
         /// </summary>
         public const int MaxNameBytes = 32;
 
+        /// <summary>Hinweis für den Benutzer zu den Namen virtueller Ports.</summary>
+        public const string VirtualNameHint =
+            "Der Controller kann Namen virtueller Ein-/Ausgänge noch nicht speichern, sie stehen nur in der Projektdatei.";
+
         public static bool IsIoType(GateType type) => type is GateType.DIn or GateType.DOut or GateType.VIn or GateType.VOut;
 
         public static bool IsVirtual(GateType type) => type is GateType.VIn or GateType.VOut;
@@ -27,11 +31,11 @@ namespace SmaHo_C_IDE.Models
             _ => throw new ArgumentException($"{type} ist kein Ein-/Ausgang.", nameof(type))
         };
 
-        /// <summary>Kürzel vor der Portnummer, z. B. "VI" in "VI12".</summary>
+        /// <summary>Kürzel vor der Portnummer wie bei Siemens LOGO!: I und Q, virtuell VI und VQ, z. B. "VI12".</summary>
         public static string GetPrefix(GateType type) => type switch
         {
             GateType.DIn => "I",
-            GateType.DOut => "O",
+            GateType.DOut => "Q",
             GateType.VIn => "VI",
             GateType.VOut => "VQ",
             _ => throw new ArgumentException($"{type} ist kein Ein-/Ausgang.", nameof(type))

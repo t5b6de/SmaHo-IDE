@@ -19,8 +19,7 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 ## 2. Editing Features & Cross-Page Signals
 - **Gate Property Dialogs (done, see AGENTS.md §3.8)**:
   - **Rule (decided)**: all properties of a single gate are edited in the shared `GateSettingsDialog` (double-click in every mode except `Remove`), for every gate type: delay times, I/O port number and name, signal name of cross-page flags. No separate per-gate dialogs or inline editing.
-- **I/O names**: done (names, port number, swapping ports), see `docs/architecture.md` ("I/O Ports and Names").
-  - **TODO – Overview table**: dialog with a table of all I/Os including unplaced ones, grouped by physical inputs, physical outputs, virtual inputs, virtual outputs, to edit their names. The data model is ready (`IoNameTable` covers unplaced ports, `UndoHistory` covers name changes without a page change); missing are the dialog, its menu entry and the call that records the undo step.
+- **I/O names**: done (names, port number, swapping ports, overview table of all ports), see `docs/architecture.md` ("I/O Ports and Names").
   - **TODO – Reconsider how names are shown on the gate**: words wider than the body are currently cut with "…" (`K4.2 Drainagepumpe` -> `K4.2` / `Drainagep…`), which is not fully satisfying yet. At font size 10 only about 54 units fit; `Drainagepumpe` needs 71 (57 at size 8). Ideas: shrink the font down to 8 when a word does not fit, hyphenate, or solve it together with the graphical gate symbols below, which change the body layout anyway. Breaking inside a word without a hyphen was tried and rejected.
   - **Compiler**: write the names of physical I/Os as UTF-8 padded with `0x00` (32 bytes, firmware docs `eeprom-speicherlayout.md` §4.6). The firmware has no name area for virtual I/Os yet, so ignore those names until it does.
 - **TODO – Graphical gate symbols (LOGO!Soft-like)**:

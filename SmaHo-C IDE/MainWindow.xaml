@@ -35,6 +35,8 @@
                 <MenuItem Header="{Binding UndoText}" IsEnabled="{Binding CanUndo}" InputGestureText="Strg+Z" Click="Undo_Click" />
                 <MenuItem Header="{Binding RedoText}" IsEnabled="{Binding CanRedo}" InputGestureText="Strg+Y" Click="Redo_Click" />
                 <Separator/>
+                <MenuItem Header="_Namen der Ein-/Ausgänge..." Click="IoOverview_Click" />
+                <Separator/>
                 <MenuItem Header="Arbeitsfläche/Seite hinzufügen" />
             </MenuItem>
 

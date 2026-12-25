@@ -4,6 +4,7 @@ using SmaHo_C_IDE.Helper;
 using SmaHo_C_IDE.Models;
 using SmaHo_C_IDE.Models.Project;
 using SmaHo_C_IDE.Services;
+using SmaHo_C_IDE.Views.Dialogs;
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
@@ -193,6 +194,13 @@ namespace SmaHo_C_IDE
         private void Undo_Click(object sender, RoutedEventArgs e) => _Editor.Undo();
 
         private void Redo_Click(object sender, RoutedEventArgs e) => _Editor.Redo();
+
+        private void IoOverview_Click(object sender, RoutedEventArgs e)
+        {
+            var overview = _Editor.CreateIoOverview();
+            if (IoOverviewDialog.ShowFor(overview, this))
+                _Editor.ApplyIoOverview(overview);
+        }
 
         private void ZoomToFit_Click(object sender, RoutedEventArgs e) => _Editor.ZoomToFit();
 

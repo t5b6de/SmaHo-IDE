@@ -69,12 +69,18 @@
 - **Jump**: the text below the flag shows the page(s) of the counterpart; clicking it in `EditMode.Select` selects the page, centers the flag (`SchematicViewport.CenterOnWhenShown`) and lets it blink. A source with several targets opens a menu.
 
 ### I/O Ports and Names (`IoPort`, `IoNameTable`, `IoGateModel`, `IoGateViewModel`, `IoPortDirectory`)
-- A port = category (`DIn`, `DOut`, `VIn`, `VOut`) + ID. The port number in the UI is the controller ID, counted from 0 as on the gate (`I0`, `O0`, `VI0`, `VQ0`). `Models/IoPort.cs` holds counts, label prefixes and the name rules.
+- A port = category (`DIn`, `DOut`, `VIn`, `VOut`) + ID. The port number in the UI is the controller ID, counted from 0 as on the gate (`I0`, `Q0`, `VI0`, `VQ0`, following Siemens LOGO!). `Models/IoPort.cs` holds counts, label prefixes and the name rules.
 - **Names belong to the port, not to the gate**: `SchematicEditor` owns one `IoNameTable` for the project, stored as `ProjectDocument.IoNames` (category + ID + name). Unplaced ports can have names, and a name survives deleting the gate or its page. Names need not be unique.
 - **Limit**: 32 **bytes** in UTF-8 after trimming, no control characters (`IoPort.ValidateName`); same for virtual I/Os, although the firmware cannot store their names yet.
 - `IoPortDirectory` is a snapshot of all placed I/O gates, rebuilt in `SchematicEditor.RefreshStatsAndConnections` like `SignalDirectory`; `IoGateViewModel` reads its name through it.
 - **Dialog** (`IoGateSettingsViewModel`): the name field always shows the name of the entered port; only the name visible on OK is stored. An occupied port shows its page and needs the check box for swapping.
 - **Swap / change port** (`IoPortDirectory.AssignPort`): only the IDs of the gates change, so names stay with the ports, wires and positions with the gates. A free port goes through `GateFactory.MoveToFreePort`, which updates the ID pool.
+- **Overview table** (menu `Bearbeiten > Namen der Ein-/Ausgänge...`, `ViewModels/IoOverviewViewModel.cs`, `Views/Dialogs/IoOverviewDialog`): all 640 ports in four groups with name, bytes and page; edits names only, port numbers are read-only.
+  - Works on a copy: `SchematicEditor.CreateIoOverview()` builds it, `ApplyIoOverview()` writes all changed names (also of rows hidden by the filter) as one undo step without touching any page snapshot. Cancel simply drops the copy.
+  - OK is disabled while any name is invalid; the first error is named below the table because its row may be filtered out.
+  - The filter ("only used or named", search by name part, port number or start of the port label) runs only when search or filter change, so a row never disappears while its name is typed.
+  - Groups can be collapsed by their header; `IoOverviewGroup.IsExpanded` keeps the state while filtering. A search expands all groups so no hit stays hidden; Enter/arrow keys skip collapsed groups. The group template must contain an `Expander`, which `GroupItem` needs for virtualization.
+  - Rows are virtualized within the groups (`VirtualizationMode=Standard`, because recycled text boxes would carry their undo stack to another port). Enter/Down and Shift+Enter/Up move between ports, Esc first reverts the current row.
 - **On the gate**: the name wraps between words to at most three lines inside the body; words wider than the body and surplus lines are cut with "…", never broken inside a word. The tooltip shows it in full.
 
 ### Undo / Redo (`Application/UndoHistory.cs`)
@@ -102,7 +108,7 @@
 
   | Control | In / Out | ID label | Body text |
   |---|---|---|---|
-  | `DigitalInputGateControl` / `DigitalOutputGateControl` | 0/1, 1/0 | `I{Id}` / `O{Id}` | `IN` / `OUT` |
+  | `DigitalInputGateControl` / `DigitalOutputGateControl` | 0/1, 1/0 | `I{Id}` / `Q{Id}` | `IN` / `OUT` |
   | `VirtualInputGateControl` / `VirtualOutputGateControl` | 0/1, 1/0 | `VI{Id}` / `VQ{Id}` | `VIN` / `VOUT` |
   | `LogicAndGateControl` / `LogicOrGateControl` (file `LogicOrGate.xaml`) | 4/1 | `B{Id}` | `&` / `≥1` |
   | `LogicNandGateControl` / `LogicNorGateControl` | 4/1 | `B{Id}` | `&` / `≥1` + negation circle |

@@ -20,7 +20,7 @@ namespace SmaHo_C_IDE.Tests
         private readonly SchematicEditor _editor;
 
         /// <summary>
-        /// Seite "Flur": I3 -> O0, dazu I4. Seite "Bad": I5 -> O1, VI2, VQ2. Seite "Leer" ohne Gatter.
+        /// Seite "Flur": I3 -> Q0, dazu I4. Seite "Bad": I5 -> Q1, VI2, VQ2. Seite "Leer" ohne Gatter.
         /// Namen haben I3, I5 und der nicht platzierte I9.
         /// </summary>
         public IoNameTests()
@@ -113,7 +113,7 @@ namespace SmaHo_C_IDE.Tests
 
         [TestMethod]
         [DataRow(0, 0, "I3", GateType.DIn, 3)]
-        [DataRow(0, 1, "O0", GateType.DOut, 0)]
+        [DataRow(0, 1, "Q0", GateType.DOut, 0)]
         [DataRow(1, 2, "VI2", GateType.VIn, 2)]
         [DataRow(1, 3, "VQ2", GateType.VOut, 2)]
         public void Name_ist_ein_Schritt_und_zaehlt_wie_am_Gatter(int page, int index, string label, GateType type, int id)
