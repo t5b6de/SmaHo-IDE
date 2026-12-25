@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:local="clr-namespace:SmaHo_C_IDE.Views.Controls"
+             xmlns:symbols="clr-namespace:SmaHo_C_IDE.Views.Symbols"
              mc:Ignorable="d"
              Height="108" Width="80"
              ToolTip="Modus-Schalter (Hand/Auto)&#x0a;In: Signal (nur im Modus AUTO an Out)&#x0a;+ / −: Flanke schaltet Modus AUTO → EIN → AUS&#x0a;Off / On: Modus AUS bzw. EIN aktiv">
@@ -33,12 +34,7 @@
         <TextBlock Text="Off" FontSize="9" Canvas.Left="10" Canvas.Top="53" Width="57" TextAlignment="Right" />
         <TextBlock Text="On" FontSize="9" Canvas.Left="10" Canvas.Top="73" Width="57" TextAlignment="Right" />
 
-        <!-- Symbol -->
-        <TextBlock Text="MDS"
-                   FontWeight="Bold"
-                   FontSize="14"
-                   Canvas.Left="13" Canvas.Top="29"
-                   TextAlignment="Center" Width="54" />
+        <symbols:GateSymbol Type="Mds" />
 
         <TextBlock Text="{Binding Model.IdText, StringFormat='M{0}'}"
                    FontSize="10"

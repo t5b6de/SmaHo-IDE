@@ -5,7 +5,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:local="clr-namespace:SmaHo_C_IDE.Views.Controls"
              mc:Ignorable="d"
-             Height="54" Width="120"
+             Height="54" Width="100"
              ToolTip="{Binding ToolTipText}">
     <!-- Gemeinsames Control für Quelle und Ziel; Umriss und Pin legt der Code fest. -->
     <Canvas>
@@ -25,17 +25,17 @@
         </Polygon>
 
         <Line Name="In1" X1="0" Y1="20" X2="10" Y2="20" Stroke="Black" StrokeThickness="2" />
-        <Line Name="Out1" X1="110" Y1="20" X2="120" Y2="20" Stroke="Black" StrokeThickness="2" />
+        <Line Name="Out1" X1="90" Y1="20" X2="100" Y2="20" Stroke="Black" StrokeThickness="2" />
 
         <TextBlock Name="NameLabel" Text="{Binding NameText}"
                    FontWeight="Bold" FontSize="11"
-                   Canvas.Top="12" Width="78"
+                   Canvas.Top="12" Width="61"
                    TextAlignment="Center" TextTrimming="CharacterEllipsis" />
 
         <!-- Seite der Gegenstelle, Klick springt dorthin -->
         <TextBlock Text="{Binding LinkText}"
                    FontSize="10"
-                   Canvas.Left="10" Canvas.Top="38" MaxWidth="100"
+                   Canvas.Left="10" Canvas.Top="38" MaxWidth="80"
                    TextTrimming="CharacterEllipsis"
                    MouseLeftButtonDown="Link_MouseLeftButtonDown">
             <TextBlock.Style>

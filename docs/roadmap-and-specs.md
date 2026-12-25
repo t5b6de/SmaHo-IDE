@@ -20,10 +20,12 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 - **Gate Property Dialogs (done, see AGENTS.md §3.8)**:
   - **Rule (decided)**: all properties of a single gate are edited in the shared `GateSettingsDialog` (double-click in every mode except `Remove`), for every gate type: delay times, I/O port number and name, signal name of cross-page flags. No separate per-gate dialogs or inline editing.
 - **I/O names**: done (names, port number, swapping ports, overview table of all ports), see `docs/architecture.md` ("I/O Ports and Names").
-  - **TODO – Reconsider how names are shown on the gate**: words wider than the body are currently cut with "…" (`K4.2 Drainagepumpe` -> `K4.2` / `Drainagep…`), which is not fully satisfying yet. At font size 10 only about 54 units fit; `Drainagepumpe` needs 71 (57 at size 8). Ideas: shrink the font down to 8 when a word does not fit, hyphenate, or solve it together with the graphical gate symbols below, which change the body layout anyway. Breaking inside a word without a hyphen was tried and rejected.
+  - **Names on the gate**: done. The font shrinks from 10 to 8 if a word does not fit, then the word is cut with "…"; never broken inside a word (`IoNameLabel`).
   - **Compiler**: done for physical I/Os (step C in §3). The firmware has no name area for virtual I/Os yet, so the compiler ignores those names until it does.
-- **TODO – Graphical gate symbols (LOGO!Soft-like)**:
-  - Gate bodies currently show text labels (`&`, `≥1`, `RS`, `Ein-V`, `Trepp.`, `MDS`, …). Replace them with drawn symbols similar to LOGO!Soft Comfort (e.g. timing-diagram pictograms for `Delay*`, flip-flop/relay symbols, MDS switch symbol), ideally as shared XAML resources/`DrawingImage`s reused by all gate controls.
+- **Graphical gate symbols**: done, see `docs/architecture.md` ("Gate Symbols"). I/O gates deliberately keep the lettering `IN` / `OUT` / `VIN` / `VOUT` (pictograms were tried and rejected).
+- **TODO – MDS behaviour differs from the firmware**:
+  - **Intended (decided)**: `Mode +` steps AUTO -> ON -> OFF -> AUTO, `Mode −` backwards. AUTO: `Out` follows `In`; ON: `Out` = 1; OFF: `Out` = 0. The gate symbol shows a switch with the contacts 1 and 0.
+  - **Firmware 2.1**: a mode change only updates `On` / `Off`; `Out` keeps its last AUTO value, also after returning to AUTO until `In` changes (`lp_workMDS` in `logicprocessor.c`, `logikprozessor.md` §4). To be fixed in the firmware repo; the EEPROM format and the compiler are not affected.
 - **TODO – Application settings dialog**:
   - General IDE settings (not per gate; gate settings already have `GateSettingsDialog`), stored per user and independent of project files. Prerequisite for the background grid below.
   - Also edits `ProjectSettings` of the open project and the user defaults for new projects; both use the same class and can share one view.

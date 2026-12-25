@@ -25,15 +25,15 @@ namespace SmaHo_C_IDE.Views.Controls
 
             if (vm.IsSource)
             {
-                Body.Points = PointCollection.Parse("10,5 95,5 110,20 95,35 10,35");
+                Body.Points = PointCollection.Parse("10,5 75,5 90,20 75,35 10,35");
                 Canvas.SetLeft(NameLabel, 14);
                 Out1.Visibility = Visibility.Collapsed;
                 vm.AddAnchorFromLine(In1, 0, true);
             }
             else
             {
-                Body.Points = PointCollection.Parse("10,5 110,5 110,35 10,35 25,20");
-                Canvas.SetLeft(NameLabel, 28);
+                Body.Points = PointCollection.Parse("10,5 90,5 90,35 10,35 25,20");
+                Canvas.SetLeft(NameLabel, 27);
                 In1.Visibility = Visibility.Collapsed;
                 vm.AddAnchorFromLine(Out1, 0, false);
             }

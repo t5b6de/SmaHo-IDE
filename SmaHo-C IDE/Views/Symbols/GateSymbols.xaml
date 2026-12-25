@@ -1,0 +1,130 @@
+<ResourceDictionary x:Class="SmaHo_C_IDE.Views.Symbols.GateSymbols"
+                    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+                    xmlns:models="clr-namespace:SmaHo_C_IDE.Models;assembly=SmaHo-C.Core">
+    <!--
+        Symbole aller Gattertypen, Schlüssel = GateType. Signal-Flaggen haben keinen Eintrag, ihr Umriss ist das Symbol.
+        Koordinaten sind die des Gatter-Controls (80 x 108, Körper innen x 12-68, y 7-93). Symbole werden nie skaliert,
+        sonst wäre die Linienstärke nicht mehr einheitlich.
+    -->
+
+    <!-- Einzige Stelle für die Linienstärke; alle Symbole verwenden nur die beiden Stifte darunter. -->
+    <sys:Double x:Key="LineThickness">1.5</sys:Double>
+
+    <Pen x:Key="LinePen" Brush="Black" Thickness="{StaticResource LineThickness}"
+         StartLineCap="Flat" EndLineCap="Flat" LineJoin="Miter" />
+    <Pen x:Key="DashedPen" Brush="Black" Thickness="{StaticResource LineThickness}"
+         StartLineCap="Flat" EndLineCap="Flat" DashCap="Flat" LineJoin="Miter">
+        <Pen.DashStyle>
+            <DashStyle Dashes="2 1.2" />
+        </Pen.DashStyle>
+    </Pen>
+
+    <!-- Negationskreis auf dem Ausgangspin -->
+    <GeometryDrawing x:Key="Negation" Brush="White" Pen="{StaticResource LinePen}">
+        <GeometryDrawing.Geometry>
+            <EllipseGeometry Center="74,40" RadiusX="3.25" RadiusY="3.25" />
+        </GeometryDrawing.Geometry>
+    </GeometryDrawing>
+
+    <!-- ===== Grundgatter ===== -->
+    <GeometryDrawing x:Key="AndSign" Pen="{StaticResource LinePen}"
+                     Geometry="M47,47 L36.7,37 C34.6,34.8 36.2,33 38.7,33 C41,33 42.3,34.3 42.3,36 C42.3,38.2 40,39 37.8,40.2 C35.4,41.5 34,42.4 34,44 C34,46 35.8,47 38.2,47 C42.4,47 45.2,44 46,40" />
+
+    <GeometryDrawing x:Key="OrSign" Pen="{StaticResource LinePen}"
+                     Geometry="M31,34 L39,38 L31,42 M31,46 H39 M43,36.5 L47,33.5 V47" />
+
+    <GeometryDrawing x:Key="{x:Static models:GateType.Xor}" Pen="{StaticResource LinePen}"
+                     Geometry="M31,38 H39 M31,43 H39 M43,36.5 L47,33.5 V47" />
+
+    <DrawingGroup x:Key="{x:Static models:GateType.And}">
+        <StaticResource ResourceKey="AndSign" />
+    </DrawingGroup>
+
+    <DrawingGroup x:Key="{x:Static models:GateType.Or}">
+        <StaticResource ResourceKey="OrSign" />
+    </DrawingGroup>
+
+    <DrawingGroup x:Key="{x:Static models:GateType.Nand}">
+        <StaticResource ResourceKey="AndSign" />
+        <StaticResource ResourceKey="Negation" />
+    </DrawingGroup>
+
+    <DrawingGroup x:Key="{x:Static models:GateType.Nor}">
+        <StaticResource ResourceKey="OrSign" />
+        <StaticResource ResourceKey="Negation" />
+    </DrawingGroup>
+
+    <DrawingGroup x:Key="{x:Static models:GateType.Not}">
+        <GeometryDrawing Pen="{StaticResource LinePen}" Geometry="M37.5,36.5 L41.5,33.5 V47" />
+        <StaticResource ResourceKey="Negation" />
+    </DrawingGroup>
+
+    <!-- ===== Flipflops: Signalverläufe jeweils auf Höhe des zugehörigen Pins ===== -->
+    <!-- S-Impuls schaltet Q ein, R-Impuls schaltet Q aus -->
+    <GeometryDrawing x:Key="{x:Static models:GateType.RSFlipFlop}" Pen="{StaticResource LinePen}"
+                     Geometry="M22,26 H27 V14 H33 V26 H57 M22,46 H27 V34 H47 V46 H57 M22,66 H47 V54 H53 V66 H57" />
+
+    <!-- Jeder T-Impuls schaltet Q um -->
+    <GeometryDrawing x:Key="{x:Static models:GateType.TFlipFlop}" Pen="{StaticResource LinePen}"
+                     Geometry="M22,26 H27 V14 H33 V26 H47 V14 H53 V26 H57 M22,46 H27 V34 H47 V46 H57" />
+
+    <!-- ===== Zeitfunktionen: oben Trigger (y 28-40), unten Ausgang (y 48-60), gestrichelt = Beginn der Zeit ===== -->
+    <DrawingGroup x:Key="{x:Static models:GateType.DelayOn}">
+        <GeometryDrawing Pen="{StaticResource LinePen}" Geometry="M22,40 H27 V28 H52 V40 H57 M22,60 H41 V48 H52 V60 H57" />
+        <GeometryDrawing Pen="{StaticResource DashedPen}" Geometry="M27,47.25 V60" />
+    </DrawingGroup>
+
+    <DrawingGroup x:Key="{x:Static models:GateType.DelayOff}">
+        <GeometryDrawing Pen="{StaticResource LinePen}" Geometry="M22,40 H27 V28 H34 V40 H57 M22,60 H27 V48 H50 V60 H57" />
+        <GeometryDrawing Pen="{StaticResource DashedPen}" Geometry="M34,50.5 V60.75" />
+    </DrawingGroup>
+
+    <DrawingGroup x:Key="{x:Static models:GateType.DelayOnOff}">
+        <GeometryDrawing Pen="{StaticResource LinePen}" Geometry="M22,40 H27 V28 H44 V40 H57 M22,60 H35 V48 H52 V60 H57" />
+        <GeometryDrawing Pen="{StaticResource DashedPen}" Geometry="M35,30.5 V40.75" />
+    </DrawingGroup>
+
+    <DrawingGroup x:Key="{x:Static models:GateType.DelayStoreOn}">
+        <GeometryDrawing Pen="{StaticResource LinePen}" Geometry="M22,40 H27 V28 H34 V40 H57 M22,60 H43 V48 H57" />
+        <GeometryDrawing Pen="{StaticResource DashedPen}" Geometry="M27,47.25 V60" />
+    </DrawingGroup>
+
+    <GeometryDrawing x:Key="{x:Static models:GateType.DelayPulse}" Pen="{StaticResource LinePen}"
+                     Geometry="M22,40 H27 V28 H52 V40 H57 M22,60 H27 V48 H34 V60 H57" />
+
+    <DrawingGroup x:Key="{x:Static models:GateType.DelayTriggerPulse}">
+        <GeometryDrawing Pen="{StaticResource LinePen}" Geometry="M22,40 H27 V28 H42 V40 H57 M22,60 H27 V48 H52 V60 H57" />
+        <GeometryDrawing Brush="Black" Geometry="M27,30 L31,36.5 H23 Z" />
+    </DrawingGroup>
+
+    <GeometryDrawing x:Key="{x:Static models:GateType.DelayStairLight}" Pen="{StaticResource LinePen}"
+                     Geometry="M22,40 H27 V28 H34 V40 H57 M22,60 H27 V48 H52 V60 H57" />
+
+    <!-- ===== MDS: Umschalter in Stellung AUTO, darunter die Kontakte 1 (EIN) und 0 (AUS) ===== -->
+    <DrawingGroup x:Key="{x:Static models:GateType.Mds}">
+        <GeometryDrawing Pen="{StaticResource LinePen}"
+                         Geometry="M23,20 H28 V32 H36 M51,20 H48 V41 L34.5,31.5 M29,41 H36 M29,50 H36 M21.5,39.5 L24.5,37.3 V44.7" />
+        <GeometryDrawing Pen="{StaticResource LinePen}">
+            <GeometryDrawing.Geometry>
+                <EllipseGeometry Center="23.2,50" RadiusX="2.3" RadiusY="3.1" />
+            </GeometryDrawing.Geometry>
+        </GeometryDrawing>
+        <GeometryDrawing Pen="{StaticResource DashedPen}" Geometry="M42,37 V80 H22.5 M42,60 H22.5" />
+    </DrawingGroup>
+
+    <!-- ===== Ein-/Ausgänge: Schriftzüge, V = virtuell ===== -->
+    <!-- N und T bestehen aus einzelnen Linien, weil spitze Ecken sonst über die Schrifthöhe hinausragen. -->
+    <GeometryDrawing x:Key="{x:Static models:GateType.DIn}" Pen="{StaticResource LinePen}"
+                     Geometry="M34.5,30 V40 M38.5,30 V40 M38.5,30 L45.5,40 M45.5,30 V40" />
+
+    <GeometryDrawing x:Key="{x:Static models:GateType.DOut}" Pen="{StaticResource LinePen}"
+                     Geometry="M25.5,35 A4.5,4.5 0 1 1 34.5,35 A4.5,4.5 0 1 1 25.5,35 Z M38,30 V36 A3.5,3.4 0 0 0 45,36 V30 M47.5,30.75 H54.5 M51,30.75 V40" />
+
+    <GeometryDrawing x:Key="{x:Static models:GateType.VIn}" Pen="{StaticResource LinePen}"
+                     Geometry="M29,30 L33,38 L37,30 M40,30 V40 M44,30 V40 M44,30 L51,40 M51,30 V40" />
+
+    <GeometryDrawing x:Key="{x:Static models:GateType.VOut}" Pen="{StaticResource LinePen}"
+                     Geometry="M20,30 L24,38 L28,30 M30.5,35 A4.5,4.5 0 1 1 39.5,35 A4.5,4.5 0 1 1 30.5,35 Z M43,30 V36 A3.5,3.4 0 0 0 50,36 V30 M52.5,30.75 H59.5 M56,30.75 V40" />
+</ResourceDictionary>

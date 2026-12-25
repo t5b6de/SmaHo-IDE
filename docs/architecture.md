@@ -147,7 +147,7 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/`, which lies in the WPF-fr
 - One instance per project, owned by `SchematicEditor`, passed to every `EditorPage` (`EditState.Grid`), `NetGraphManager`, net and segment. The step is stored in `ProjectSettings`, which also defines the default (`DefaultGridStepMillimeters`).
 - Scale: 4 units = 1 mm. Base resolution `Resolution` = 0.1 unit (0.025 mm, about 0.001 inch); working grid `Step` is a multiple of it. `OrthogonalRouter.Epsilon` is half the base resolution.
 - Changing the grid never moves anything. Elements snap to the absolute grid only when they are dragged by at least 4 screen px (a plain click changes nothing).
-- Gate geometry: the origin snaps; all pins must lie on multiples of 20 units (5 mm) relative to it (x = 0 / 80, y = 20/40/60/80). Signal flags are wider (x = 0 / 120). **Keep the multiples of 20 for new gate controls**, so pins are on every grid up to 5 mm.
+- Gate geometry: the origin snaps; all pins must lie on multiples of 20 units (5 mm) relative to it (x = 0 / 80, y = 20/40/60/80). Signal flags are wider (x = 0 / 100; 120 in older versions, wires of old files are fitted to the pin when loading). **Keep the multiples of 20 for new gate controls**, so pins are on every grid up to 5 mm.
 - The grid gives way where it would block a connection: pins are always hit exactly; `Snap(value, guides, tolerance)` prefers a guide axis (pin, neighbour leg, last wire point) if it is closer than the grid point or if the grid is much finer than the snap range; `Midpoint` falls back to the base resolution if there is no grid point between two ends.
 
 ### Gates (`Models/`, `ViewModels/`, `Views/Controls/`, `Helper/`)
@@ -159,17 +159,21 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/`, which lies in the WPF-fr
   - `GetSpecificAnchorFromIndex(i)` maps global anchor index back to `(localIndex, isInput)`.
 - **Controls (all `80x103`, body `60x90`, ID label below)** — `Views/Controls/`:
 
-  | Control | In / Out | ID label | Body text |
+  | Control | In / Out | ID label | Body content |
   |---|---|---|---|
-  | `DigitalInputGateControl` / `DigitalOutputGateControl` | 0/1, 1/0 | `I{Id}` / `Q{Id}` | `IN` / `OUT` |
-  | `VirtualInputGateControl` / `VirtualOutputGateControl` | 0/1, 1/0 | `VI{Id}` / `VQ{Id}` | `VIN` / `VOUT` |
-  | `LogicAndGateControl` / `LogicOrGateControl` (file `LogicOrGate.xaml`) | 4/1 | `B{Id}` | `&` / `≥1` |
+  | `DigitalInputGateControl` / `DigitalOutputGateControl` | 0/1, 1/0 | `I{Id}` / `Q{Id}` | symbol `IN` / `OUT`, name |
+  | `VirtualInputGateControl` / `VirtualOutputGateControl` | 0/1, 1/0 | `VI{Id}` / `VQ{Id}` | symbol `VIN` / `VOUT`, name |
+  | `LogicAndGateControl` / `LogicOrGateControl` (file `LogicOrGate.xaml`) | 4/1 | `B{Id}` | symbol `&` / `≥1` |
   | `LogicNandGateControl` / `LogicNorGateControl` | 4/1 | `B{Id}` | `&` / `≥1` + negation circle |
   | `LogicXorGateControl` / `LogicNotGateControl` | 2/1, 1/1 | `B{Id}` | `=1` / `1` + negation circle |
-  | `RsFlipFlopGateControl` / `TFlipFlopGateControl` | 2/1, 1/1 | `B{Id}` | `RS` / `T-FF` |
-  | `DelayGateControl` (all 7 `Delay*` types) | 1 or 2 (`HasResetInput`) / 1 | `D{Id}` | `SymbolText` + `TimeText` |
-  | `MdsGateControl` | 3/3 | `M{Id}` | `MDS` |
-  | `SignalFlagControl` (both flag types, `120x54`) | 1/0, 0/1 | page(s) of the counterpart | signal name |
+  | `RsFlipFlopGateControl` / `TFlipFlopGateControl` | 2/1, 1/1 | `B{Id}` | signal curves next to their pins |
+  | `DelayGateControl` (all 7 `Delay*` types) | 1 or 2 (`HasResetInput`) / 1 | `D{Id}` | timing diagram + `TimeText` |
+  | `MdsGateControl` | 3/3 | `M{Id}` | changeover switch |
+  | `SignalFlagControl` (both flag types, `100x54`) | 1/0, 0/1 | page(s) of the counterpart | signal name |
+- **Gate Symbols (`Views/Symbols/`)**: `GateSymbols.xaml` holds one `Drawing` per `GateType` (key = enum value), loaded once, frozen and shared by all gates; the element `GateSymbol` (`Type`) draws it. Signal flags have no entry, their outline is the symbol.
+  - Coordinates are those of the gate control. **Never scale a symbol**, change its coordinates instead: all symbols use only `LinePen` / `DashedPen`, whose thickness is defined once as `LineThickness`. Checked by `GateSymbolTests`.
+  - Delays: trigger on top, output below, dashed = start of the time. The MDS symbol shows the intended behaviour, not firmware 2.1 (roadmap §2).
+- **I/O names on the gate (`Views/Symbols/IoNameLabel.cs`)**: wraps only between words; if the longest word is too wide, the font shrinks from 10 to 8, then the word ends with "…". The side margin is given up only if that saves a word from being cut (`Drainagepumpe`: 71 units at size 10, 57 at size 8, label width 57).
 - **Models**: `StandardGateModel` (8 types) and `DelayGateModel` (7 types) carry `FirmwareTypeCode`; `DelayGateModel.HasResetInput` / `UsesTime2` describe the reset pin and the second time. `LogicGateBaseModel.IsSequential` marks gates that break feedback cycles; the rule itself is only in the static `IsSequentialType(type)`, which the compiler uses too.
 - **Pin Table (`Models/GatePinLayout.cs`)**: `GatePinLayout.Get(type)` returns the names and number of inputs and outputs of every gate type, in firmware pin order (index of an input = pin number in the EEPROM). WPF-free, meant for the compiler. The controls still declare their anchors themselves; `GatePinLayoutTests` in `SmaHo-C IDE.Tests` compares count, order and pin labels with the table. A new gate type needs an entry there.
 - **Creation (`Helper/GateFactory.cs`)**: `CreateGate(GateType)` reserves an ID and returns `(Model, Control)`; an exhausted pool throws `InvalidOperationException`, shown as an error in the status bar by `SchematicEditor`. `FreeId` releases the ID on deletion. `CreatePreview(GateType)` returns a control with `LogicGateBaseModel.PlaceholderId` and reserves nothing.

@@ -6,9 +6,11 @@ using SmaHo_C_IDE.Services;
 using SmaHo_C_IDE.ViewModels;
 using SmaHo_C_IDE.ViewModels.Settings;
 using SmaHo_C_IDE.Views.Controls;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace SmaHo_C_IDE.Tests
 {
@@ -384,21 +386,42 @@ namespace SmaHo_C_IDE.Tests
         }
 
         [TestMethod]
-        public void Zu_langes_Wort_wird_gekuerzt_statt_umbrochen()
+        [DataRow("K4.2", 1, 10.0, false)]
+        [DataRow("Licht Bad", 1, 10.0, false)]
+        [DataRow("K4.2 Drainagepumpe", 2, 8.0, false)]
+        [DataRow("Rollladensteuerung", 1, 8.0, true)]
+        [DataRow("Rollladensteuerung Süd", 2, 8.0, true)]
+        public void Langes_Wort_wird_verkleinert_und_erst_dann_gekuerzt(string name, int lines, double fontSize, bool isTrimmed)
         {
-            double LabelHeight(string name)
-            {
-                Assert.IsNull(SetName(0, 1, name));
-                var control = Viewport(0).Canvas.Children.OfType<LogicGateBaseControl>().ElementAt(1);
-                control.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-                control.Arrange(new Rect(control.DesiredSize));
-                control.UpdateLayout();
-                return ((TextBlock)control.FindName("NameLabel")).ActualHeight;
-            }
-
-            double oneLine = LabelHeight("K4.2");
-            Assert.AreEqual(oneLine, LabelHeight("Drainagepumpe"), 0.01);
-            Assert.AreEqual(2 * oneLine, LabelHeight("K4.2 Drainagepumpe"), 0.01);
+            var label = ArrangedLabel(name);
+            Assert.AreEqual(fontSize, label.FontSize);
+            Assert.AreEqual(lines * fontSize * label.FontFamily.LineSpacing, label.ActualHeight, 0.1);
+            Assert.AreEqual(isTrimmed, LongestWordWidth(label) > label.Width - label.Padding.Left - label.Padding.Right);
+            Assert.AreEqual(TextTrimming.CharacterEllipsis, label.TextTrimming);
         }
+
+        [TestMethod]
+        public void Schrift_wird_nur_so_weit_wie_noetig_verkleinert_und_wieder_gross()
+        {
+            var label = ArrangedLabel("Taster Wohnzimmer");
+            Assert.IsTrue(label.FontSize is > 8 and < 10);
+            Assert.IsLessThanOrEqualTo(label.Width - label.Padding.Left - label.Padding.Right, LongestWordWidth(label));
+
+            Assert.AreEqual(10, ArrangedLabel("Licht").FontSize);
+        }
+
+        private TextBlock ArrangedLabel(string name)
+        {
+            Assert.IsNull(SetName(0, 1, name));
+            var control = Viewport(0).Canvas.Children.OfType<LogicGateBaseControl>().ElementAt(1);
+            control.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            control.Arrange(new Rect(control.DesiredSize));
+            control.UpdateLayout();
+            return (TextBlock)control.FindName("NameLabel");
+        }
+
+        private static double LongestWordWidth(TextBlock label) => new FormattedText(label.Text, CultureInfo.CurrentCulture,
+            label.FlowDirection, new Typeface(label.FontFamily, label.FontStyle, label.FontWeight, label.FontStretch),
+            label.FontSize, Brushes.Black, 1.0).MinWidth;
     }
 }

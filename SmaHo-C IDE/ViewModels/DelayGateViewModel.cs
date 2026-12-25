@@ -17,21 +17,6 @@ namespace SmaHo_C_IDE.ViewModels
         public bool HasResetInput => DelayModel.HasResetInput;
 
         /// <summary>
-        /// Kurzsymbol im Gatterkörper.
-        /// </summary>
-        public string SymbolText => DelayModel.GateType switch
-        {
-            GateType.DelayOn => "Ein-V",
-            GateType.DelayOff => "Aus-V",
-            GateType.DelayOnOff => "Ein/Aus",
-            GateType.DelayStoreOn => "Sp.Ein",
-            GateType.DelayPulse => "Wisch",
-            GateType.DelayTriggerPulse => "Fl.Wisch",
-            GateType.DelayStairLight => "Trepp.",
-            _ => "?",
-        };
-
-        /// <summary>
         /// Eingestellte Zeit(en) für die Anzeige im Gatterkörper.
         /// </summary>
         public string TimeText => DelayModel.UsesTime2

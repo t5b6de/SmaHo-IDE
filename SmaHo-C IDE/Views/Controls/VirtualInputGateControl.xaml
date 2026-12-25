@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:local="clr-namespace:SmaHo_C_IDE.Views.Controls"
+             xmlns:symbols="clr-namespace:SmaHo_C_IDE.Views.Symbols"
              mc:Ignorable="d" 
              Height="108" Width="80"
              ToolTip="{Binding ToolTipText}">
@@ -24,19 +25,10 @@
         <!-- Ausgang (auf Höhe von Eingang 2 = Y=40) -->
         <Line Name="Out1" X1="70" Y1="40" X2="80" Y2="40" Stroke="Black" StrokeThickness="2"/>
 
-        <!-- Symbol zentriert im oberen Drittel -->
-        <TextBlock Text="VIN"
-               FontWeight="Bold"
-               FontSize="14"
-               Canvas.Left="13" Canvas.Top="25"
-               TextAlignment="Center" Width="54" />
+        <symbols:GateSymbol Type="VIn" />
 
-        <!-- Portname: bricht nur zwischen Wörtern um; zu lange Wörter und überzählige Zeilen werden mit "…" gekürzt -->
-        <TextBlock Name="NameLabel" Text="{Binding PortName}"
-                   FontSize="10"
-                   Canvas.Left="13" Canvas.Top="50"
-                   Width="54" MaxHeight="42"
-                   TextAlignment="Center" TextWrapping="WrapWithOverflow" TextTrimming="CharacterEllipsis" />
+        <symbols:IoNameLabel x:Name="NameLabel" Text="{Binding PortName}"
+                             Canvas.Left="11.5" Canvas.Top="50" Width="57" MaxHeight="42" />
 
         <TextBlock Text="{Binding PortLabel}"
                FontSize="10"
