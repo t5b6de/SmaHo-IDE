@@ -33,5 +33,19 @@ namespace SmaHo_C_IDE.Helper
             GateType.SignalTarget => "Signal-Eingang",
             _ => type.ToString(),
         };
+
+        /// <summary>Bezeichnung aller Gatter, die sich mit diesem Typ einen <see cref="GatePool"/> teilen.</summary>
+        /// <exception cref="ArgumentException">Typ ohne ID auf dem Controller.</exception>
+        public static string GetPoolName(GateType type) => type switch
+        {
+            GateType.DIn => "Eingänge",
+            GateType.DOut => "Ausgänge",
+            GateType.VIn => "Virtuelle Eingänge",
+            GateType.VOut => "Virtuelle Ausgänge",
+            GateType.Mds => "Modus-Schalter (MDS)",
+            _ when StandardGateModel.IsStandardType(type) => "Standardgatter",
+            _ when DelayGateModel.IsDelayType(type) => "Verzögerungen",
+            _ => throw new ArgumentException($"{type} hat keine ID auf dem Controller.", nameof(type)),
+        };
     }
 }

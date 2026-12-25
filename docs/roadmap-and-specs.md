@@ -51,11 +51,7 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 - **Menu entry `Beenden`**: done, closes via `MainWindow.OnClosing` including the prompt for unsaved changes.
 - **Clicking existing gates while placing** (`EditMode.AddGate`): done, see `docs/architecture.md` (`EditorPage.cs`). There is deliberately no general overlap check.
 - **Multi-selection**: done, see `docs/architecture.md` ("Selection").
-- **TODO – Copy / Paste** (next step; multi-selection is done):
-  - Starting point: `EditorPage.Selection` (`Gates` in page order, `Wires` = the segments and junctions between them). Export only these instead of the whole page.
-  - Copy parts of a schematic within a page, between pages and, via the Windows clipboard, between several running IDE instances. Suggested clipboard format: a versioned JSON fragment based on `PageDocument`, validated like a project file on paste.
-  - Pasted gates get new controller IDs. Check the free IDs per pool **before** pasting; if the resources do not suffice, refuse the whole paste and say what is missing. Paste is a single undo step.
-  - Open: what to do with wires leading out of the copied part (suggestion: drop them), with I/O gates (each ID is a real port) and with signal sources (a signal has exactly one source, so names may collide).
+- **Copy / Paste**: done (within a page, between pages and between running IDE windows), see `docs/architecture.md` ("Copy / Paste").
 - **Project File Persistence**: done, see `docs/architecture.md` ("Project Model").
 
 ## 3. MCU Binary Compilation & Upload (Specified, Partly Implemented)

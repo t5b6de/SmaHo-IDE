@@ -6,11 +6,11 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/`, which lies in the WPF-fr
 
 ### Entry & Shell
 - `MainWindow.xaml` / `MainWindow.xaml.cs`:
-  - `Menu` items (`Datei`, `Bearbeiten`, `Werkzeuge`, `Hilfe`) are partly UI placeholders. Working: project files and `Beenden` in `Datei` (`Close()`, so `OnClosing` prompts for unsaved changes), Undo/Redo in `Bearbeiten` (header shows the affected change), `Schaltplan prüfen` (`F7`) in `Werkzeuge`, and `Ansicht`: `Alles anzeigen` (`Home`) and `Zoom 100 %` (`Ctrl+0`).
+  - `Menu` items (`Datei`, `Bearbeiten`, `Werkzeuge`, `Hilfe`) are partly UI placeholders. Working: project files and `Beenden` in `Datei` (`Close()`, so `OnClosing` prompts for unsaved changes), Undo/Redo (header shows the affected change) and cut/copy/paste in `Bearbeiten`, `Schaltplan prüfen` (`F7`) in `Werkzeuge`, and `Ansicht`: `Alles anzeigen` (`Home`) and `Zoom 100 %` (`Ctrl+0`).
   - `WndProc` hook forwards `WM_MOUSEHWHEEL` (second/tilt wheel, no WPF event) to the current page.
   - Left `StackPanel` binds `ToggleButton.IsChecked` to `SchematicEditor.CurrentEditMode` via `Helper/EnumToBoolConverter.cs`.
   - `AddGate` button opens a `ContextMenu` with `MenuItem.Tag` = `GateType`, covering all gate types (I/O, basic gates, flip-flops, submenu `Zeitfunktionen` for the 7 delays, MDS). Clicking an item sets `_Editor.AddGateType(gateType)` and `CurrentEditMode = EditMode.AddGate`.
-  - Bottom `StatusBar` displays `StatusText` (colored by `StatusSeverity`: `Info`, `Warning`, `Error`), `PageStatsText` and `ZoomText`. `Esc` cancels the active operation, or else clears the selection, or else returns to `EditMode.Select`; `Ctrl+A` selects all gates of the page and `Del` deletes the selection (both are left to a focused text field or menu); `Backspace` removes the last corner while click drawing.
+  - Bottom `StatusBar` displays `StatusText` (colored by `StatusSeverity`: `Info`, `Warning`, `Error`), `PageStatsText` and `ZoomText`. `Esc` cancels the active operation, or else clears the selection, or else returns to `EditMode.Select`; `Ctrl+A` selects all gates of the page and `Del` deletes the selection (both, like `Ctrl+C`/`X`/`V`, are left to a focused text field or menu); `Backspace` removes the last corner while click drawing.
   - `Views/Toolbar/` and `Views/Pages/` exist in `.csproj` as empty folders.
 
 ### Application Layer (`Application/`)
@@ -37,7 +37,7 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/`, which lies in the WPF-fr
   - Selected gates of a page, the wires between them, and moving gates as a rigid group (see "Selection").
 
 ### Selection (`Application/PageSelection.cs`)
-- `EditorPage.Selection` holds the selected `Gates` (page order) and the `Wires` between them. Only gates are selected; wires follow automatically. Meant to be reused by copy/paste.
+- `EditorPage.Selection` holds the selected `Gates` (page order) and the `Wires` between them. Only gates are selected; wires follow automatically. Also the basis of copy/paste.
 - **Not part of the project**: no undo step, no effect on `IsModified`; exporting (saving) keeps it. It refers to live objects, so it is cleared on page change, mode change, undo/redo and load. Cancelling a drag also rebuilds the page, but `SchematicEditor.RevertPage` restores the selection by gate position in the list.
 - **Selecting** (`EditMode.Select` only): click = this gate only, `Shift`/`Ctrl` click = add/remove, rectangle = gates whose whole control lies inside (`Shift`/`Ctrl` adds), click on empty space = clear. Wires and junctions take precedence over the rectangle, and dragging them keeps the selection. An already selected gate changes the selection only on release without dragging, because pressing it may start a group drag. Clicks with `Shift`/`Ctrl` never count as a double-click.
 - **Inner wires** (`NetGraphManager.FindInnerWires`): the parts of a net on the way between two pins of the group. A junction belongs to it only if at least two of its wires lead to selected gates; an unselected gate in between interrupts the path.
@@ -45,6 +45,18 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/`, which lies in the WPF-fr
 - **Deleting**: `DeleteSelection` removes all gates at once (one graph update, one undo step). Does nothing while an operation is running.
 - **Display**: `LogicGateBaseControl.OnRender` draws the frame behind the gate (not hit-testable, so it never covers a wire); one `WireSelectionHighlight` per page draws a halo behind all inner wires, whose own color and dashes stay visible. Colors are in `Views/SelectionBrushes.cs`. Do not use one extra line per wire: with several hundred gates that made selecting and dragging noticeably slow.
 - Tests replace the modifier keys via `EditState.GetModifiers`.
+
+### Copy / Paste (`SchematicEditor.Copy`, `Cut`, `Paste`, `Application/PastePlan.cs`)
+- `Ctrl+C`, `Ctrl+X`, `Ctrl+V` and the entries in `Bearbeiten`; a focused text field or menu keeps the keys. Does nothing (with a message) while an operation is running.
+- **Clipboard**: `Services/ISchematicClipboard`, implemented by `WindowsSchematicClipboard` with its own format name, UTF-8 bytes in a stream (WPF would store a string as a serialized .NET object). Windows may append null bytes, which are cut off. A locked clipboard becomes `ClipboardUnavailableException` after about 1 s; cutting then deletes nothing. **Tests must set `SchematicEditor.Clipboard`** to `FakeClipboard`, otherwise they overwrite the user's clipboard; `GetMousePosition` is replaceable too.
+- **Content**: `Models/Project/FragmentDocument` = `formatVersion` (the one of the project file, so extending `PageDocument` covers both), `cutId` and a `PageDocument` with the selected gates and inner wires. `NetGraphManager.Export(InnerWires, ...)` yields the same nets as deleting all other gates: branches to the outside vanish together with their junction, separated parts become nets of their own. I/O names are not included.
+- **Validation**: `ProjectSerializer.DeserializeFragment` (version, completeness, types, coordinate range), then `SchematicEditor.CheckFragment` builds the part on a page that is never shown, with empty ID pools, so all rules of the project file apply. Any failure leaves the project unchanged.
+- **Adapting** (`PastePlan.Apply`, never changes existing gates):
+  - IDs: checks all pools first and refuses the whole paste, naming required and free IDs. Gates get the lowest free ID; I/O gates keep their port if it is free. All free wanted ports are taken before others move to the lowest free port.
+  - Signal sources keep their name unless the project already has a source with it, then `Licht (2)`, `Licht (3)`… New names also avoid existing targets without source and the other pasted sources. Targets follow their pasted source.
+  - Targets without pasted source lose their name, except on the first paste of a cut into the same project if the source still exists there. `SchematicEditor._pendingCutId` remembers the cut; a successful paste and `LoadProject` clear it, a refused paste does not. Undoing the paste does not bring it back.
+- **Position**: center of the gates at the mouse, or in the middle of the view if the mouse is outside or the menu was used. The upper left gate snaps to the grid, everything else moves by the same distance.
+- Afterwards `EditMode.Select` is active and the pasted part selected (`EditorPage.Insert`). Paste and cut are one undo step each. The status bar reports changed ports, renamed signals, targets without source and new feedback.
 
 ### Viewport (`Views/Controls/SchematicViewport.cs`)
 - `Surface` (clipping `Border`, receives all mouse input and capture) -> `Canvas` (size 0, `RenderTransform` = zoom + offset) plus two own `ScrollBar`s. Always query positions relative to `Canvas`; they are drawing coordinates independent of zoom.

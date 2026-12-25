@@ -3,6 +3,7 @@ using SmaHo_C_IDE.Application;
 using SmaHo_C_IDE.Models;
 using SmaHo_C_IDE.Models.Project;
 using SmaHo_C_IDE.Views.Controls;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -107,6 +108,66 @@ namespace SmaHo_C_IDE.Tests
             PressDelete(tab);
             Assert.AreEqual(0, editor.CurrentPage.GateCount);
         }
+
+        [TestMethod]
+        public void Menue_und_Tasten_kopieren_schneiden_aus_und_fuegen_ein()
+        {
+            var window = new MainWindow();
+            var editor = (SchematicEditor)window.DataContext;
+            var clipboard = new FakeClipboard();
+            editor.Clipboard = clipboard;
+            editor.LoadProject(new ProjectDocument
+            {
+                Pages = [new PageDocument { Title = "Bad", Gates = [new GateDocument { Type = GateType.And, Id = 0 }] }]
+            });
+            Layout(window);
+            editor.SelectAll();
+
+            void Click(MenuItem item) => item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Click(window.CopyMenuItem);
+            Click(window.PasteMenuItem);
+            Assert.AreEqual(2, editor.CurrentPage.GateCount);
+            Click(window.CutMenuItem);
+            Assert.AreEqual(1, editor.CurrentPage.GateCount);
+
+            using var source = new HwndSource(new HwndSourceParameters("Test", 100, 100) { WindowStyle = 0 });
+            bool PressWithControl(UIElement focused, Key key)
+            {
+                // Gilt nur für diesen Thread, nicht für die Tastatur des Benutzers
+                var state = new byte[256];
+                state[0x11] = state[0xA2] = 0x80; // Strg und linke Strg-Taste
+                SetKeyboardState(state);
+                try
+                {
+                    var args = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+                    focused.RaiseEvent(args);
+                    return args.Handled;
+                }
+                finally
+                {
+                    SetKeyboardState(new byte[256]);
+                }
+            }
+
+            var tab = (TabItem)window.PagesTabControl.Items[0];
+            var titleBox = ((PageTabHeader)tab.Header).TitleBox;
+            clipboard.Text = null;
+            editor.SelectAll();
+            foreach (var key in new[] { Key.C, Key.X, Key.V })
+                Assert.IsFalse(PressWithControl(titleBox, key));
+            Assert.IsNull(clipboard.Text);
+            Assert.AreEqual(1, editor.CurrentPage.GateCount);
+
+            Assert.IsTrue(PressWithControl(tab, Key.C));
+            Assert.IsNotNull(clipboard.Text);
+            Assert.IsTrue(PressWithControl(tab, Key.X));
+            Assert.AreEqual(0, editor.CurrentPage.GateCount);
+            Assert.IsTrue(PressWithControl(tab, Key.V));
+            Assert.AreEqual(1, editor.CurrentPage.GateCount);
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool SetKeyboardState(byte[] state);
 
         private static CheckResultPanel Layout(MainWindow window)
         {

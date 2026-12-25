@@ -33,6 +33,12 @@ namespace SmaHo_C_IDE.Application
         private SignalDirectory _signals = new([]);
         private IoNameTable _ioNames = new();
 
+        /// <summary>
+        /// Letztes Ausschneiden aus diesem Projekt, bis es hier wieder eingefügt wird. Ein geöffnetes oder neues Projekt
+        /// ist ein anderes, auch wenn es dieselbe Datei ist.
+        /// </summary>
+        private Guid? _pendingCutId;
+
         /// <summary>Stand beim letzten Speichern/Öffnen, Vergleichswert für <see cref="IsModified"/>.</summary>
         private string _savedState = string.Empty;
         private string? _projectPath;
@@ -313,6 +319,7 @@ namespace SmaHo_C_IDE.Application
             // Ab hier wird der neue Stand übernommen
             _editedHeader?.CancelEdit();
             _currentPage?.ClearTransientVisuals();
+            _pendingCutId = null;
             _grid = grid;
             _ioNames = ioNames;
             _gateFactory = gateFactory;
@@ -543,6 +550,182 @@ namespace SmaHo_C_IDE.Application
 
         /// <summary>Löscht die ausgewählten Gatter der aktuellen Seite. Gibt false zurück, wenn nichts zu tun war.</summary>
         public bool DeleteSelection() => _currentPage != null && _currentPage.DeleteSelection();
+
+        /// <summary>Zwischenablage für <see cref="Copy"/>, <see cref="Cut"/> und <see cref="Paste"/>. In Tests ersetzbar.</summary>
+        internal ISchematicClipboard Clipboard { get; set; } = new WindowsSchematicClipboard();
+
+        /// <summary>Mausposition auf einer Seite, null außerhalb der Zeichenfläche. In Tests ersetzbar.</summary>
+        internal Func<EditorPage, Point?> GetMousePosition { get; set; } = page => page.Viewport.MousePosition;
+
+        /// <summary>Kopiert die Auswahl der aktuellen Seite in die Zwischenablage. Ändert nichts am Projekt.</summary>
+        public void Copy()
+        {
+            if (TryCopy(cutId: null))
+                OnPageStatusChanged($"{CurrentPage.Selection.Gates.Count} Gatter kopiert.", StatusSeverity.Info);
+        }
+
+        /// <summary>Kopiert die Auswahl und löscht sie danach als einen Undo-Schritt; scheitert das Kopieren, bleibt sie erhalten.</summary>
+        public void Cut()
+        {
+            _editedHeader?.FinishEdit();
+
+            var cutId = Guid.NewGuid();
+            if (!TryCopy(cutId))
+                return;
+
+            _pendingCutId = cutId;
+            CurrentPage.RemoveCutSelection();
+        }
+
+        private bool TryCopy(Guid? cutId)
+        {
+            if (IsBlockedByOperation())
+                return false;
+
+            if (CurrentPage.Selection.IsEmpty)
+            {
+                OnPageStatusChanged("Es ist nichts ausgewählt. Zuerst im Auswahl-Modus Gatter auswählen.", StatusSeverity.Info);
+                return false;
+            }
+
+            try
+            {
+                Clipboard.Write(ProjectSerializer.SerializeFragment(
+                    new FragmentDocument { CutId = cutId, Content = CurrentPage.DescribeSelectedPart() }));
+                return true;
+            }
+            catch (ClipboardUnavailableException ex)
+            {
+                OnPageStatusChanged(ex.Message, StatusSeverity.Error);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Fügt den Inhalt der Zwischenablage als einen Undo-Schritt in die aktuelle Seite ein und wählt ihn aus.
+        /// Ist er ungültig oder reichen die freien IDs nicht, bleibt alles unverändert.
+        /// </summary>
+        /// <param name="atMouse">An der Mausposition; sonst oder außerhalb der Zeichenfläche in der Mitte des Ausschnitts.</param>
+        public void Paste(bool atMouse)
+        {
+            _editedHeader?.FinishEdit();
+            if (IsBlockedByOperation())
+                return;
+
+            var page = CurrentPage;
+            PageDocument content;
+            PastePlan plan;
+            try
+            {
+                if (Clipboard.Read() is not string text)
+                {
+                    OnPageStatusChanged("Die Zwischenablage enthält keine kopierten Gatter.", StatusSeverity.Info);
+                    return;
+                }
+
+                var fragment = ProjectSerializer.DeserializeFragment(text);
+                content = fragment.Content!;
+                var bounds = CheckFragment(content);
+
+                bool isFirstPasteAfterCut = fragment.CutId != null && fragment.CutId == _pendingCutId;
+                plan = PastePlan.Apply(content, _logicGates, keepsTargetNames: isFirstPasteAfterCut);
+                MoveTo(content, bounds, (atMouse ? GetMousePosition(page) : null) ?? page.Viewport.VisibleCenter);
+
+                if (isFirstPasteAfterCut)
+                    _pendingCutId = null;
+            }
+            catch (Exception ex) when (ex is ClipboardUnavailableException or InvalidDataException or InvalidOperationException)
+            {
+                OnPageStatusChanged($"Nichts eingefügt: {ex.Message}", StatusSeverity.Error);
+                return;
+            }
+
+            // Nur hier lässt sich das Eingefügte gleich verschieben
+            CurrentEditMode = EditMode.Select;
+
+            int feedbackNets = page.FeedbackNetCount;
+            page.Insert(content, RestoreGate);
+            ShowPasteResult(content.Gates.Count, plan, hasNewFeedback: page.FeedbackNetCount > feedbackNets);
+        }
+
+        private bool IsBlockedByOperation()
+        {
+            if (!CurrentPage.IsOperationRunning)
+                return false;
+
+            OnPageStatusChanged("Bitte zuerst die laufende Aktion abschließen oder mit Esc abbrechen.", StatusSeverity.Info);
+            return true;
+        }
+
+        /// <summary>
+        /// Prüft fremden Inhalt wie eine Projektdatei, indem er auf einer eigenen, nie angezeigten Seite aufgebaut wird.
+        /// Gibt den Umfang der Gatter zurück.
+        /// </summary>
+        /// <exception cref="InvalidDataException">Inhalt fehlerhaft.</exception>
+        private Rect CheckFragment(PageDocument content)
+        {
+            var page = CreatePage(-1, _grid);
+            ImportPage(page, content, new GateFactory(new IdManager()), []);
+            if (CreateSignalDirectory([page]).FindDuplicateSource() is string duplicate)
+                throw new InvalidDataException($"Das Signal \"{duplicate}\" hat mehr als eine Quelle.");
+
+            return page.GetGateBounds();
+        }
+
+        /// <summary>
+        /// Verschiebt den Inhalt als starre Gruppe mit der Mitte an die gewünschte Stelle; das Gatter links oben rastet ein.
+        /// </summary>
+        private void MoveTo(PageDocument content, Rect bounds, Point center)
+        {
+            var anchorGate = content.Gates.OrderBy(g => g.X).ThenBy(g => g.Y).First();
+            var anchor = new Point(anchorGate.X, anchorGate.Y);
+            var boundsCenter = bounds.TopLeft + new Vector(bounds.Width, bounds.Height) / 2;
+            Vector offset = _grid.Snap(anchor + (center - boundsCenter)) - anchor;
+
+            foreach (var gate in content.Gates)
+                (gate.X, gate.Y) = Move(gate.X, gate.Y);
+
+            foreach (var net in content.Nets)
+            {
+                foreach (var junction in net.Junctions)
+                    (junction.X, junction.Y) = Move(junction.X, junction.Y);
+
+                foreach (var segment in net.Segments)
+                    segment.Points = segment.Points.Select(p => Move(p.X, p.Y)).Select(p => new PointDocument(p.X, p.Y)).ToList();
+            }
+
+            (double X, double Y) Move(double x, double y)
+            {
+                var moved = DrawingGrid.Clean(new Point(x, y) + offset);
+                return (moved.X, moved.Y);
+            }
+        }
+
+        private void ShowPasteResult(int gateCount, PastePlan plan, bool hasNewFeedback)
+        {
+            var notes = new List<string>();
+            if (plan.ChangedPortCount > 0)
+                notes.Add($"{(plan.ChangedPortCount == 1 ? "1 Port" : $"{plan.ChangedPortCount} Ports")} geändert, weil bereits belegt.");
+            if (plan.RenamedSignals.Count > 0)
+                notes.Add($"Umbenannt: {string.Join(", ", plan.RenamedSignals.Select(r => $"\"{r.OldName}\" in \"{r.NewName}\""))}.");
+            if (plan.UnresolvedTargetCount > 0)
+                notes.Add(plan.UnresolvedTargetCount == 1
+                    ? "1 Signal-Eingang braucht noch eine Quelle."
+                    : $"{plan.UnresolvedTargetCount} Signal-Eingänge brauchen noch eine Quelle.");
+            if (hasNewFeedback)
+                notes.Add("Rückkopplung ohne Speicherglied – kann die Logik des Controllers blockieren.");
+
+            OnPageStatusChanged(
+                string.Join(" ", notes.Prepend($"{gateCount} Gatter eingefügt.")),
+                notes.Count > 0 ? StatusSeverity.Warning : StatusSeverity.Info);
+        }
+
+        private LogicGateBaseControl RestoreGate(GateDocument document)
+        {
+            var (model, control) = _gateFactory.RestoreGate(document);
+            _logicGates.Add(model);
+            return control;
+        }
 
         /// <summary>Solange ein Seitenname eingegeben wird, gehören Tasten wie Esc, Pos1 oder Strg+Z dem Eingabefeld.</summary>
         public bool IsRenamingPage => _editedHeader != null;

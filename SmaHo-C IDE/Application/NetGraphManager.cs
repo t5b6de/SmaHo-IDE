@@ -277,29 +277,98 @@ namespace SmaHo_C_IDE.Application
         /// <summary>Beschreibt alle Netze für das Projektmodell.</summary>
         public List<NetDocument> Export(IReadOnlyDictionary<LogicGateBaseViewModel, int> gateKeys)
         {
-            return _nets.Select(net =>
+            return _nets
+                .Select(net => DescribeNet(net.Nodes.OfType<JunctionNetNode>().ToList(), net.Segments.Select(s => new Wire(s.NodeA, s.NodeB, s.Points)), gateKeys))
+                .ToList();
+        }
+
+        /// <summary>
+        /// Beschreibt nur die angegebenen Leitungen. Das Ergebnis entspricht dem, was nach dem Löschen aller übrigen Gatter
+        /// übrig bliebe: Abzweige nach außen verschwinden samt ihrem Verzweigungspunkt, getrennte Teile werden eigene Netze.
+        /// </summary>
+        public List<NetDocument> Export(InnerWires wires, IReadOnlyDictionary<LogicGateBaseViewModel, int> gateKeys)
+        {
+            var result = new List<NetDocument>();
+            foreach (var net in _nets)
             {
-                var junctions = net.Nodes.OfType<JunctionNetNode>().ToList();
+                var remaining = net.Segments
+                    .Where(wires.Segments.Contains)
+                    .Select(s => new Wire(s.NodeA, s.NodeB, s.Points))
+                    .ToList();
+                JoinAtPassedJunctions(remaining);
 
-                EndpointDocument Describe(NetNode node) => node is PinNetNode pin
-                    ? new EndpointDocument { Gate = gateKeys[pin.Gate], Pin = pin.AnchorIndex }
-                    : new EndpointDocument { Junction = junctions.IndexOf((JunctionNetNode)node) };
-
-                return new NetDocument
+                while (remaining.Count > 0)
                 {
-                    Junctions = junctions
-                        .Select((j, index) => new JunctionDocument { Key = index, X = DrawingGrid.SnapToResolution(j.Position.X), Y = DrawingGrid.SnapToResolution(j.Position.Y) })
-                        .ToList(),
-                    Segments = net.Segments
-                        .Select(s => new SegmentDocument
-                        {
-                            From = Describe(s.NodeA),
-                            To = Describe(s.NodeB),
-                            Points = DescribeRoute(s.Points)
-                        })
-                        .ToList()
-                };
-            }).ToList();
+                    var nodes = new HashSet<NetNode> { remaining[0].NodeA };
+                    while (remaining.Any(w => w.Touches(nodes) && (nodes.Add(w.NodeA) | nodes.Add(w.NodeB))))
+                    {
+                    }
+
+                    result.Add(DescribeNet(
+                        net.Nodes.OfType<JunctionNetNode>().Where(nodes.Contains).ToList(),
+                        remaining.Where(w => w.Touches(nodes)).ToList(),
+                        gateKeys));
+                    remaining.RemoveAll(w => w.Touches(nodes));
+                }
+            }
+
+            return result;
+        }
+
+        private sealed record Wire(NetNode NodeA, NetNode NodeB, IReadOnlyList<Point> Points)
+        {
+            public bool Touches(IReadOnlySet<NetNode> nodes) => nodes.Contains(NodeA) || nodes.Contains(NodeB);
+
+            public NetNode GetOther(NetNode node) => ReferenceEquals(NodeA, node) ? NodeB : NodeA;
+
+            public IEnumerable<Point> GetPointsFrom(NetNode node) => ReferenceEquals(NodeA, node) ? Points : Points.Reverse();
+        }
+
+        /// <summary>Fasst Leitungen an Verzweigungspunkten zusammen, von denen nur noch zwei abgehen; die Linienführung bleibt gleich.</summary>
+        private static void JoinAtPassedJunctions(List<Wire> wires)
+        {
+            foreach (var junction in wires.SelectMany(w => new[] { w.NodeA, w.NodeB }).OfType<JunctionNetNode>().Distinct().ToList())
+            {
+                var ends = wires.Where(w => w.NodeA == junction || w.NodeB == junction).ToList();
+                if (ends.Count != 2)
+                    continue;
+
+                var start = ends[0].GetOther(junction);
+                var end = ends[1].GetOther(junction);
+                bool wouldCloseRing = start == end
+                    || wires.Any(w => (w.NodeA == start && w.NodeB == end) || (w.NodeA == end && w.NodeB == start));
+                if (wouldCloseRing)
+                    continue;
+
+                wires[wires.IndexOf(ends[0])] = new Wire(start, end,
+                    [.. ends[0].GetPointsFrom(start), .. ends[1].GetPointsFrom(junction).Skip(1)]);
+                wires.Remove(ends[1]);
+            }
+        }
+
+        private static NetDocument DescribeNet(
+            List<JunctionNetNode> junctions,
+            IEnumerable<Wire> wires,
+            IReadOnlyDictionary<LogicGateBaseViewModel, int> gateKeys)
+        {
+            EndpointDocument Describe(NetNode node) => node is PinNetNode pin
+                ? new EndpointDocument { Gate = gateKeys[pin.Gate], Pin = pin.AnchorIndex }
+                : new EndpointDocument { Junction = junctions.IndexOf((JunctionNetNode)node) };
+
+            return new NetDocument
+            {
+                Junctions = junctions
+                    .Select((j, index) => new JunctionDocument { Key = index, X = DrawingGrid.SnapToResolution(j.Position.X), Y = DrawingGrid.SnapToResolution(j.Position.Y) })
+                    .ToList(),
+                Segments = wires
+                    .Select(w => new SegmentDocument
+                    {
+                        From = Describe(w.NodeA),
+                        To = Describe(w.NodeB),
+                        Points = DescribeRoute(w.Points)
+                    })
+                    .ToList()
+            };
         }
 
         /// <summary>Linienführung ohne Rundungsreste und ohne überflüssige Zwischenpunkte, wie sie beim Verschieben entstehen.</summary>
@@ -312,7 +381,7 @@ namespace SmaHo_C_IDE.Application
             return route.Select(p => new PointDocument(p.X, p.Y)).ToList();
         }
 
-        /// <summary>Baut die Netze einer noch leeren Seite aus dem Projektmodell auf.</summary>
+        /// <summary>Baut Netze aus dem Projektmodell auf, zusätzlich zu vorhandenen anderer Gatter.</summary>
         /// <exception cref="InvalidDataException">Die Beschreibung ergibt kein gültiges Netz.</exception>
         public void Import(IEnumerable<NetDocument> documents, IReadOnlyDictionary<int, LogicGateBaseViewModel> gates)
         {

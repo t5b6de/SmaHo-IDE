@@ -37,14 +37,14 @@ namespace SmaHo_C_IDE.ViewModels
     {
         public string Name => Usage.Resource switch
         {
-            ControllerResource.StandardGates => "Standardgatter",
-            ControllerResource.Delays => "Verzögerungen",
-            ControllerResource.Mds => "Modus-Schalter (MDS)",
+            ControllerResource.StandardGates => GateTypeInfo.GetPoolName(GateType.And),
+            ControllerResource.Delays => GateTypeInfo.GetPoolName(GateType.DelayOn),
+            ControllerResource.Mds => GateTypeInfo.GetPoolName(GateType.Mds),
             ControllerResource.Lists => "Listen (Verteiler)",
-            ControllerResource.Inputs => "Eingänge",
-            ControllerResource.Outputs => "Ausgänge",
-            ControllerResource.VirtualInputs => "Virtuelle Eingänge",
-            ControllerResource.VirtualOutputs => "Virtuelle Ausgänge",
+            ControllerResource.Inputs => GateTypeInfo.GetPoolName(GateType.DIn),
+            ControllerResource.Outputs => GateTypeInfo.GetPoolName(GateType.DOut),
+            ControllerResource.VirtualInputs => GateTypeInfo.GetPoolName(GateType.VIn),
+            ControllerResource.VirtualOutputs => GateTypeInfo.GetPoolName(GateType.VOut),
             _ => Usage.Resource.ToString()
         };
 

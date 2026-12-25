@@ -30,11 +30,53 @@ namespace SmaHo_C_IDE.Models.Project
         /// <summary>Gegenstück zu <see cref="SerializePage"/>, nur für selbst erzeugte Texte.</summary>
         public static PageDocument DeserializePage(string json) => JsonSerializer.Deserialize<PageDocument>(json, Options)!;
 
-        public static ProjectDocument Deserialize(string json)
+        /// <exception cref="InvalidDataException">Inhalt fremd, beschädigt oder aus einer neueren Programmversion.</exception>
+        public static ProjectDocument Deserialize(string json) => Read<ProjectDocument>(json, FileTexts, IsComplete);
+
+        /// <summary>Kopierter Teil einer Seite für die Zwischenablage.</summary>
+        public static string SerializeFragment(FragmentDocument fragment) => JsonSerializer.Serialize(fragment, Options);
+
+        /// <summary>
+        /// Gegenstück zu <see cref="SerializeFragment"/>; der Text kann von einem beliebigen Programm stammen.
+        /// IDs, Einstellungen und Leitungen werden wie bei einer Projektdatei erst beim Aufbau der Seite geprüft.
+        /// </summary>
+        /// <exception cref="InvalidDataException">Inhalt fremd, beschädigt oder aus einer neueren Programmversion.</exception>
+        public static FragmentDocument DeserializeFragment(string json)
+        {
+            var fragment = Read<FragmentDocument>(json, FragmentTexts, f => f.Content != null && IsComplete(f.Content) && f.Content.Gates.Count > 0);
+            var content = fragment.Content!;
+            bool isValid = content.Gates.All(g => g.Type != GateType.None && Enum.IsDefined(g.Type) && IsInRange(g.X, g.Y))
+                && content.Nets.All(n => n.Junctions.All(j => IsInRange(j.X, j.Y))
+                    && n.Segments.All(s => s.Points.All(p => IsInRange(p.X, p.Y))));
+
+            return isValid ? fragment : throw new InvalidDataException(FragmentTexts.Damaged);
+
+            static bool IsInRange(double x, double y) =>
+                Math.Abs(x) <= FragmentDocument.MaxCoordinate && Math.Abs(y) <= FragmentDocument.MaxCoordinate;
+        }
+
+        /// <param name="Newer">{0} = Version des Inhalts, {1} = höchste unterstützte.</param>
+        /// <param name="Damaged">{0} = technische Einzelheiten.</param>
+        private sealed record ErrorTexts(string Unknown, string Newer, string Incomplete, string Damaged);
+
+        private static readonly ErrorTexts FileTexts = new(
+            "Die Datei ist keine SmaHo-Projektdatei.",
+            "Die Datei stammt aus einer neueren Programmversion (Format {0}, unterstützt bis {1}).",
+            "Die Projektdatei ist unvollständig.",
+            "Die Projektdatei ist beschädigt: {0}");
+
+        private static readonly ErrorTexts FragmentTexts = new(
+            "Die Zwischenablage enthält keinen Teil eines Schaltplans.",
+            "Der Inhalt der Zwischenablage stammt aus einer neueren Programmversion (Format {0}, unterstützt bis {1}).",
+            "Der Inhalt der Zwischenablage ist unvollständig.",
+            "Der Inhalt der Zwischenablage ist beschädigt.");
+
+        private static T Read<T>(string json, ErrorTexts texts, Func<T, bool> isComplete)
+            where T : class
         {
             try
             {
-                // Version zuerst prüfen, eine neuere Datei könnte sonst an unbekannten Inhalten scheitern
+                // Version zuerst prüfen, ein neuerer Inhalt könnte sonst an unbekannten Angaben scheitern
                 using (var raw = JsonDocument.Parse(json))
                 {
                     if (raw.RootElement.ValueKind != JsonValueKind.Object
@@ -42,22 +84,19 @@ namespace SmaHo_C_IDE.Models.Project
                         || element.ValueKind != JsonValueKind.Number
                         || !element.TryGetInt32(out int version)
                         || version < 1)
-                        throw new InvalidDataException("Die Datei ist keine SmaHo-Projektdatei.");
+                        throw new InvalidDataException(texts.Unknown);
 
                     if (version > ProjectDocument.CurrentFormatVersion)
-                        throw new InvalidDataException(
-                            $"Die Datei stammt aus einer neueren Programmversion (Format {version}, unterstützt bis {ProjectDocument.CurrentFormatVersion}).");
+                        throw new InvalidDataException(string.Format(texts.Newer, version, ProjectDocument.CurrentFormatVersion));
                 }
 
-                var document = JsonSerializer.Deserialize<ProjectDocument>(json, Options);
-                if (document == null || !IsComplete(document))
-                    throw new InvalidDataException("Die Projektdatei ist unvollständig.");
-
-                return document;
+                var document = JsonSerializer.Deserialize<T>(json, Options);
+                return document != null && isComplete(document) ? document : throw new InvalidDataException(texts.Incomplete);
             }
-            catch (JsonException ex)
+            catch (Exception ex) when (ex is JsonException or InvalidOperationException or ArgumentException)
             {
-                throw new InvalidDataException($"Die Projektdatei ist beschädigt: {ex.Message}", ex);
+                // Außer JsonException: ungültige Unicode-Zeichen im Text
+                throw new InvalidDataException(string.Format(texts.Damaged, ex.Message), ex);
             }
         }
 
@@ -77,12 +116,17 @@ namespace SmaHo_C_IDE.Models.Project
             return document.Settings != null
                 && document.IoNames != null && document.IoNames.All(n => n != null && n.Name != null)
                 && document.Pages != null
-                && document.Pages.All(p => p != null && p.Title != null && p.Description != null
-                    && p.Gates != null && p.Gates.All(g => g != null)
-                    && p.Nets != null && p.Nets.All(n => n != null
-                        && n.Junctions != null && n.Junctions.All(j => j != null)
-                        && n.Segments != null && n.Segments.All(s => s != null
-                            && s.From != null && s.To != null && s.Points != null)));
+                && document.Pages.All(p => p != null && IsComplete(p));
+        }
+
+        private static bool IsComplete(PageDocument page)
+        {
+            return page.Title != null && page.Description != null
+                && page.Gates != null && page.Gates.All(g => g != null)
+                && page.Nets != null && page.Nets.All(n => n != null
+                    && n.Junctions != null && n.Junctions.All(j => j != null)
+                    && n.Segments != null && n.Segments.All(s => s != null
+                        && s.From != null && s.To != null && s.Points != null));
         }
 
         /// <summary>Schreibt Linienführungen kompakt als "x,y x,y ..." statt mit einer Zeile je Zahl.</summary>

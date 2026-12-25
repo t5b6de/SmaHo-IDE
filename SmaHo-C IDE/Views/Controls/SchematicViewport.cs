@@ -47,6 +47,12 @@ namespace SmaHo_C_IDE.Views.Controls
         public Border Surface { get; }
         public double Zoom { get; private set; } = 1.0;
 
+        /// <summary>Zeichenkoordinate unter dem Mauszeiger; null, wenn er sich nicht über der Zeichenfläche befindet.</summary>
+        public Point? MousePosition => Surface.IsMouseOver ? Mouse.GetPosition(Canvas) : null;
+
+        /// <summary>Zeichenkoordinate in der Mitte des Ausschnitts.</summary>
+        public Point VisibleCenter => _origin + new Vector(Surface.ActualWidth, Surface.ActualHeight) / Zoom / 2;
+
         public event Action? ZoomChanged;
 
         /// <summary>Zoom oder Ausschnitt wurde geändert; die Maus steht damit über einer anderen Zeichenkoordinate.</summary>

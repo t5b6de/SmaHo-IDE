@@ -134,7 +134,8 @@ namespace SmaHo_C_IDE.Application
         /// <summary>Ausgewählte Gatter samt den Leitungen dazwischen.</summary>
         public PageSelection Selection { get; }
 
-        private bool IsOperationRunning =>
+        /// <summary>Es wird gerade etwas gezogen oder eine Leitung gezeichnet.</summary>
+        public bool IsOperationRunning =>
             _isDraggingWire || _draggingJunction != null || _segmentDrag != null || _isBandActive || DraggedGate != null;
 
         public IReadOnlyList<GateConnectionModel> LogicalConnections => _netManager.LogicalConnections;
@@ -568,9 +569,26 @@ namespace SmaHo_C_IDE.Application
         /// <param name="gates">Gatter zu den Gatterverweisen (Index = <see cref="GateDocument.Key"/>) genau dieser Beschreibung.</param>
         public PageDocument Describe(out IReadOnlyList<LogicGateBaseViewModel> gates)
         {
+            gates = GateViewModels.ToList();
             var page = new PageDocument { Title = Title, Description = Description };
+            var gateKeys = DescribeGates(gates, page);
+            page.Nets = _netManager.Export(gateKeys);
+            return page;
+        }
+
+        /// <summary>Beschreibt nur die ausgewählten Gatter und die Leitungen dazwischen, ohne Angaben zur Seite.</summary>
+        public PageDocument DescribeSelectedPart()
+        {
+            var part = new PageDocument();
+            var gateKeys = DescribeGates(Selection.Gates.Select(g => g.ViewModel), part);
+            part.Nets = _netManager.Export(Selection.Wires, gateKeys);
+            return part;
+        }
+
+        private static Dictionary<LogicGateBaseViewModel, int> DescribeGates(IEnumerable<LogicGateBaseViewModel> gates, PageDocument page)
+        {
             var gateKeys = new Dictionary<LogicGateBaseViewModel, int>();
-            foreach (var gate in GateViewModels)
+            foreach (var gate in gates)
             {
                 int key = gateKeys.Count;
                 gateKeys.Add(gate, key);
@@ -587,9 +605,7 @@ namespace SmaHo_C_IDE.Application
                 page.Gates.Add(document);
             }
 
-            page.Nets = _netManager.Export(gateKeys);
-            gates = GateViewModels.ToList();
-            return page;
+            return gateKeys;
         }
 
         /// <summary>Baut den Inhalt einer neuen, leeren Seite aus dem Projektmodell auf.</summary>
@@ -598,7 +614,26 @@ namespace SmaHo_C_IDE.Application
         {
             Title = page.Title;
             Description = page.Description;
+            AddContent(page, restoreGate);
+        }
 
+        /// <summary>Fügt bereits geprüften Inhalt als eine Änderung hinzu und wählt ihn aus.</summary>
+        public void Insert(PageDocument content, Func<GateDocument, LogicGateBaseControl> restoreGate)
+        {
+            int firstNew = _gates.Count;
+            AddContent(content, restoreGate);
+
+            Selection.Set(_gates.Skip(firstNew).ToList());
+            GraphChanged?.Invoke();
+            ChangeCompleted?.Invoke(content.Gates.Count > 1 ? "Auswahl eingefügt" : "Gatter eingefügt");
+        }
+
+        /// <summary>Umfang aller Gatter ohne Leitungen; <see cref="Rect.Empty"/>, wenn es keine gibt.</summary>
+        public Rect GetGateBounds() => _gates.Aggregate(Rect.Empty, (bounds, gate) =>
+            Rect.Union(bounds, new Rect(gate.ViewModel.CurrentPosition, new Size(gate.Width, gate.Height))));
+
+        private void AddContent(PageDocument page, Func<GateDocument, LogicGateBaseControl> restoreGate)
+        {
             var gates = new Dictionary<int, LogicGateBaseViewModel>();
             foreach (var document in page.Gates)
             {
@@ -851,6 +886,9 @@ namespace SmaHo_C_IDE.Application
             DeleteGates(Selection.Gates);
             return true;
         }
+
+        /// <summary>Wie <see cref="DeleteSelection"/>, nachdem die Auswahl in die Zwischenablage kopiert wurde.</summary>
+        public void RemoveCutSelection() => DeleteGates(Selection.Gates, "ausgeschnitten");
 
         /// <summary>
         /// Auswahl als Positionen in der Gatterliste, um sie nach dem Neuaufbau desselben Standes mit
@@ -1150,7 +1188,8 @@ namespace SmaHo_C_IDE.Application
         private void GateDeletionHandler(LogicGateBaseControl sender, LogicGateBaseViewModel viewModel) => DeleteGates([sender]);
 
         /// <summary>Löscht Gatter samt ihren Leitungen als eine gemeinsame Änderung.</summary>
-        private void DeleteGates(IReadOnlyList<LogicGateBaseControl> controls)
+        /// <param name="action">Bezeichnung für Verlauf und Statuszeile.</param>
+        private void DeleteGates(IReadOnlyList<LogicGateBaseControl> controls, string action = "gelöscht")
         {
             Selection.Clear();
 
@@ -1186,9 +1225,9 @@ namespace SmaHo_C_IDE.Application
             }
 
             GraphChanged?.Invoke();
-            ChangeCompleted?.Invoke(controls.Count > 1 ? "Auswahl gelöscht" : "Gatter gelöscht");
+            ChangeCompleted?.Invoke(controls.Count > 1 ? $"Auswahl {action}" : $"Gatter {action}");
 
-            string message = controls.Count > 1 ? $"{controls.Count} Gatter gelöscht." : "Gatter gelöscht.";
+            string message = controls.Count > 1 ? $"{controls.Count} Gatter {action}." : $"Gatter {action}.";
             if (orphanedTargets.Count > 0)
             {
                 var signals = orphanedTargets.Select(l => $"\"{l.Flag.SignalName}\"").Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();

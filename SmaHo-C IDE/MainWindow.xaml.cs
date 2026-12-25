@@ -196,6 +196,13 @@ namespace SmaHo_C_IDE
 
         private void Redo_Click(object sender, RoutedEventArgs e) => _Editor.Redo();
 
+        private void Cut_Click(object sender, RoutedEventArgs e) => _Editor.Cut();
+
+        private void Copy_Click(object sender, RoutedEventArgs e) => _Editor.Copy();
+
+        // Die Maus steht auf dem Menüeintrag und sagt nichts über die gewünschte Stelle aus
+        private void Paste_Click(object sender, RoutedEventArgs e) => _Editor.Paste(atMouse: false);
+
         private void IoOverview_Click(object sender, RoutedEventArgs e)
         {
             var overview = _Editor.CreateIoOverview();
@@ -259,6 +266,15 @@ namespace SmaHo_C_IDE
                 case (Key.A, ModifierKeys.Control):
                     _Editor.SelectAll();
                     return true;
+                case (Key.X, ModifierKeys.Control):
+                    _Editor.Cut();
+                    return true;
+                case (Key.C, ModifierKeys.Control):
+                    _Editor.Copy();
+                    return true;
+                case (Key.V, ModifierKeys.Control):
+                    _Editor.Paste(atMouse: true);
+                    return true;
                 case (Key.Delete, ModifierKeys.None):
                     return _Editor.DeleteSelection();
                 case (Key.F7, ModifierKeys.None):
@@ -280,8 +296,8 @@ namespace SmaHo_C_IDE
                 return;
             }
 
-            // Entf und Strg+A gehören einem Textfeld oder offenen Menü, solange dieses den Fokus hat
-            if (e.Key is Key.Delete or Key.A && e.OriginalSource is TextBoxBase or PasswordBox or MenuItem)
+            // Entf, Strg+A und die Tasten der Zwischenablage gehören einem Textfeld oder offenen Menü, solange dieses den Fokus hat
+            if (e.Key is Key.Delete or Key.A or Key.X or Key.C or Key.V && e.OriginalSource is TextBoxBase or PasswordBox or MenuItem)
                 return;
 
             if (e.Key == Key.Escape)
