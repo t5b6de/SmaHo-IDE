@@ -524,7 +524,10 @@ namespace SmaHo_C_IDE.Application
         }
 
         /// <summary>Wie <see cref="Export"/>, ohne laufende Aktionen oder Vorschauen anzutasten.</summary>
-        public PageDocument Describe()
+        public PageDocument Describe() => Describe(out _);
+
+        /// <param name="gates">Gatter zu den Gatterverweisen (Index = <see cref="GateDocument.Key"/>) genau dieser Beschreibung.</param>
+        public PageDocument Describe(out IReadOnlyList<LogicGateBaseViewModel> gates)
         {
             var page = new PageDocument { Title = Title, Description = Description };
             var gateKeys = new Dictionary<LogicGateBaseViewModel, int>();
@@ -546,6 +549,7 @@ namespace SmaHo_C_IDE.Application
             }
 
             page.Nets = _netManager.Export(gateKeys);
+            gates = _gateViewModels.ToList();
             return page;
         }
 
@@ -573,6 +577,8 @@ namespace SmaHo_C_IDE.Application
         public void AddConnectionsTo(GateGraph graph) => _netManager.AddConnectionsTo(graph);
 
         public void UpdateFeedback(GateGraph projectGraph) => _netManager.UpdateFeedback(projectGraph);
+
+        public bool Contains(LogicGateBaseViewModel gate) => _gateViewModels.Contains(gate);
 
         /// <summary>Rückt ein Gatter in die Bildmitte und lässt es kurz blinken.</summary>
         public void ShowGate(LogicGateBaseViewModel gate)

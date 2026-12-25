@@ -250,6 +250,56 @@ namespace SmaHo_C_IDE.Core.Tests
             CollectionAssert.AreEqual(new[] { MessageCode.InvalidIoName, MessageCode.CombinationalLoop }, result.Messages.Select(m => m.Code).ToArray());
         }
 
+        [TestMethod]
+        public void Auslastung_der_Beispielschaltung()
+        {
+            _page.AddFirmwareExample();
+            _project.AddPage().Add(GateType.Mds, 7);
+            _page.AddTarget("Licht"); // Flaggen belegen nichts, das Ziel ohne Quelle macht die Listen unbekannt
+
+            AssertUsage("2/250 1/30 1/20 ?/30 4/256 3/256 0/64 1/64");
+
+            _page.Page.Gates.RemoveAt(_page.Page.Gates.Count - 1);
+            AssertUsage("2/250 1/30 1/20 1/30 4/256 3/256 0/64 1/64");
+        }
+
+        [TestMethod]
+        public void Auslastung_nennt_auch_zu_viele_Listen()
+        {
+            for (int i = 0; i < 31; i++)
+                Branch(i);
+
+            AssertUsage("0/250 0/30 0/20 31/30 31/256 62/256 0/64 0/64");
+            Assert.IsTrue(EepromCompiler.Compile(_project.Document).Usage.Single(u => u.IsExceeded).Resource == ControllerResource.Lists);
+        }
+
+        /// <summary>Ein ungültiger Portname ändert nichts an den Verbindungen, die Listen bleiben zählbar.</summary>
+        [TestMethod]
+        public void Auslastung_bei_Fehler_ohne_Einfluss_auf_die_Listen()
+        {
+            FanOut(_page.Add(GateType.DIn, 0), 17);
+            AddName(GateType.DIn, 999, "Name");
+
+            AssertUsage("0/250 0/30 0/20 2/30 1/256 17/256 0/64 0/64");
+        }
+
+        [TestMethod]
+        public void Auslastung_mit_ungueltigem_Gattertyp()
+        {
+            _page.Add(GateType.None, 0);
+            _page.Add((GateType)999, 0);
+            _page.Add(GateType.And, 0);
+
+            AssertUsage("1/250 0/30 0/20 ?/30 0/256 0/256 0/64 0/64");
+        }
+
+        private void AssertUsage(string expected)
+        {
+            var usage = EepromCompiler.Compile(_project.Document).Usage;
+            CollectionAssert.AreEqual(Enum.GetValues<ControllerResource>(), usage.Select(u => u.Resource).ToArray());
+            Assert.AreEqual(expected, string.Join(' ', usage.Select(u => $"{u.Used?.ToString() ?? "?"}/{u.Available}")));
+        }
+
         private void AddName(GateType type, int id, string name) =>
             _project.Document.IoNames.Add(new IoNameDocument { Type = type, Id = id, Name = name });
 

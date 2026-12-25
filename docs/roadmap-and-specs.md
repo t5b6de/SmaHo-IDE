@@ -85,9 +85,9 @@ The format is no longer pending. Sources of truth in the firmware repo (firmware
 
 ### Compiler Work Steps (each its own session and commit)
 - [x] **A – `SmaHo-C.Core`**: done. Library split off (see below), `SmaHo-C.Core.Tests` without WPF, pin layout of all gate types in `Models/GatePinLayout.cs` (see `docs/architecture.md`, "Pin Table"). An IDE test compares the gate controls with it.
-- [x] **B – Netlist and validation**: done, pipeline steps 1 and 2. `NetlistCompiler.Compile(ProjectDocument)` in `SmaHo-C.Core/Compiler/` returns the list of sources with their sinks and all messages with page index and gate key (see `docs/architecture.md`, "Netlist and Validation"). Not called by the IDE yet (step D).
+- [x] **B – Netlist and validation**: done, pipeline steps 1 and 2. `NetlistCompiler.Compile(ProjectDocument)` in `SmaHo-C.Core/Compiler/` returns the list of sources with their sinks and all messages with page index and gate key (see `docs/architecture.md`, "Netlist and Validation").
 - [x] **C – EEPROM image**: done, pipeline steps 3 and 4. `EepromCompiler.Compile(ProjectDocument)` in `SmaHo-C.Core/Compiler/` includes step B and returns the complete 64-KiB image and all messages (see `docs/architecture.md`, "EEPROM Image"). Checked byte by byte against the worked example in the firmware docs (§7), not yet on a real controller.
-- [ ] **D – IDE integration**: menu entry to check the schematic, list of messages with a jump to the gate (`CompilerMessage.Location`), usage of the controller resources including lists. Works without a controller. `Helper/IdManager.cs` still has its own pool sizes; take them from `Models/GatePool.cs` then. Call `EepromCompiler.Compile`, not only `NetlistCompiler`, so that list shortage and invalid names are shown too; `CompilerMessage.Location` can be null.
+- [x] **D – IDE integration**: done. `Werkzeuge > Schaltplan prüfen` (`F7`) runs `EepromCompiler.Compile` without a controller and shows messages with jumps and the usage of the controller resources (see `docs/architecture.md`, "Checking the Schematic").
 - [ ] **E – `SmaHo-C.Protocol` and upload**: pipeline step 5.
 
 ### Splitting the Solution into Libraries (`Core` done, `Protocol` open)
@@ -95,7 +95,7 @@ Split only where code has a second user or must stay free of WPF:
 
 | Project | Target | Content | When |
 |---|---|---|---|
-| `SmaHo-C.Core` | `net8.0` | `Models/` (incl. `ProjectDocument`, `ProjectSerializer`), `Compiler/` (netlist, validation, EEPROM image) | Done (steps A to C) |
+| `SmaHo-C.Core` | `net8.0` | `Models/` (incl. `ProjectDocument`, `ProjectSerializer`), `Compiler/` (netlist, validation, EEPROM image) | Done (steps A to D) |
 | `SmaHo-C.Protocol` | `net8.0` | Packets, commands, CRC, TCP; extracted from `SmaHo-C Debugger` | When the IDE gets the upload |
 | `SmaHo-C IDE` | WPF | References `Core` and `Protocol` | – |
 | `SmaHo-C Debugger` | WPF | References `Protocol` | – |

@@ -6,7 +6,7 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/`, which lies in the WPF-fr
 
 ### Entry & Shell
 - `MainWindow.xaml` / `MainWindow.xaml.cs`:
-  - `Menu` items (`Datei`, `Bearbeiten`, `Werkzeuge`, `Hilfe`) are partly UI placeholders. Working: project files and `Beenden` in `Datei` (`Close()`, so `OnClosing` prompts for unsaved changes), Undo/Redo in `Bearbeiten` (header shows the affected change), and `Ansicht`: `Alles anzeigen` (`Home`) and `Zoom 100 %` (`Ctrl+0`).
+  - `Menu` items (`Datei`, `Bearbeiten`, `Werkzeuge`, `Hilfe`) are partly UI placeholders. Working: project files and `Beenden` in `Datei` (`Close()`, so `OnClosing` prompts for unsaved changes), Undo/Redo in `Bearbeiten` (header shows the affected change), `Schaltplan prüfen` (`F7`) in `Werkzeuge`, and `Ansicht`: `Alles anzeigen` (`Home`) and `Zoom 100 %` (`Ctrl+0`).
   - `WndProc` hook forwards `WM_MOUSEHWHEEL` (second/tilt wheel, no WPF event) to the current page.
   - Left `StackPanel` binds `ToggleButton.IsChecked` to `SchematicEditor.CurrentEditMode` via `Helper/EnumToBoolConverter.cs`.
   - `AddGate` button opens a `ContextMenu` with `MenuItem.Tag` = `GateType`, covering all gate types (I/O, basic gates, flip-flops, submenu `Zeitfunktionen` for the 7 delays, MDS). Clicking an item sets `_Editor.AddGateType(gateType)` and `CurrentEditMode = EditMode.AddGate`.
@@ -96,12 +96,21 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/`, which lies in the WPF-fr
 - New message: add a `MessageCode` in the block of its severity and a test in `NetlistCompilerTests` or `EepromCompilerTests`.
 
 ### EEPROM Image (`SmaHo-C.Core/Compiler/EepromCompiler.cs`, `EepromLayout.cs`)
-- Second compiler stage and the entry point for callers, not called by the IDE yet: `EepromCompiler.Compile(ProjectDocument)` -> `EepromResult(Image?, Messages)`. Runs `NetlistCompiler` itself; `Messages` contains those of both stages. `Image` is the whole EEPROM (65536 bytes, unused = `0xFF`), null as soon as there is an error.
+- Second compiler stage and the entry point for callers: `EepromCompiler.Compile(ProjectDocument)` -> `EepromResult(Image?, Messages, Usage)`. Runs `NetlistCompiler` itself; `Messages` contains those of both stages. `Image` is the whole EEPROM (65536 bytes, unused = `0xFF`), null as soon as there is an error.
 - **`EepromLayout`**: memory map and `gateInputId` scheme for firmware >= 2.1. Start addresses and gate numbers are derived from the pool sizes (`GatePool`, `IoPort`) as in the firmware's `logicgateconfig.h`; the tests contain the documented addresses as plain numbers.
 - **List gates**: a source with 2–16 sinks gets one list, more are chained (15 sinks + reference to the next list). Lists are numbered in netlist order. More than 30 lists is `TooManyLists`, naming all branching sources.
 - **`TooManyEvents`** (warning): a source puts more than `MaxEventsAtOnce` = 25 entries into the firmware queue through its lists, chain references included, so from 25 sinks on. Only direct sinks count, not what the triggered gates send on.
 - **Gate settings** are written through the models (`FirmwareTypeCode`, `ReadSettings`), so defaults and the unused second time (0) follow the same rules as in the editor.
 - **Names**: UTF-8 padded with `0x00`, also for ports without a gate; unnamed ports stay `0xFF`, names of virtual ports are checked but not written. `IoNameTable.Check` holds the rules for loading and compiling.
+
+- **`Usage`** (`ResourceUsage`): used/available for every `ControllerResource`, also when there are errors. Gates and ports are counted from the document, lists by the compiler. `Used` of the lists is null as soon as `NetlistCompiler` reports an error (no netlist); with `TooManyLists` or `InvalidIoName` it is known and may exceed `Available`.
+
+### Checking the Schematic (`SchematicCheckViewModel`, `Views/Controls/CheckResultPanel`)
+- `SchematicEditor.CheckSchematic()` (menu `Werkzeuge > Schaltplan prüfen`, `F7`) compiles the current state and fills `SchematicEditor.Check`, shown by the collapsible panel above the status bar. Works without a controller; the image is dropped.
+- **No side effects**: uses `EditorPage.Describe` instead of `ExportProject`, so running drags, click drawing and renaming a page continue. No undo step, no change of `IsModified`.
+- **Locations** are translated once, right after compiling, into `CheckLocation` (page ID + gate view model), because gate keys are renumbered on every export. `Describe(out gates)` returns the gates matching the keys. Labels keep the checked state.
+- **Jump**: `JumpToLocation` shares `TryShow` with the signal flags. It does nothing except show a warning if the page is gone or no longer contains exactly this gate object (deleted, or page rebuilt by undo). Double-click or Enter on a message (`JumpToNextLocation`) cycles through its locations; each location is also a link of its own.
+- **Outdated**: `MarkOutdated` is called for every recorded change (`RecordState`) and every restored state (`TryRestoreState`, also for a cancelled drag, which replaces the gate objects). The list stays, dimmed and with a notice, until the next check; undoing the change does not make it valid again. `LoadProject` clears it.
 
 ### Undo / Redo (`Application/UndoHistory.cs`)
 - Snapshots instead of commands: each history entry is a `ProjectSnapshot`: all pages as `PageSnapshot(PageId, JSON)` plus the project-wide I/O names; unchanged pages share the same object. Max. 100 steps, in memory only, never part of the project file. Kept on save, reset by `LoadProject`.
@@ -142,7 +151,7 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/`, which lies in the WPF-fr
 - **Creation (`Helper/GateFactory.cs`)**: `CreateGate(GateType)` reserves an ID and returns `(Model, Control)`; an exhausted pool throws `InvalidOperationException`, shown as an error in the status bar by `SchematicEditor`. `FreeId` releases the ID on deletion. `CreatePreview(GateType)` returns a control with `LogicGateBaseModel.PlaceholderId` and reserves nothing.
 - **Helpers**: `GateTypeInfo.GetDisplayName` (German display names), `TimeFormat` (100-ms units <-> text, accepts comma or dot).
 - **ID Pools (`Helper/IdManager.cs`)**:
-  - Fixed arrays reflecting MCU constants: `DIn[256]`, `DOut[256]`, `VIn[64]`, `VOut[64]`, `DefaultGateIDs[250]`, `DelayGateIDs[30]`, `MdsGateIds[20]`.
+  - One array of used IDs per `Models/GatePool.cs`, which defines the pools and their sizes (inputs/outputs 256, virtual 64, standard gates 250, delays 30, MDS 20).
   - Supports reserving next free (`id < 0`) or specific (`id >= 0`, for project loading).
 
 ### Gate Settings Dialogs (`ViewModels/Settings/`, `Views/Dialogs/`)

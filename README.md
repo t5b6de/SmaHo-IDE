@@ -2,7 +2,7 @@
 
 Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Home-Steuerung auf Mikrocontroller-Basis (Logikgatter-Programmierung ähnlich Siemens LOGO!).
 
-> **Projektstatus**: **Work in Progress (unvollständig)** – Schaltpläne lassen sich mit allen Gattertypen der Firmware zeichnen, verdrahten, speichern und laden, auch über mehrere Seiten und mit Undo/Redo. Der Compiler erzeugt bereits das EEPROM-Abbild, ist aber noch nicht in die Oberfläche eingebunden. Übertragen zum und Lesen vom Controller fehlen noch.
+> **Projektstatus**: **Work in Progress (unvollständig)** – Schaltpläne lassen sich mit allen Gattertypen der Firmware zeichnen, verdrahten, speichern und laden, auch über mehrere Seiten und mit Undo/Redo. Der Schaltplan lässt sich auf Fehler und auf die Auslastung des Controllers prüfen; das EEPROM-Abbild wird dabei bereits erzeugt. Übertragen zum und Lesen vom Controller fehlen noch.
 
 ---
 
@@ -21,7 +21,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 
 ### Bereits implementiert
 - **Hauptfenster & Navigation** (`MainWindow.xaml`)
-  - Menüleiste mit Projektdateien (`Datei`), Undo/Redo und Namen der Ein-/Ausgänge (`Bearbeiten`) sowie Zoom und Raster (`Ansicht`). Drucken, PDF-Export, `Arbeitsfläche/Seite hinzufügen`, `Werkzeuge` und `Hilfe` sind noch ohne Funktion.
+  - Menüleiste mit Projektdateien (`Datei`), Undo/Redo und Namen der Ein-/Ausgänge (`Bearbeiten`), Schaltplanprüfung (`Werkzeuge`) sowie Zoom und Raster (`Ansicht`). Drucken, PDF-Export, `Arbeitsfläche/Seite hinzufügen`, die übrigen Einträge in `Werkzeuge` und `Hilfe` sind noch ohne Funktion.
   - Linke Werkzeugleiste mit Modus-Umschaltung (`Select`, `AddGate`, `Connect`, `Remove`) inkl. Tooltips, `Esc`-Abbruch und Statusleiste mit Live-Diagnose & Seitenzählern.
   - Mehrere Seiten über Tabs (`+`-Tab für neue Seiten), jede mit praktisch unbegrenzter Zeichenfläche.
   - Zoom mit dem Mausrad (10–800 %), Verschieben mit gedrückter mittlerer Maustaste, `Alles anzeigen` (`Pos1`) und `Zoom 100 %` (`Strg+0`).
@@ -29,6 +29,10 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 - **Projektdateien & Undo/Redo**
   - Neu, Öffnen, Speichern und Speichern unter (`.smaho`, JSON) mit Rückfrage bei ungespeicherten Änderungen.
   - `Strg+Z` / `Strg+Y` für alle Änderungen am Schaltplan einschließlich Seiten, bis zu 100 Schritte.
+- **Schaltplanprüfung** (`Werkzeuge` > `Schaltplan prüfen` oder `F7`, ohne Controller)
+  - Ein- und ausklappbare Liste mit Fehlern und Warnungen. Doppelklick oder Enter springt zum Gatter, bei mehreren Fundstellen reihum; jede lässt sich auch einzeln anklicken.
+  - Auslastung des Controllers: belegte und verfügbare Gatter, Listen sowie Ein- und Ausgänge.
+  - Nach einer Änderung am Schaltplan bleibt die Liste stehen und wird als veraltet gekennzeichnet.
 - **Gatter-Verwaltung & Platzierung**
   - ID-Pool-Verwaltung je Gatterkategorie (`IdManager`) inkl. ID-Freigabe beim Löschen.
   - Alle Gattertypen der Firmware sind platzierbar, mit Ein-/Ausgangs-Ankern und ID-Anzeige:
@@ -59,7 +63,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 
 ### Noch unvollständig / offene Baustellen
 1. **Grafische Gattersymbole**: Die Gatter zeigen bisher nur Textkürzel; geplant sind gezeichnete Symbole im Stil von LOGO!Soft.
-2. **Controller-Anbindung**: Compiler sowie Übertragen zum und Lesen vom Controller stehen noch aus.
+2. **Controller-Anbindung**: Übertragen zum und Lesen vom Controller stehen noch aus.
 3. **Leitungsführung**: Leitungen weichen Gattern nicht aus, und Kreuzungen werden noch nicht besonders gekennzeichnet.
 4. **Weitere Funktionen**: Mehrfachauswahl, Kopieren/Einfügen, Drucken/PDF-Export, sichtbares Raster und ein Dialog für Programmeinstellungen fehlen noch.
 
@@ -82,7 +86,7 @@ dotnet test "SmaHo-C IDE.sln"
   - Mehrfachauswahl sowie Kopieren und Einfügen, auch zwischen Seiten und mehreren laufenden Programmen.
 - **Controller-Kompilierung & Upload**:
   - Übersetzen des Schaltplans in das EEPROM-Abbild des Mikrocontrollers, anschließend Übertragung in 128-Byte-Seiten mit CRC-8. Format und Protokoll sind im Firmware-Repository `SmahoC-Firmware` unter `docs/` beschrieben (Firmware ab 2.1).
-  - Der Compiler entsteht in `SmaHo-C.Core` in mehreren Schritten. Erledigt sind die Auslagerung der Modelle samt Pin-Tabelle sowie Prüfung des Schaltplans, Netzliste und EEPROM-Abbild; als Nächstes folgt die Einbindung in die Oberfläche.
+  - Der Compiler entsteht in `SmaHo-C.Core` in mehreren Schritten. Erledigt sind die Auslagerung der Modelle samt Pin-Tabelle, Prüfung des Schaltplans, Netzliste, EEPROM-Abbild und die Einbindung in die Oberfläche; als Nächstes folgt die Übertragung zum Controller.
   - **Hinweis zu Rückkopplungen**: Der Mikrocontroller arbeitet ereignisgesteuert und reicht nur Signaländerungen weiter. Eine schwingende Rückkopplung ohne Speicherglied (z. B. ein `NOT`-Gatter auf den eigenen Eingang) erzeugt endlos Ereignisse und blockiert die Logik dauerhaft. Der Editor warnt davor; der Compiler lehnt solche Schleifen ab.
 - **Rücklesen & Auto-Layout**:
   - Auslesen der aktiven Logik vom Controller und automatische Generierung eines Schaltplans ohne gespeicherte Koordinaten (Auto-Layout).

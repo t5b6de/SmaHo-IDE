@@ -26,7 +26,11 @@ namespace SmaHo_C_IDE.Models
         public int Count { get; }
 
         /// <exception cref="ArgumentException">Typ ohne ID auf dem Controller, z. B. eine Signal-Flagge.</exception>
-        public static GatePool Get(GateType type)
+        public static GatePool Get(GateType type) =>
+            Find(type) ?? throw new ArgumentException($"{type} hat keine ID auf dem Controller.", nameof(type));
+
+        /// <summary>Wie <see cref="Get"/>, aber null bei Typen ohne ID auf dem Controller.</summary>
+        public static GatePool? Find(GateType type)
         {
             if (IoPools.TryGetValue(type, out var pool))
                 return pool;
@@ -35,7 +39,7 @@ namespace SmaHo_C_IDE.Models
             if (DelayGateModel.IsDelayType(type))
                 return Delay;
 
-            return type == GateType.Mds ? Mds : throw new ArgumentException($"{type} hat keine ID auf dem Controller.", nameof(type));
+            return type == GateType.Mds ? Mds : null;
         }
     }
 }

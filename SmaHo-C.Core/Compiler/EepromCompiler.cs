@@ -7,7 +7,8 @@ namespace SmaHo_C_IDE.Compiler
 {
     /// <param name="Image">Vollständiges Abbild (<see cref="EepromLayout.Size"/> Byte); null, wenn die Meldungen Fehler enthalten.</param>
     /// <param name="Messages">Alle Meldungen, auch die der Schaltplanprüfung.</param>
-    public sealed record EepromResult(byte[]? Image, IReadOnlyList<CompilerMessage> Messages);
+    /// <param name="Usage">Auslastung des Controllers, auch bei Fehlern; dann kann die Zahl der Listen unbekannt sein.</param>
+    public sealed record EepromResult(byte[]? Image, IReadOnlyList<CompilerMessage> Messages, IReadOnlyList<ResourceUsage> Usage);
 
     /// <summary>
     /// Zweite Stufe des Compilers: übersetzt ein Projekt in das EEPROM-Abbild für Firmware ab 2.1.
@@ -35,11 +36,10 @@ namespace SmaHo_C_IDE.Compiler
             var (netlist, netlistMessages) = NetlistCompiler.Compile(document);
             messages.AddRange(netlistMessages);
             CheckNames(document, messages);
-            if (netlist != null)
-                CheckLists(document, netlist, messages);
+            int? requiredLists = netlist == null ? null : CheckLists(document, netlist, messages);
 
             byte[]? image = netlist == null || messages.HasErrors ? null : new EepromCompiler().Build(document, netlist);
-            return new EepromResult(image, messages.ToSortedList());
+            return new EepromResult(image, messages.ToSortedList(), ResourceUsage.Count(document, requiredLists));
         }
 
         private static void CheckNames(ProjectDocument document, MessageCollector messages)
@@ -51,7 +51,8 @@ namespace SmaHo_C_IDE.Compiler
             }
         }
 
-        private static void CheckLists(ProjectDocument document, Netlist netlist, MessageCollector messages)
+        /// <summary>Liefert die Zahl der benötigten Listen, auch wenn der Controller nicht so viele hat.</summary>
+        private static int CheckLists(ProjectDocument document, Netlist netlist, MessageCollector messages)
         {
             foreach (var source in netlist.Sources)
             {
@@ -74,6 +75,8 @@ namespace SmaHo_C_IDE.Compiler
                     + $"Jeder Ausgang mit mehreren Zielen belegt mindestens einen: {string.Join(", ", branched.Select(s => GetLabel(s.Source)).Distinct())}.",
                     branched.SelectMany(s => FindGates(document, s.Source.GateType, s.Source.GateId)).Distinct().ToArray());
             }
+
+            return required;
         }
 
         private static string GetLabel(NetlistPin pin) => $"{GatePool.Get(pin.GateType).Prefix}{pin.GateId}";

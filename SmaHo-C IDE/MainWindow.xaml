@@ -8,6 +8,7 @@
         xmlns:helper="clr-namespace:SmaHo_C_IDE.Helper"
         xmlns:icons="clr-namespace:SmaHo_C_IDE.Views.Controls.Icons"
         xmlns:models="clr-namespace:SmaHo_C_IDE.Models;assembly=SmaHo-C.Core"
+        xmlns:controls="clr-namespace:SmaHo_C_IDE.Views.Controls"
         xmlns:modes="clr-namespace:SmaHo_C_IDE.Services"
         mc:Ignorable="d"
         PreviewKeyDown="Window_PreviewKeyDown"
@@ -49,6 +50,8 @@
             </MenuItem>
 
             <MenuItem Header="_Werkzeuge">
+                <MenuItem x:Name="CheckSchematicMenuItem" Header="Schaltplan _prüfen" InputGestureText="F7" Click="CheckSchematic_Click" />
+                <Separator/>
                 <MenuItem Header="Schaltplan an Controller übertragen" />
                 <MenuItem Header="Schaltplan von Controller lesen" />
                 <Separator/>
@@ -93,6 +96,11 @@
                 </TextBlock>
             </StatusBarItem>
         </StatusBar>
+
+        <!-- Ergebnis der Schaltplanprüfung -->
+        <controls:CheckResultPanel x:Name="CheckPanel" DockPanel.Dock="Bottom" DataContext="{Binding Check}"
+                                   MessageActivated="CheckPanel_MessageActivated"
+                                   LocationActivated="CheckPanel_LocationActivated" />
 
         <!-- Linke Werkzeugleiste -->
         <StackPanel DockPanel.Dock="Left"

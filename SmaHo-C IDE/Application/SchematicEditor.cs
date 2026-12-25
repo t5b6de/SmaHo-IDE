@@ -1,4 +1,5 @@
-﻿using SmaHo_C_IDE.Helper;
+﻿using SmaHo_C_IDE.Compiler;
+using SmaHo_C_IDE.Helper;
 using SmaHo_C_IDE.Models;
 using SmaHo_C_IDE.Models.Project;
 using SmaHo_C_IDE.Models.Routing;
@@ -202,12 +203,73 @@ namespace SmaHo_C_IDE.Application
         public ProjectDocument ExportProject()
         {
             _editedHeader?.FinishEdit();
-            return new()
+            return CreateDocument(_pages.Select(p => p.Export()));
+        }
+
+        private ProjectDocument CreateDocument(IEnumerable<PageDocument> pages) => new()
+        {
+            Settings = new ProjectSettings { GridStepMillimeters = GridStepMillimeters },
+            IoNames = _ioNames.Export(),
+            Pages = pages.ToList()
+        };
+
+        /// <summary>Ergebnis der letzten Schaltplanprüfung für die Meldungsliste.</summary>
+        public SchematicCheckViewModel Check { get; } = new();
+
+        /// <summary>
+        /// Prüft den Schaltplan und zeigt das Ergebnis in <see cref="Check"/>. Ändert nichts am Projekt und
+        /// lässt anders als <see cref="ExportProject"/> auch laufende Eingaben unberührt.
+        /// </summary>
+        public void CheckSchematic()
+        {
+            // Die Gatterverweise gelten nur für diese Beschreibung, daher gleich in Gatter übersetzen
+            var gates = new List<IReadOnlyList<LogicGateBaseViewModel>>();
+            var document = CreateDocument(_pages.Select(page =>
             {
-                Settings = new ProjectSettings { GridStepMillimeters = GridStepMillimeters },
-                IoNames = _ioNames.Export(),
-                Pages = _pages.Select(p => p.Export()).ToList()
-            };
+                var description = page.Describe(out var pageGates);
+                gates.Add(pageGates);
+                return description;
+            }));
+
+            var result = EepromCompiler.Compile(document);
+            Check.ShowResult(
+                result.Messages.Select(m => new CheckMessageViewModel(m.Severity, m.Text, m.Locations.Select(Resolve).ToList())).ToList(),
+                result.Usage);
+
+            OnPageStatusChanged($"Schaltplan geprüft: {Check.SummaryText}.",
+                Check.ErrorCount > 0 ? StatusSeverity.Error : Check.WarningCount > 0 ? StatusSeverity.Warning : StatusSeverity.Info);
+
+            CheckLocation Resolve(MessageLocation location)
+            {
+                var page = _pages[location.PageIndex];
+                return new CheckLocation(page.Id, GetPageLabel(page), location.GateKey is int key ? gates[location.PageIndex][key] : null);
+            }
+        }
+
+        /// <summary>Springt zur nächsten Fundstelle einer Meldung; ohne Fundstelle geschieht nichts.</summary>
+        public void JumpToNextLocation(CheckMessageViewModel message)
+        {
+            if (Check.MoveToNextLocation(message) is { } location)
+                JumpToLocation(location);
+            else
+                OnPageStatusChanged("Zu dieser Meldung gibt es keine Stelle im Schaltplan.", StatusSeverity.Info);
+        }
+
+        /// <summary>
+        /// Springt zu einer Fundstelle der Prüfung. Gibt es das Gatter oder die Seite nicht mehr, bleibt die Ansicht unverändert.
+        /// </summary>
+        public void JumpToLocation(CheckLocation location)
+        {
+            if (_pages.Find(p => p.Id == location.PageId) is not { } page || !TryShow(location.PageId, location.Gate))
+            {
+                OnPageStatusChanged(
+                    $"{location.Text}: Diese Stelle wurde seit der Prüfung geändert oder gelöscht. F7 prüft den Schaltplan erneut.",
+                    StatusSeverity.Warning);
+                return;
+            }
+
+            string pageText = $"Seite {GetPageLabel(page)}";
+            OnPageStatusChanged(location.GateLabel == null ? $"{pageText}." : $"{location.GateLabel} auf {pageText}.", StatusSeverity.Info);
         }
 
         /// <summary>
@@ -269,6 +331,7 @@ namespace SmaHo_C_IDE.Application
             NotifyGridChanged();
 
             _history.Reset(new ProjectSnapshot(pages.Select(Capture).ToList(), _ioNames.Export()));
+            Check.Clear();
             NotifyHistoryChanged();
         }
 
@@ -331,7 +394,10 @@ namespace SmaHo_C_IDE.Application
         private void RecordState(string description, IReadOnlyList<PageSnapshot> pages)
         {
             if (_history.Record(description, new ProjectSnapshot(pages, _ioNames.Export())))
+            {
+                Check.MarkOutdated();
                 NotifyHistoryChanged();
+            }
         }
 
         private void NotifyHistoryChanged()
@@ -429,6 +495,9 @@ namespace SmaHo_C_IDE.Application
             });
 
             ActivatePage(activePage);
+
+            // Auch wenn der Inhalt gleich bleibt (abgebrochenes Verschieben), sind die Gatter der Seite neue Objekte
+            Check.MarkOutdated();
             return true;
         }
 
@@ -632,13 +701,24 @@ namespace SmaHo_C_IDE.Application
 
         private void JumpToSignal(SignalLocation location)
         {
-            int index = _pages.FindIndex(p => p.Id == location.PageId);
-            if (index < 0)
-                return;
+            if (TryShow(location.PageId, location.Flag))
+                OnPageStatusChanged($"Signal \"{location.Flag.SignalName}\" auf Seite {location.PageLabel}.", StatusSeverity.Info);
+        }
+
+        /// <summary>
+        /// Wechselt zur Seite, rückt das Gatter in die Mitte und hebt es kurz hervor; ohne Gatter nur der Seitenwechsel.
+        /// Gibt false zurück und ändert nichts, wenn Seite oder Gatter nicht mehr zum Projekt gehören.
+        /// </summary>
+        private bool TryShow(int pageId, LogicGateBaseViewModel? gate)
+        {
+            int index = _pages.FindIndex(p => p.Id == pageId);
+            if (index < 0 || (gate != null && !_pages[index].Contains(gate)))
+                return false;
 
             _tabControl.SelectedIndex = index;
-            _pages[index].ShowGate(location.Flag);
-            OnPageStatusChanged($"Signal \"{location.Flag.SignalName}\" auf Seite {location.PageLabel}.", StatusSeverity.Info);
+            if (gate != null)
+                _pages[index].ShowGate(gate);
+            return true;
         }
 
         private EditorPage CreatePage(int id, DrawingGrid grid)

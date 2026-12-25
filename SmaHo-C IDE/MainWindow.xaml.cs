@@ -4,6 +4,7 @@ using SmaHo_C_IDE.Helper;
 using SmaHo_C_IDE.Models;
 using SmaHo_C_IDE.Models.Project;
 using SmaHo_C_IDE.Services;
+using SmaHo_C_IDE.ViewModels;
 using SmaHo_C_IDE.Views.Dialogs;
 using System.ComponentModel;
 using System.IO;
@@ -202,6 +203,12 @@ namespace SmaHo_C_IDE
                 _Editor.ApplyIoOverview(overview);
         }
 
+        private void CheckSchematic_Click(object sender, RoutedEventArgs e) => _Editor.CheckSchematic();
+
+        private void CheckPanel_MessageActivated(CheckMessageViewModel message) => _Editor.JumpToNextLocation(message);
+
+        private void CheckPanel_LocationActivated(CheckLocation location) => _Editor.JumpToLocation(location);
+
         private void ZoomToFit_Click(object sender, RoutedEventArgs e) => _Editor.ZoomToFit();
 
         private void ZoomToOriginalSize_Click(object sender, RoutedEventArgs e) => _Editor.ZoomToOriginalSize();
@@ -249,6 +256,9 @@ namespace SmaHo_C_IDE
                 case (Key.Z, ModifierKeys.Control | ModifierKeys.Shift):
                     _Editor.Redo();
                     return true;
+                case (Key.F7, ModifierKeys.None):
+                    _Editor.CheckSchematic();
+                    return true;
                 default:
                     return false;
             }
@@ -258,8 +268,9 @@ namespace SmaHo_C_IDE
         {
             if (_Editor.IsRenamingPage)
             {
-                // Dateibefehle bleiben möglich (sie übernehmen den Namen), alles andere gehört dem Eingabefeld
-                if (e.Key is Key.N or Key.O or Key.S && HandleShortcut(e.Key))
+                // Dateibefehle bleiben möglich (sie übernehmen den Namen), Prüfen lässt die Eingabe offen,
+                // alles andere gehört dem Eingabefeld
+                if (e.Key is Key.N or Key.O or Key.S or Key.F7 && HandleShortcut(e.Key))
                     e.Handled = true;
                 return;
             }
@@ -269,7 +280,7 @@ namespace SmaHo_C_IDE
                 _Editor.HandleEscape();
                 e.Handled = true;
             }
-            else if (e.Key == Key.Home && Keyboard.FocusedElement is not MenuItem)
+            else if (e.Key == Key.Home && Keyboard.FocusedElement is not MenuItem && !CheckPanel.IsKeyboardFocusWithin)
             {
                 _Editor.ZoomToFit();
                 e.Handled = true;
