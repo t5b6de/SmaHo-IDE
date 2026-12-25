@@ -59,7 +59,7 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
   - Open: what to do with wires leading out of the copied part (suggestion: drop them), with I/O gates (each ID is a real port) and with signal sources (a signal has exactly one source, so names may collide).
 - **Project File Persistence**: done, see `docs/architecture.md` ("Project Model").
 
-## 3. MCU Binary Compilation & Upload (Specified, Not Implemented)
+## 3. MCU Binary Compilation & Upload (Specified, Partly Implemented)
 The format is no longer pending. Sources of truth in the firmware repo (firmware >= 2.1): `../SmahoC-Firmware/docs/eeprom-speicherlayout.md` (structs, addresses, IDs, compiler algorithm, worked example) and `uart-protokoll.md` (packets). Summary for orientation:
 
 - **Format**: 64 KiB EEPROM, 128-byte pages, packed structs, **little endian**, `0xFF` = unconfigured.
@@ -75,8 +75,8 @@ The format is no longer pending. Sources of truth in the firmware repo (firmware
   | Input / output names | `0xC000` / `0xE000` | 256 × 32 each | text |
 - **Connections** are stored in the source only: each source holds one 16-bit target `gateInputId = (gateId << 2) | pin`. Global `gateId` = standard gate n, delay 250 + n, MDS 280 + n, list 300 + n; virtual output m = `0xF800 + m`, physical output k = `0xFC00 + k`, not connected = `0xFFFF`.
 - **Execution**: event-driven, 32-entry queue; full queues drop events silently. Combinational loops can block the logic permanently.
-- **Compiler pipeline (to build)**:
-  1. Validate: one driver per net, valid IDs and pins, times 0–54000, **reject** combinational feedback loops (across pages), signal targets without a source and unnamed flags, check pool capacities.
+- **Compiler pipeline** (1 and 2 done, see step B below):
+  1. Validate: one driver per net, valid IDs and pins, times 0–54000, **reject** combinational feedback loops (across pages), signal targets without a source and unnamed flags, IDs outside their pool (which covers the pool capacities).
   2. Merge cross-page signals: the net feeding a `SignalSource` also drives the sinks of all nets driven by the `SignalTarget`s of the same name (names are compared case-insensitively, `SignalFlagModel.NameComparer`). Flags may be chained; an unwired source leaves its targets undriven. Afterwards no flag is left.
   3. Resolve nets: 0 sinks -> `0xFFFF`, 1 sink -> its ID, 2–16 sinks -> list gate, more -> chained lists. No topological sort is needed.
   4. Serialize into a `0xFF`-filled image. Unused `time2` must be 0, otherwise the firmware ignores the delay.
@@ -85,9 +85,9 @@ The format is no longer pending. Sources of truth in the firmware repo (firmware
 
 ### Compiler Work Steps (each its own session and commit)
 - [x] **A – `SmaHo-C.Core`**: done. Library split off (see below), `SmaHo-C.Core.Tests` without WPF, pin layout of all gate types in `Models/GatePinLayout.cs` (see `docs/architecture.md`, "Pin Table"). An IDE test compares the gate controls with it.
-- [ ] **B – Netlist and validation**: `ProjectDocument` -> flat list of sources with their sinks, cross-page signals resolved; pipeline steps 1 and 2. Collects **all** errors and warnings, each with page and gate, instead of stopping at the first one. Needs its own loop check, because `GateGraph` works on view models.
-- [ ] **C – EEPROM image**: list gates, serialization, port names; pipeline steps 3 and 4. Reference test: the worked example in the firmware docs (`eeprom-speicherlayout.md` §7), byte by byte. A chained list needs one of its 16 entries for the next list. Warn if one source triggers more than about 25 events at once (queue of 32).
-- [ ] **D – IDE integration**: menu entry to check the schematic, list of messages with a jump to the gate, usage of the controller resources including lists. Works without a controller.
+- [x] **B – Netlist and validation**: done, pipeline steps 1 and 2. `NetlistCompiler.Compile(ProjectDocument)` in `SmaHo-C.Core/Compiler/` returns the list of sources with their sinks and all messages with page index and gate key (see `docs/architecture.md`, "Netlist and Validation"). Not called by the IDE yet (step D).
+- [ ] **C – EEPROM image**: input is the `Netlist` (connections) plus the `ProjectDocument` (delay times, port names). List gates, serialization, port names; pipeline steps 3 and 4. Reference test: the worked example in the firmware docs (`eeprom-speicherlayout.md` §7), byte by byte. A chained list needs one of its 16 entries for the next list. Warn if one source triggers more than about 25 events at once (queue of 32).
+- [ ] **D – IDE integration**: menu entry to check the schematic, list of messages with a jump to the gate (`CompilerMessage.Location`), usage of the controller resources including lists. Works without a controller. `Helper/IdManager.cs` still has its own pool sizes; take them from `Models/GatePool.cs` then.
 - [ ] **E – `SmaHo-C.Protocol` and upload**: pipeline step 5.
 
 ### Splitting the Solution into Libraries (`Core` done, `Protocol` open)
@@ -95,7 +95,7 @@ Split only where code has a second user or must stay free of WPF:
 
 | Project | Target | Content | When |
 |---|---|---|---|
-| `SmaHo-C.Core` | `net8.0` | `Models/` (incl. `ProjectDocument`, `ProjectSerializer`), later compiler / EEPROM image | Done (step A) |
+| `SmaHo-C.Core` | `net8.0` | `Models/` (incl. `ProjectDocument`, `ProjectSerializer`), `Compiler/` (netlist and validation, later the EEPROM image) | Done (steps A and B) |
 | `SmaHo-C.Protocol` | `net8.0` | Packets, commands, CRC, TCP; extracted from `SmaHo-C Debugger` | When the IDE gets the upload |
 | `SmaHo-C IDE` | WPF | References `Core` and `Protocol` | – |
 | `SmaHo-C Debugger` | WPF | References `Protocol` | – |

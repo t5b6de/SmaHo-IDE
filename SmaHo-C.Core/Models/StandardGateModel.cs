@@ -12,8 +12,6 @@
                 throw new ArgumentException($"{type} ist kein Standardgatter.", nameof(type));
         }
 
-        public override bool IsSequential => GateType is GateType.RSFlipFlop or GateType.TFlipFlop;
-
         /// <summary>
         /// Typcode im EEPROM (<c>gatecfg_std.type</c>).
         /// </summary>

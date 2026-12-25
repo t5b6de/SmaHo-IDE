@@ -22,13 +22,17 @@ namespace SmaHo_C_IDE.Models
         /// Rückkopplungen über solche Gatter sind in der Firmware unkritisch und werden
         /// bei der Rückkopplungserkennung nicht als Schleife gewertet.
         /// </summary>
-        public virtual bool IsSequential => false;
+        public bool IsSequential => IsSequentialType(GateType);
 
         protected LogicGateBaseModel(int id, GateType type)
         {
             Id = id;
             GateType = type;
         }
+
+        /// <summary>Einzige Stelle der Regel zu <see cref="IsSequential"/>, auch ohne Modell nutzbar (Compiler).</summary>
+        public static bool IsSequentialType(GateType type) =>
+            type is GateType.RSFlipFlop or GateType.TFlipFlop or GateType.Mds || DelayGateModel.IsDelayType(type);
 
         /// <summary>Schreibt gattereigene Einstellungen in das Projektmodell.</summary>
         public virtual void WriteSettings(GateDocument document)

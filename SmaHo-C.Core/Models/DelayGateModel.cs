@@ -32,8 +32,6 @@ namespace SmaHo_C_IDE.Models
                 _time2 = DefaultTime;
         }
 
-        public override bool IsSequential => true;
-
         /// <summary>
         /// Zeit 1 in 100 ms (Verzögerung, Pulsdauer, TH, Leuchtdauer).
         /// </summary>

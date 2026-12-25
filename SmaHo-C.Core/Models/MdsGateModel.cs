@@ -11,7 +11,5 @@
             : base(id, GateType.Mds)
         {
         }
-
-        public override bool IsSequential => true;
     }
 }
