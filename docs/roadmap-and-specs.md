@@ -83,6 +83,13 @@ The format is no longer pending. Sources of truth in the firmware repo (firmware
   5. Upload: check `INFO_RES` for version >= 2.1, `ENTER_CFG`, `WRITE_EE` per changed page (compare the `DATA_EE` echo), `CFG_COMMIT`.
 - **Compiler input**: `ProjectDocument`, not `SchematicEditor`, `NetGraphManager` or `GateConnectionModel`. This keeps the compiler free of WPF and testable directly with `.smaho` files. `GateConnectionModel` would first need an unambiguous gate reference and pin index (see AGENTS.md §5).
 
+### Compiler Work Steps (each its own session and commit)
+- [ ] **A – `SmaHo-C.Core`**: split off the library (see below), test project without WPF, pin layout per gate type (number of inputs and outputs) as WPF-free data. Today only `StandardGateModel.InputCount` exists; for delays, MDS, I/Os and flags the layout is defined solely by the anchors of the gate controls. An IDE test compares the controls with the new table. No change in behaviour.
+- [ ] **B – Netlist and validation**: `ProjectDocument` -> flat list of sources with their sinks, cross-page signals resolved; pipeline steps 1 and 2. Collects **all** errors and warnings, each with page and gate, instead of stopping at the first one. Needs its own loop check, because `GateGraph` works on view models.
+- [ ] **C – EEPROM image**: list gates, serialization, port names; pipeline steps 3 and 4. Reference test: the worked example in the firmware docs (`eeprom-speicherlayout.md` §7), byte by byte. A chained list needs one of its 16 entries for the next list. Warn if one source triggers more than about 25 events at once (queue of 32).
+- [ ] **D – IDE integration**: menu entry to check the schematic, list of messages with a jump to the gate, usage of the controller resources including lists. Works without a controller.
+- [ ] **E – `SmaHo-C.Protocol` and upload**: pipeline step 5.
+
 ### Splitting the Solution into Libraries (decided, do it with the compiler)
 Everything stays in one project until the compiler is started. Then split only where code has a second user or must stay free of WPF:
 
