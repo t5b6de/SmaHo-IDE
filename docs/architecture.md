@@ -2,6 +2,8 @@
 
 ## 1. `SmaHo-C IDE` Class & File Map
 
+Paths are relative to `SmaHo-C IDE/`, except `Models/`, which lies in the WPF-free library `SmaHo-C.Core/` (`net8.0`). Its namespaces are still `SmaHo_C_IDE.Models...`; in XAML they need `;assembly=SmaHo-C.Core`. `Core` exposes its internals to the IDE (`IoGateModel.SetPort`).
+
 ### Entry & Shell
 - `MainWindow.xaml` / `MainWindow.xaml.cs`:
   - `Menu` items (`Datei`, `Bearbeiten`, `Werkzeuge`, `Hilfe`) are partly UI placeholders. Working: project files and `Beenden` in `Datei` (`Close()`, so `OnClosing` prompts for unsaved changes), Undo/Redo in `Bearbeiten` (header shows the affected change), and `Ansicht`: `Alles anzeigen` (`Home`) and `Zoom 100 %` (`Ctrl+0`).
@@ -37,7 +39,7 @@
 - Input: wheel = zoom at the cursor (10 %-800 %), `Shift`+wheel = vertical, second wheel (with or without `Shift`) or `Ctrl+Shift`+wheel = horizontal, holding the middle button = pan (also while click drawing a wire).
 - Scroll range = content + current view + half a view of margin, so it is always possible to scroll on; it stays fixed while a thumb is dragged. Technical limit: +/-100 000 units. Call `InvalidateExtent()` after content changes (`EditorPage` does so on `GraphChanged`, the viewport itself on mouse up). `ViewChanged` fires on every zoom/scroll.
 
-### Project Model (`Models/Project/`)
+### Project Model (`SmaHo-C.Core/Models/Project/`)
 - `ProjectDocument` = settings + I/O names + pages; `PageDocument` = title + gates + nets; a net = junctions + segments with their route. Plain classes without WPF, the exact content of a project file.
 - **Export**: `SchematicEditor.ExportProject` -> `EditorPage.Export` -> `NetGraphManager.Export`. Ends running drags (`ClearTransientVisuals`). Routes are cleaned (base resolution, no redundant points), so export -> load -> export is identical.
 - **Load**: `SchematicEditor.LoadProject` builds new grid, ID pools, pages and tabs completely and swaps them in only if nothing failed; otherwise `InvalidDataException` and the current project stays. Checks: IDs per pool, I/O names (existing port, one name each, length), one source per signal, times, pin indexes, one net per pin, one output per net, connected nets. Route ends that no longer meet their pins are adjusted, empty routes are auto-routed.
@@ -91,7 +93,7 @@
 - The grid step is a working setting and not part of the history.
 
 ### Drawing Grid (`Helper/DrawingGrid.cs`)
-- One instance per project, owned by `SchematicEditor`, passed to every `EditorPage` (`EditState.Grid`), `NetGraphManager`, net and segment. The step is stored in `ProjectSettings`.
+- One instance per project, owned by `SchematicEditor`, passed to every `EditorPage` (`EditState.Grid`), `NetGraphManager`, net and segment. The step is stored in `ProjectSettings`, which also defines the default (`DefaultGridStepMillimeters`).
 - Scale: 4 units = 1 mm. Base resolution `Resolution` = 0.1 unit (0.025 mm, about 0.001 inch); working grid `Step` is a multiple of it. `OrthogonalRouter.Epsilon` is half the base resolution.
 - Changing the grid never moves anything. Elements snap to the absolute grid only when they are dragged by at least 4 screen px (a plain click changes nothing).
 - Gate geometry: the origin snaps; all pins must lie on multiples of 20 units (5 mm) relative to it (x = 0 / 80, y = 20/40/60/80). Signal flags are wider (x = 0 / 120). **Keep the multiples of 20 for new gate controls**, so pins are on every grid up to 5 mm.
@@ -117,7 +119,8 @@
   | `DelayGateControl` (all 7 `Delay*` types) | 1 or 2 (`HasResetInput`) / 1 | `D{Id}` | `SymbolText` + `TimeText` |
   | `MdsGateControl` | 3/3 | `M{Id}` | `MDS` |
   | `SignalFlagControl` (both flag types, `120x54`) | 1/0, 0/1 | page(s) of the counterpart | signal name |
-- **Models**: `StandardGateModel` (8 types) and `DelayGateModel` (7 types) carry `FirmwareTypeCode`; `StandardGateModel.InputCount`, `DelayGateModel.HasResetInput` / `UsesTime2` describe the pins and times. `LogicGateBaseModel.IsSequential` marks gates that break feedback cycles.
+- **Models**: `StandardGateModel` (8 types) and `DelayGateModel` (7 types) carry `FirmwareTypeCode`; `DelayGateModel.HasResetInput` / `UsesTime2` describe the reset pin and the second time. `LogicGateBaseModel.IsSequential` marks gates that break feedback cycles.
+- **Pin Table (`Models/GatePinLayout.cs`)**: `GatePinLayout.Get(type)` returns the names and number of inputs and outputs of every gate type, in firmware pin order (index of an input = pin number in the EEPROM). WPF-free, meant for the compiler. The controls still declare their anchors themselves; `GatePinLayoutTests` in `SmaHo-C IDE.Tests` compares count, order and pin labels with the table. A new gate type needs an entry there.
 - **Creation (`Helper/GateFactory.cs`)**: `CreateGate(GateType)` reserves an ID and returns `(Model, Control)`; an exhausted pool throws `InvalidOperationException`, shown as an error in the status bar by `SchematicEditor`. `FreeId` releases the ID on deletion. `CreatePreview(GateType)` returns a control with `LogicGateBaseModel.PlaceholderId` and reserves nothing.
 - **Helpers**: `GateTypeInfo.GetDisplayName` (German display names), `TimeFormat` (100-ms units <-> text, accepts comma or dot).
 - **ID Pools (`Helper/IdManager.cs`)**:

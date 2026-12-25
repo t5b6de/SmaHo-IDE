@@ -7,7 +7,7 @@
         xmlns:app="clr-namespace:SmaHo_C_IDE.Application"
         xmlns:helper="clr-namespace:SmaHo_C_IDE.Helper"
         xmlns:icons="clr-namespace:SmaHo_C_IDE.Views.Controls.Icons"
-        xmlns:models="clr-namespace:SmaHo_C_IDE.Models"
+        xmlns:models="clr-namespace:SmaHo_C_IDE.Models;assembly=SmaHo-C.Core"
         xmlns:modes="clr-namespace:SmaHo_C_IDE.Services"
         mc:Ignorable="d"
         PreviewKeyDown="Window_PreviewKeyDown"

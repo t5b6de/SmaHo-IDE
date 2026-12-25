@@ -2,7 +2,7 @@
 
 Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Home-Steuerung auf Mikrocontroller-Basis (Logikgatter-Programmierung ähnlich Siemens LOGO!).
 
-> **Projektstatus**: **Work in Progress (unvollständig)** – Schaltpläne lassen sich mit allen Gattertypen der Firmware zeichnen und verdrahten, aber noch nicht speichern oder an den Controller übertragen. Undo/Redo, Projektdateien und der Controller-Export/-Import fehlen noch.
+> **Projektstatus**: **Work in Progress (unvollständig)** – Schaltpläne lassen sich mit allen Gattertypen der Firmware zeichnen, verdrahten, speichern und laden, auch über mehrere Seiten und mit Undo/Redo. Compiler sowie Übertragen zum und Lesen vom Controller fehlen noch.
 
 ---
 
@@ -11,7 +11,9 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 | Projekt | Technologie | Beschreibung | Stand |
 |---|---|---|---|
 | **SmaHo-C IDE** | .NET 8 / WPF (C#) | Grafischer Schaltplaneditor für Logikgatter-Schaltungen | Teilimplementiert (`dev`) |
+| **SmaHo-C.Core** | .NET 8 (C#, ohne WPF) | Modelle, Projektdatei und Pin-Tabelle der Gattertypen; Grundlage für den Compiler | Aktiv |
 | **SmaHo-C Debugger** | .NET 8 / WPF (C#) | TCP-Protokoll-Debugger zur Rohpaket-Kommunikation mit dem Controller (`0x5A`-Framing, EEPROM-Blöcke, CRC-8) | Grundfunktionalität vorhanden |
+| **SmaHo-C.Core.Tests**, **SmaHo-C IDE.Tests** | MSTest | Automatische Tests ohne bzw. mit WPF | Aktiv |
 
 ---
 
@@ -19,9 +21,14 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 
 ### Bereits implementiert
 - **Hauptfenster & Navigation** (`MainWindow.xaml`)
-  - Menüleiste angelegt (`Datei`, `Bearbeiten`, `Werkzeuge`, `Hilfe` – noch ohne hinterlegte Aktionen).
+  - Menüleiste mit Projektdateien (`Datei`), Undo/Redo und Namen der Ein-/Ausgänge (`Bearbeiten`) sowie Zoom und Raster (`Ansicht`). Drucken, PDF-Export, `Arbeitsfläche/Seite hinzufügen`, `Werkzeuge` und `Hilfe` sind noch ohne Funktion.
   - Linke Werkzeugleiste mit Modus-Umschaltung (`Select`, `AddGate`, `Connect`, `Remove`) inkl. Tooltips, `Esc`-Abbruch und Statusleiste mit Live-Diagnose & Seitenzählern.
-  - Dynamische Mehrseiten-Zeichenfläche über Tabs (`PagesTabControl` mit `+`-Tab für neue Seiten à `1600 × 1130` px).
+  - Mehrere Seiten über Tabs (`+`-Tab für neue Seiten), jede mit praktisch unbegrenzter Zeichenfläche.
+  - Zoom mit dem Mausrad (10–800 %), Verschieben mit gedrückter mittlerer Maustaste, `Alles anzeigen` (`Pos1`) und `Zoom 100 %` (`Strg+0`).
+  - Einstellbares Fangraster von 0,025 bis 10 mm (`Ansicht` > `Raster`, Standard 2,5 mm); das Raster wird noch nicht gezeichnet.
+- **Projektdateien & Undo/Redo**
+  - Neu, Öffnen, Speichern und Speichern unter (`.smaho`, JSON) mit Rückfrage bei ungespeicherten Änderungen.
+  - `Strg+Z` / `Strg+Y` für alle Änderungen am Schaltplan einschließlich Seiten, bis zu 100 Schritte.
 - **Gatter-Verwaltung & Platzierung**
   - ID-Pool-Verwaltung je Gatterkategorie (`IdManager`) inkl. ID-Freigabe beim Löschen.
   - Alle Gattertypen der Firmware sind platzierbar, mit Ein-/Ausgangs-Ankern und ID-Anzeige:
@@ -36,7 +43,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
     | Signal-Flaggen | Signal-Ausgang (Quelle) und Signal-Eingang (beliebig viele Ziele) | Seite der Gegenstelle |
   - Seiten per Doppelklick auf den Reiter umbenennen und über dessen Kontextmenü löschen (nicht möglich, solange Signale sie mit anderen Seiten verbinden).
   - Seitenübergreifende Signale über benannte Signal-Flaggen: Doppelklick benennt die Quelle bzw. wählt das Signal, Klick auf die Seitenangabe springt zur Gegenstelle. Ziele ohne Quelle und Rückkopplungen über mehrere Seiten werden als Warnung angezeigt.
-  - Einstellungsdialog für Zeitfunktionen per Doppelklick im `Select`-Modus (0–5400 s, Auflösung 0,1 s); die eingestellte Zeit steht im Gatter.
+  - Einstellungsdialog für Zeitfunktionen per Doppelklick in jedem Modus außer Löschen (0–5400 s, Auflösung 0,1 s); die eingestellte Zeit steht im Gatter.
   - Portnummer und Name (höchstens 32 Byte in UTF-8) aller physischen und virtuellen Ein-/Ausgänge per Doppelklick. Der Name gehört zum Port; belegte Ports lassen sich tauschen, auch über Seiten hinweg. Im Gatter steht der Name gekürzt, vollständig im Tooltip.
   - Übersichtstabelle aller Ein-/Ausgänge (`Bearbeiten` > `Namen der Ein-/Ausgänge...`), auch der nicht platzierten: Namen zügig über die Tastatur eingeben, mit Suche und Filter.
   - Fehlermeldung, wenn die Kapazität des Controllers für eine Gatterart erschöpft ist.
@@ -52,19 +59,30 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 
 ### Noch unvollständig / offene Baustellen
 1. **Grafische Gattersymbole**: Die Gatter zeigen bisher nur Textkürzel; geplant sind gezeichnete Symbole im Stil von LOGO!Soft.
-2. **Undo/Redo, Projektdateien & Controller-Anbindung**: `Strg+Z` / `Strg+Y`, Speichern/Laden sowie Übertragen zum und Lesen vom Controller stehen noch aus. Die zugehörigen Menüeinträge sind noch ohne Funktion.
+2. **Controller-Anbindung**: Compiler sowie Übertragen zum und Lesen vom Controller stehen noch aus.
 3. **Leitungsführung**: Leitungen weichen Gattern nicht aus, und Kreuzungen werden noch nicht besonders gekennzeichnet.
+4. **Weitere Funktionen**: Mehrfachauswahl, Kopieren/Einfügen, Drucken/PDF-Export, sichtbares Raster und ein Dialog für Programmeinstellungen fehlen noch.
+
+---
+
+## Bauen & Testen
+
+Voraussetzung ist Windows mit dem .NET SDK ab Version 8.
+
+```powershell
+dotnet build "SmaHo-C IDE.sln"
+dotnet test "SmaHo-C IDE.sln"
+```
 
 ---
 
 ## Geplante Funktionen (Roadmap)
 
-- **Vollständige Bearbeitungsfunktionen**:
-  - `Strg+Z` (Rückgängig) und `Strg+Y` (Wiederholen) für alle Schaltplan-Aktionen. *(Copy/Paste vorerst nicht vorgesehen.)*
-- **Projekt-Speicherung**:
-  - Speichern und Laden von Projektdateien inkl. Seitenstruktur und Gatter-Positionen.
+- **Bearbeitungsfunktionen**:
+  - Mehrfachauswahl sowie Kopieren und Einfügen, auch zwischen Seiten und mehreren laufenden Programmen.
 - **Controller-Kompilierung & Upload**:
-  - Übersetzen des Schaltplans in das EEPROM-Abbild des Mikrocontrollers (128-Byte-Seiten mit CRC-8, Protokollanalogie in `SmaHo-C Debugger`). Format und Protokoll sind im Firmware-Repository `SmahoC-Firmware` unter `docs/` beschrieben (Firmware ab 2.1).
+  - Übersetzen des Schaltplans in das EEPROM-Abbild des Mikrocontrollers, anschließend Übertragung in 128-Byte-Seiten mit CRC-8. Format und Protokoll sind im Firmware-Repository `SmahoC-Firmware` unter `docs/` beschrieben (Firmware ab 2.1).
+  - Der Compiler entsteht in `SmaHo-C.Core` in mehreren Schritten. Erledigt ist die Auslagerung der Modelle samt Pin-Tabelle; als Nächstes folgen Netzliste und Prüfung des Schaltplans.
   - **Hinweis zu Rückkopplungen**: Der Mikrocontroller arbeitet ereignisgesteuert und reicht nur Signaländerungen weiter. Eine schwingende Rückkopplung ohne Speicherglied (z. B. ein `NOT`-Gatter auf den eigenen Eingang) erzeugt endlos Ereignisse und blockiert die Logik dauerhaft. Der Editor warnt davor; der Compiler soll solche Schleifen ablehnen.
 - **Rücklesen & Auto-Layout**:
   - Auslesen der aktiven Logik vom Controller und automatische Generierung eines Schaltplans ohne gespeicherte Koordinaten (Auto-Layout).
@@ -76,6 +94,6 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 Für eine kompakte Einarbeitung von Sprachmodellen liegen strukturierte Projektzusammenfassungen im Repository:
 
 - [AGENTS.md](AGENTS.md) – Schlanker Einstiegspunkt mit Architektur, Status und bekannten Stolperstellen.
-- [docs/architecture.md](docs/architecture.md) – Klassenübersicht, Anchor-System und `SmaHo-C Debugger`-Protokoll.
+- [docs/architecture.md](docs/architecture.md) – Klassenübersicht, Projektmodell, Undo/Redo, Anchor-System und `SmaHo-C Debugger`-Protokoll.
 - [docs/routing-and-nets.md](docs/routing-and-nets.md) – Netz-Graph, Leitungsführung, Verdrahtungsbedienung und Rückkopplungserkennung.
-- [docs/roadmap-and-specs.md](docs/roadmap-and-specs.md) – Gattertypen, Undo/Redo, EEPROM-Format/Compiler und Auto-Layout.
+- [docs/roadmap-and-specs.md](docs/roadmap-and-specs.md) – Gattertypen, geplante Funktionen, EEPROM-Format/Compiler und Auto-Layout.

@@ -254,24 +254,6 @@ namespace SmaHo_C_IDE.Tests
         }
 
         [TestMethod]
-        [DataRow("")]
-        [DataRow("kein JSON")]
-        [DataRow("[]")]
-        [DataRow("{}")]
-        [DataRow("""{ "formatVersion": "1" }""")]
-        [DataRow("""{ "formatVersion": 1, "pages": null }""")]
-        [DataRow("""{ "formatVersion": 1, "pages": [ null ] }""")]
-        [DataRow("""{ "formatVersion": 3, "ioNames": null, "pages": [] }""")]
-        [DataRow("""{ "formatVersion": 3, "ioNames": [ null ], "pages": [] }""")]
-        [DataRow("""{ "formatVersion": 3, "ioNames": [ { "type": "DIn", "id": 0, "name": null } ], "pages": [] }""")]
-        [DataRow("""{ "formatVersion": 1, "pages": [ { "gates": [ { "type": "Unbekannt" } ] } ] }""")]
-        [DataRow("""{ "formatVersion": 1, "pages": [ { "nets": [ { "segments": [ { "points": "1;2" } ] } ] } ] }""")]
-        public void Unlesbare_Datei_wird_abgelehnt(string json)
-        {
-            Assert.ThrowsExactly<InvalidDataException>(() => ProjectSerializer.Deserialize(json));
-        }
-
-        [TestMethod]
         [DataRow(1)]
         [DataRow(2)]
         public void Datei_mit_Format_1_oder_2_wird_gelesen_und_als_aktuelles_Format_gespeichert(int version)
@@ -291,16 +273,6 @@ namespace SmaHo_C_IDE.Tests
             CollectionAssert.AreEqual(new int?[] { 4, 2 }, project.Pages[0].Gates.Select(g => g.Id).ToList());
             Assert.HasCount(1, project.Pages[0].Nets);
             Assert.IsEmpty(project.IoNames);
-        }
-
-        [TestMethod]
-        public void Neuere_Formatversion_wird_abgelehnt()
-        {
-            string json = $$"""{ "formatVersion": {{ProjectDocument.CurrentFormatVersion + 1}}, "pages": "etwas Neues" }""";
-
-            var ex = Assert.ThrowsExactly<InvalidDataException>(() => ProjectSerializer.Deserialize(json));
-
-            StringAssert.Contains(ex.Message, "neueren Programmversion");
         }
     }
 }

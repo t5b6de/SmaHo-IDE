@@ -1,11 +1,9 @@
-﻿using SmaHo_C_IDE.Helper;
-
-namespace SmaHo_C_IDE.Models.Project
+﻿namespace SmaHo_C_IDE.Models.Project
 {
     /// <summary>
     /// Vollständiger, von der Oberfläche unabhängiger Zustand eines Projekts und zugleich der Inhalt der Projektdatei.
     /// Alles, was zum Schaltplan gehört, muss hier stehen; auf diesem Stand bauen auch Undo/Redo und Compiler auf.
-    /// Koordinaten in Zeicheneinheiten (siehe <see cref="DrawingGrid.UnitsPerMillimeter"/>).
+    /// Koordinaten in Zeicheneinheiten: 4 Einheiten = 1 mm (<c>DrawingGrid.UnitsPerMillimeter</c> in der IDE).
     /// </summary>
     public class ProjectDocument
     {
@@ -38,7 +36,10 @@ namespace SmaHo_C_IDE.Models.Project
     /// <summary>Einstellungen, die im Projekt gespeichert werden. Die Startwerte gelten für neue Projekte.</summary>
     public class ProjectSettings
     {
-        public double GridStepMillimeters { get; set; } = DrawingGrid.DefaultStepMillimeters;
+        /// <summary>Standardraster in mm.</summary>
+        public const double DefaultGridStepMillimeters = 2.5;
+
+        public double GridStepMillimeters { get; set; } = DefaultGridStepMillimeters;
     }
 
     /// <summary>Name eines Ein-/Ausgangs. Er gehört zum Port (Art und ID), nicht zu einem Gatter.</summary>
@@ -68,7 +69,7 @@ namespace SmaHo_C_IDE.Models.Project
 
         public GateType Type { get; set; }
 
-        /// <summary>ID auf dem Controller, eindeutig je ID-Pool (siehe <see cref="IdManager"/>). Fehlt nur bei Signal-Flaggen.</summary>
+        /// <summary>ID auf dem Controller, eindeutig je ID-Pool (<c>IdManager</c> in der IDE). Fehlt nur bei Signal-Flaggen.</summary>
         public int? Id { get; set; }
 
         public double X { get; set; }

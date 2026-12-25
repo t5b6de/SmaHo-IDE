@@ -1,4 +1,5 @@
-﻿using System.Windows;
+﻿using SmaHo_C_IDE.Models.Project;
+using System.Windows;
 
 namespace SmaHo_C_IDE.Helper
 {
@@ -15,7 +16,7 @@ namespace SmaHo_C_IDE.Helper
         /// <summary>Grundauflösung in Zeicheneinheiten: 0,025 mm (rund 0,001 Zoll).</summary>
         public const double Resolution = 0.1;
 
-        public const double DefaultStepMillimeters = 2.5;
+        public const double DefaultStepMillimeters = ProjectSettings.DefaultGridStepMillimeters;
 
         /// <summary>Wählbare Arbeitsraster in mm. Bis 5 mm liegen alle Pins eines eingerasteten Gatters auf dem Raster.</summary>
         public static IReadOnlyList<double> AvailableStepsMillimeters { get; } = [0.025, 0.25, 0.5, 1.25, 2.5, 5, 10];

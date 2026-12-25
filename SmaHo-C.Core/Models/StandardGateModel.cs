@@ -30,17 +30,6 @@
             _ => throw new InvalidOperationException(),
         };
 
-        /// <summary>
-        /// Anzahl der von der Firmware ausgewerteten Eingangspins (Pin 0..n-1).
-        /// </summary>
-        public int InputCount => GateType switch
-        {
-            GateType.And or GateType.Or or GateType.Nand or GateType.Nor => 4,
-            GateType.Xor or GateType.RSFlipFlop => 2,
-            GateType.Not or GateType.TFlipFlop => 1,
-            _ => throw new InvalidOperationException(),
-        };
-
         public static bool IsStandardType(GateType type) => type is
             GateType.And or GateType.Or or GateType.Not or GateType.Nand or
             GateType.Nor or GateType.Xor or GateType.RSFlipFlop or GateType.TFlipFlop;

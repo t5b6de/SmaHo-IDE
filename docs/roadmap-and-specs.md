@@ -1,6 +1,6 @@
 # Roadmap & Future Specifications
 
-## 1. Gate Types (`Models/GateType.cs`) — all implemented
+## 1. Gate Types (`SmaHo-C.Core/Models/GateType.cs`) — all implemented
 Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (behaviour) and `eeprom-speicherlayout.md` (structs, IDs, pins).
 
 | Pool (`IdManager`) | Types | Control | Pins (anchor index = firmware pin) |
@@ -84,26 +84,25 @@ The format is no longer pending. Sources of truth in the firmware repo (firmware
 - **Compiler input**: `ProjectDocument`, not `SchematicEditor`, `NetGraphManager` or `GateConnectionModel`. This keeps the compiler free of WPF and testable directly with `.smaho` files. `GateConnectionModel` would first need an unambiguous gate reference and pin index (see AGENTS.md §5).
 
 ### Compiler Work Steps (each its own session and commit)
-- [ ] **A – `SmaHo-C.Core`**: split off the library (see below), test project without WPF, pin layout per gate type (number of inputs and outputs) as WPF-free data. Today only `StandardGateModel.InputCount` exists; for delays, MDS, I/Os and flags the layout is defined solely by the anchors of the gate controls. An IDE test compares the controls with the new table. No change in behaviour.
+- [x] **A – `SmaHo-C.Core`**: done. Library split off (see below), `SmaHo-C.Core.Tests` without WPF, pin layout of all gate types in `Models/GatePinLayout.cs` (see `docs/architecture.md`, "Pin Table"). An IDE test compares the gate controls with it.
 - [ ] **B – Netlist and validation**: `ProjectDocument` -> flat list of sources with their sinks, cross-page signals resolved; pipeline steps 1 and 2. Collects **all** errors and warnings, each with page and gate, instead of stopping at the first one. Needs its own loop check, because `GateGraph` works on view models.
 - [ ] **C – EEPROM image**: list gates, serialization, port names; pipeline steps 3 and 4. Reference test: the worked example in the firmware docs (`eeprom-speicherlayout.md` §7), byte by byte. A chained list needs one of its 16 entries for the next list. Warn if one source triggers more than about 25 events at once (queue of 32).
 - [ ] **D – IDE integration**: menu entry to check the schematic, list of messages with a jump to the gate, usage of the controller resources including lists. Works without a controller.
 - [ ] **E – `SmaHo-C.Protocol` and upload**: pipeline step 5.
 
-### Splitting the Solution into Libraries (decided, do it with the compiler)
-Everything stays in one project until the compiler is started. Then split only where code has a second user or must stay free of WPF:
+### Splitting the Solution into Libraries (`Core` done, `Protocol` open)
+Split only where code has a second user or must stay free of WPF:
 
 | Project | Target | Content | When |
 |---|---|---|---|
-| `SmaHo-C.Core` | `net8.0` | `Models/` (incl. `ProjectDocument`, `ProjectSerializer`), compiler / EEPROM image | First step of the compiler work |
+| `SmaHo-C.Core` | `net8.0` | `Models/` (incl. `ProjectDocument`, `ProjectSerializer`), later compiler / EEPROM image | Done (step A) |
 | `SmaHo-C.Protocol` | `net8.0` | Packets, commands, CRC, TCP; extracted from `SmaHo-C Debugger` | When the IDE gets the upload |
 | `SmaHo-C IDE` | WPF | References `Core` and `Protocol` | – |
 | `SmaHo-C Debugger` | WPF | References `Protocol` | – |
 
-- Add a test project for `Core` without WPF. Keep the existing namespaces when moving `Models/`, so that the move stays small.
+- Tests that need only `Core` go into `SmaHo-C.Core.Tests`, everything that needs the editor or controls into `SmaHo-C IDE.Tests`. The namespaces were kept when moving `Models/` (`SmaHo_C_IDE.Models...`); new code in `Core` follows them.
 - Router, `NetNode`/`NetSegment`, `EditorPage`, `NetGraphManager`, view models and views stay in the IDE: they use WPF types and have no second user. No separate projects for view models, views or services.
-- **Before the move**: `ProjectSettings.GridStepMillimeters` takes its default from `Helper/DrawingGrid.cs`, which uses the WPF type `Point`. Move the constant into `Core` (`DrawingGrid` then refers to it) and adjust the two doc comments in `ProjectDocument.cs` that reference `DrawingGrid` and `IdManager`.
-- Until then: keep `Models/` free of WPF types and add no further references to other IDE namespaces.
+- `Core` targets `net8.0` and must not reference WPF or the IDE.
 
 ## 4. Reverse Flow: MCU Download -> Auto-Layout Schematic (Not Implemented)
 - Read EEPROM pages from controller via `READ_EE` (`0x0A`) / `DATA_EE` (`0xAA`): pages 0–21 for the logic, 384–511 for the names. Works outside programming mode.
