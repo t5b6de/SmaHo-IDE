@@ -52,7 +52,7 @@ namespace SmaHo_C_IDE.ViewModels
         }
 
         /// <summary>
-        /// True, wenn das Gatter einen Einstellungsdialog besitzt (Doppelklick im Auswahlmodus).
+        /// True, wenn das Gatter einen Einstellungsdialog besitzt (Doppelklick in jedem Modus außer Löschen).
         /// </summary>
         public virtual bool HasSettings => false;
 

@@ -27,6 +27,8 @@
                 <Separator/>
                 <MenuItem Header="Drucken" />
                 <MenuItem Header="Exportieren (PDF)" />
+                <Separator/>
+                <MenuItem x:Name="ExitMenuItem" Header="_Beenden" InputGestureText="Alt+F4" Click="Exit_Click" />
             </MenuItem>
 
             <MenuItem Header="_Bearbeiten">

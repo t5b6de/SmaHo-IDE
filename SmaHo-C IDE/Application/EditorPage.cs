@@ -57,6 +57,9 @@ namespace SmaHo_C_IDE.Application
         /// <summary>Zur Gegenstelle einer Signal-Flagge auf dieser oder einer anderen Seite springen.</summary>
         public event Action<SignalLocation>? JumpRequested;
 
+        /// <summary>Zeigt den Einstellungsdialog an, true = OK. In Tests ersetzbar.</summary>
+        internal Func<GateSettingsViewModelBase, Window?, bool> ShowSettingsDialog { get; set; } = GateSettingsDialog.ShowFor;
+
         private readonly ObservableCollection<LogicGateBaseViewModel> _gateViewModels = [];
         private readonly NetGraphManager _netManager;
         private readonly SchematicViewport _viewport;
@@ -280,18 +283,33 @@ namespace SmaHo_C_IDE.Application
             switch (EditState.EditMode)
             {
                 case EditMode.AddGate:
-                    HandlePlaceGate(pos);
+                    // Klicks auf vorhandene Gatter behandelt LogicGateBaseControl
+                    EditState.ClickedGate = null;
+
+                    // Der zweite Klick eines Doppelklicks kann neben dem eingerasteten neuen Gatter landen
+                    if (e.ClickCount < 2)
+                        HandlePlaceGate(pos);
                     break;
 
                 case EditMode.Connect:
+                    var gate = FindGateControl(e.OriginalSource);
                     if (_isClickRouting)
                     {
+                        EditState.ClickedGate = null;
                         HandleRoutingClick(pos, e.ClickCount);
                     }
                     else if (e.ClickCount < 2)
                     {
                         // Doppelklick nach abgeschlossener Verbindung startet keine neue Leitung
                         HandleStartWireDrag(pos);
+
+                        // Beginnt der Klick eine Leitung (Pin), gehört auch der zweite Klick zum Zeichnen
+                        EditState.ClickedGate = _isDraggingWire ? null : gate;
+                    }
+                    else if (gate != null && ReferenceEquals(EditState.ClickedGate, gate) && gate.ViewModel.HasSettings)
+                    {
+                        e.Handled = true;
+                        GateSettingsHandler(gate, gate.ViewModel);
                     }
                     break;
 
@@ -314,7 +332,11 @@ namespace SmaHo_C_IDE.Application
 
             if (EditState.EditMode == EditMode.AddGate)
             {
-                UpdateGatePreview(pos);
+                // Über einem vorhandenen Gatter würde ein Klick nichts platzieren
+                if (FindGateControl(e.OriginalSource) != null)
+                    RemoveGatePreview();
+                else
+                    UpdateGatePreview(pos);
                 return;
             }
 
@@ -468,7 +490,7 @@ namespace SmaHo_C_IDE.Application
             ChangeCompleted?.Invoke("Gatter platziert");
             StatusChanged?.Invoke(
                 control.ViewModel is SignalFlagViewModel flag
-                    ? $"{GateTypeInfo.GetDisplayName(flag.Model.GateType)} platziert – im Auswahlmodus per Doppelklick {(flag.IsSource ? "benennen" : "das Signal wählen")}."
+                    ? $"{GateTypeInfo.GetDisplayName(flag.Model.GateType)} platziert – per Doppelklick {(flag.IsSource ? "benennen" : "das Signal wählen")}."
                     : "Gatter platziert.",
                 StatusSeverity.Info);
         }
@@ -693,7 +715,7 @@ namespace SmaHo_C_IDE.Application
 
         private void UpdateSelectHover(Point pos, object? originalSource)
         {
-            if (IsInsideGateControl(originalSource))
+            if (FindGateControl(originalSource) != null)
             {
                 _snapIndicator.Visibility = Visibility.Collapsed;
                 _netManager.ClearSegmentHighlight();
@@ -724,18 +746,18 @@ namespace SmaHo_C_IDE.Application
             _surface.Cursor = null;
         }
 
-        private static bool IsInsideGateControl(object? source)
+        private static LogicGateBaseControl? FindGateControl(object? source)
         {
             var current = source as DependencyObject;
             while (current != null)
             {
-                if (current is LogicGateBaseControl)
-                    return true;
+                if (current is LogicGateBaseControl gate)
+                    return gate;
 
                 current = VisualTreeHelper.GetParent(current);
             }
 
-            return false;
+            return null;
         }
 
         private void UpdateConnectHoverAndDrag(Point pos)
@@ -924,7 +946,7 @@ namespace SmaHo_C_IDE.Application
         private void GateSettingsHandler(LogicGateBaseControl sender, LogicGateBaseViewModel viewModel)
         {
             var settings = viewModel.CreateSettingsViewModel();
-            if (settings != null && GateSettingsDialog.ShowFor(settings, Window.GetWindow(_canvas)))
+            if (settings != null && ShowSettingsDialog(settings, Window.GetWindow(_canvas)))
                 ApplyGateSettings(viewModel, settings);
         }
 

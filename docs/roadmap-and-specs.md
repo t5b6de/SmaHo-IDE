@@ -18,7 +18,7 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 
 ## 2. Editing Features & Cross-Page Signals
 - **Gate Property Dialogs (infrastructure and `Delay*` dialog done, see AGENTS.md §3.8)**:
-  - **Rule (decided)**: all properties of a single gate are edited in the shared `GateSettingsDialog` (double-click), for every gate type: delay times, I/O port number and name, signal name of cross-page flags (done). No separate per-gate dialogs or inline editing.
+  - **Rule (decided)**: all properties of a single gate are edited in the shared `GateSettingsDialog` (double-click in every mode except `Remove`), for every gate type: delay times, I/O port number and name, signal name of cross-page flags (done). No separate per-gate dialogs or inline editing.
   - Still open: I/O gates (port number = gate ID; names see "I/O names" below).
 - **TODO – I/O names**:
   - Every physical and virtual input/output can have a name. It belongs to the I/O ID, not to the placed gate: store the names project-wide in `ProjectDocument` (category + ID), so unplaced I/Os can be named too. Changes must be undo steps.
@@ -52,10 +52,8 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 - **Undo / Redo (`Ctrl+Z` / `Ctrl+Y`)**: done, see `docs/architecture.md` ("Undo / Redo").
 - **Crash recovery (idea)**: periodic autosave to a separate file; not covered by the undo history.
 - **Stable gate keys in project files (idea)**: `key` is renumbered on every export, so deleting a gate changes all following references and inflates Git diffs.
-- **TODO – Menu entry `Beenden`** in `Datei`: closes the window through the normal path, so the prompt for unsaved changes (`MainWindow.OnClosing`) still appears.
-- **TODO – Clicking existing gates while placing** (`EditMode.AddGate`):
-  - Double-clicking an existing gate opens its `GateSettingsDialog`, as in select mode.
-  - Avoid stacking gates by repeated clicking: a click on an existing gate should not place a new one (`EditorPage.HandlePlaceGate` currently always does). This is also what makes the double-click possible, otherwise its first click would already place a gate. A double-click that starts on empty space places one gate and must not open its dialog. Low priority beyond that; no general overlap check needed.
+- **Menu entry `Beenden`**: done, closes via `MainWindow.OnClosing` including the prompt for unsaved changes.
+- **Clicking existing gates while placing** (`EditMode.AddGate`): done, see `docs/architecture.md` (`EditorPage.cs`). There is deliberately no general overlap check.
 - **TODO – Multi-selection**:
   - Select whole parts of a schematic (e.g. by a selection rectangle, `Shift`/`Ctrl` click to add or remove); selected elements are visibly highlighted. Move and delete the selection as a whole, each as a single undo step.
   - Wires inside the selection move along unchanged; wires leading out of it stay connected and are adjusted. The group keeps its internal layout: snap the group once, not every element.

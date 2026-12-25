@@ -4,7 +4,7 @@
 
 ### Entry & Shell
 - `MainWindow.xaml` / `MainWindow.xaml.cs`:
-  - `Menu` items (`Datei`, `Bearbeiten`, `Werkzeuge`, `Hilfe`) are partly UI placeholders. Working: project files in `Datei`, Undo/Redo in `Bearbeiten` (header shows the affected change), and `Ansicht`: `Alles anzeigen` (`Home`) and `Zoom 100 %` (`Ctrl+0`).
+  - `Menu` items (`Datei`, `Bearbeiten`, `Werkzeuge`, `Hilfe`) are partly UI placeholders. Working: project files and `Beenden` in `Datei` (`Close()`, so `OnClosing` prompts for unsaved changes), Undo/Redo in `Bearbeiten` (header shows the affected change), and `Ansicht`: `Alles anzeigen` (`Home`) and `Zoom 100 %` (`Ctrl+0`).
   - `WndProc` hook forwards `WM_MOUSEHWHEEL` (second/tilt wheel, no WPF event) to the current page.
   - Left `StackPanel` binds `ToggleButton.IsChecked` to `SchematicEditor.CurrentEditMode` via `Helper/EnumToBoolConverter.cs`.
   - `AddGate` button opens a `ContextMenu` with `MenuItem.Tag` = `GateType`, covering all gate types (I/O, basic gates, flip-flops, submenu `Zeitfunktionen` for the 7 delays, MDS). Clicking an item sets `_Editor.AddGateType(gateType)` and `CurrentEditMode = EditMode.AddGate`.
@@ -20,8 +20,10 @@
 - `EditorPage.cs`:
   - Subscribes to `SchematicViewport.Surface` (not the `Canvas`, which has size 0) `MouseLeftButtonDown`, `MouseMove`, `MouseLeftButtonUp`, `MouseRightButtonDown`, `MouseLeave`.
   - `EditMode.Select`: drags `JunctionNetNode`s and single wire legs (`SegmentDragSession`) on the canvas; gate dragging is handled by `LogicGateBaseControl`.
-  - `EditMode.AddGate`: invokes `GateRequested()`, attaches `EditState`, `DeletionRequested` and `SettingsRequested`, adds `ViewModel` to `_gateViewModels`, adds control to `_canvas`, centers it on the click (`CenterGateAt`). While hovering, `UpdateGatePreview` shows a half-transparent gate from `GatePreviewRequested()` (`GateFactory.CreatePreview`, placeholder ID, label `?`); it is display only and never enters `_gateViewModels`, the ID pool or the net graph.
-  - `EditMode.Connect`: magnetic snap ring (`cAnchorHitRadius = 10.0`, `cWireHitRadius = 8.0`; screen units, converted by `HitScale`, at most doubled when zoomed out), live preview of the real route (`Polyline`) colored by `NetGraphManager.CanConnect`, wiring by drag or by click drawing, delegates commit to `NetGraphManager.TryConnect`.
+  - `EditMode.AddGate`: invokes `GateRequested()`, attaches `EditState`, `DeletionRequested` and `SettingsRequested`, adds `ViewModel` to `_gateViewModels`, adds control to `_canvas`, centers it on the click (`CenterGateAt`). While hovering, `UpdateGatePreview` shows a half-transparent gate from `GatePreviewRequested()` (`GateFactory.CreatePreview`, placeholder ID, label `?`); it is display only (not hit-testable) and never enters `_gateViewModels`, the ID pool or the net graph. It is hidden over existing gates.
+    - Clicks on existing gates are handled by `LogicGateBaseControl` and never place a gate; a double-click opens the settings dialog. Only the first click of a sequence sets `EditState.ClickedGate`, and the surface ignores clicks with `ClickCount >= 2`, so a double-click on empty space places exactly one gate and opens no dialog.
+    - `EditorPage.ShowSettingsDialog` is the replaceable dialog call for tests.
+  - `EditMode.Connect`: magnetic snap ring (`cAnchorHitRadius = 10.0`, `cWireHitRadius = 8.0`; screen units, converted by `HitScale`, at most doubled when zoomed out), live preview of the real route (`Polyline`) colored by `NetGraphManager.CanConnect`, wiring by drag or by click drawing, delegates commit to `NetGraphManager.TryConnect`. A double-click on a gate opens its settings dialog, unless the first click started a wire or one is being drawn (pins and wires take precedence); `EditorPage.CanvasOnMouseDown` handles this, not the gate control.
   - `EditMode.Remove`: hovering highlights wire segments in `Crimson`; clicking a wire calls `NetGraphManager.RemoveSegment`. Deleting a gate triggers `CollectionChanged` -> `NetGraphManager.RemoveGate`.
 - `NetGraphManager.cs`:
   - Page-level net & directed graph coordinator (merges, splits, junction pruning, cycle detection via BFS). See [routing-and-nets.md](routing-and-nets.md).

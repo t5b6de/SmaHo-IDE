@@ -84,6 +84,9 @@ namespace SmaHo_C_IDE
 
         private void SaveProjectAs_Click(object sender, RoutedEventArgs e) => SaveProjectAs();
 
+        // Close löst OnClosing aus und damit die Nachfrage bei ungespeicherten Änderungen
+        private void Exit_Click(object sender, RoutedEventArgs e) => Close();
+
         private void NewProject()
         {
             if (ConfirmDiscardChanges())
