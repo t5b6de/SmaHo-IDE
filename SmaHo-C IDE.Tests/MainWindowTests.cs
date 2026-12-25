@@ -166,6 +166,23 @@ namespace SmaHo_C_IDE.Tests
             Assert.AreEqual(1, editor.CurrentPage.GateCount);
         }
 
+        [TestMethod]
+        public void Neue_Seite_nimmt_dem_Plus_Reiter_den_Fokus_ab()
+        {
+            var tabs = new TabControl();
+            _ = new SchematicEditor(tabs);
+            using var source = new HwndSource(new HwndSourceParameters("Test", 800, 600) { WindowStyle = 0 }) { RootVisual = tabs };
+            tabs.UpdateLayout();
+            var plus = (TabItem)tabs.Items[^1]!;
+
+            plus.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonDownEvent });
+
+            // Bliebe er auf "+", legte WPF bei jeder Rückkehr ins Fenster eine weitere Seite an
+            Assert.AreEqual(3, tabs.Items.Count);
+            Assert.AreEqual(1, tabs.SelectedIndex);
+            Assert.AreSame(tabs.Items[1], Keyboard.FocusedElement);
+        }
+
         [DllImport("user32.dll")]
         private static extern bool SetKeyboardState(byte[] state);
 

@@ -755,6 +755,10 @@ namespace SmaHo_C_IDE.Application
                 _tabControl.SelectedItem = tab;
             });
 
+            // Behielte "+" den Tastaturfokus, würde WPF es bei jeder Rückkehr ins Fenster erneut auswählen
+            // und damit jedes Mal eine weitere Seite anlegen
+            tab.Focus();
+
             ActivatePage(page);
             RecordState("Seite hinzugefügt", [.. _history.Current.Pages, Capture(page)]);
         }
