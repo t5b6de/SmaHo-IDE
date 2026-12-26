@@ -6,9 +6,9 @@ namespace SmaHo_C_IDE.Models
     /// </summary>
     public sealed class GatePool
     {
-        private static readonly GatePool Standard = new("B", 250);
-        private static readonly GatePool Delay = new("D", 30);
-        private static readonly GatePool Mds = new("M", 20);
+        private static readonly GatePool Standard = new("B", 1000);
+        private static readonly GatePool Delay = new("D", 45);
+        private static readonly GatePool Mds = new("M", 30);
 
         private static readonly Dictionary<GateType, GatePool> IoPools = Enum.GetValues<GateType>()
             .Where(IoPort.IsIoType)

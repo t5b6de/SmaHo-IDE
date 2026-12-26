@@ -31,7 +31,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
   - `Strg+Z` / `Strg+Y` für alle Änderungen am Schaltplan einschließlich Seiten, bis zu 100 Schritte.
 - **Schaltplanprüfung** (`Werkzeuge` > `Schaltplan prüfen` oder `F7`, ohne Controller)
   - Ein- und ausklappbare Liste mit Fehlern und Warnungen. Doppelklick oder Enter springt zum Gatter, bei mehreren Fundstellen reihum; jede lässt sich auch einzeln anklicken.
-  - Auslastung des Controllers: belegte und verfügbare Gatter, Listen sowie Ein- und Ausgänge.
+  - Auslastung des Controllers: belegte und verfügbare Gatter, Listen sowie Ein- und Ausgänge. Mit Firmware 2.2 stehen 1000 Standardgatter, 45 Zeitfunktionen, 30 Modus-Schalter, 45 Listen sowie je 256 physische und 128 virtuelle Ein- und Ausgänge bereit.
   - Nach einer Änderung am Schaltplan bleibt die Liste stehen und wird als veraltet gekennzeichnet.
 - **Gatter-Verwaltung & Platzierung**
   - ID-Pool-Verwaltung je Gatterkategorie (`IdManager`) inkl. ID-Freigabe beim Löschen.
@@ -64,10 +64,9 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
   - Rückkopplungs-/Zyklus-Erkennung im gerichteten Gatter-Graphen per BFS mit Warnhinweis. Schleifen über Flipflops, Zeitfunktionen und Modus-Schalter sind unkritisch und werden nicht gemeldet.
 
 ### Noch unvollständig / offene Baustellen
-1. **Grafische Gattersymbole**: Die Gatter zeigen bisher nur Textkürzel; geplant sind gezeichnete Symbole im Stil von LOGO!Soft.
-2. **Controller-Anbindung**: Übertragen zum und Lesen vom Controller stehen noch aus.
-3. **Leitungsführung**: Leitungen weichen Gattern nicht aus, und Kreuzungen werden noch nicht besonders gekennzeichnet.
-4. **Weitere Funktionen**: Drucken/PDF-Export, sichtbares Raster und ein Dialog für Programmeinstellungen fehlen noch.
+1. **Controller-Anbindung**: Übertragen zum und Lesen vom Controller stehen noch aus.
+2. **Leitungsführung**: Leitungen weichen Gattern nicht aus, und Kreuzungen werden noch nicht besonders gekennzeichnet.
+3. **Weitere Funktionen**: Drucken/PDF-Export, sichtbares Raster und ein Dialog für Programmeinstellungen fehlen noch.
 
 ---
 
@@ -85,8 +84,8 @@ dotnet test "SmaHo-C IDE.sln"
 ## Geplante Funktionen (Roadmap)
 
 - **Controller-Kompilierung & Upload**:
-  - Übersetzen des Schaltplans in das EEPROM-Abbild des Mikrocontrollers, anschließend Übertragung in 128-Byte-Seiten mit CRC-8. Format und Protokoll sind im Firmware-Repository `SmahoC-Firmware` unter `docs/` beschrieben (Firmware ab 2.2; das erzeugte Abbild entspricht noch dem Speicherlayout von 2.1 und wird als Nächstes angepasst).
-  - Der Compiler entsteht in `SmaHo-C.Core` in mehreren Schritten. Erledigt sind die Auslagerung der Modelle samt Pin-Tabelle, Prüfung des Schaltplans, Netzliste, EEPROM-Abbild und die Einbindung in die Oberfläche; als Nächstes folgt die Anpassung an Firmware 2.2, danach die Übertragung zum Controller.
+  - Übersetzen des Schaltplans in das EEPROM-Abbild des Mikrocontrollers, anschließend Übertragung in 128-Byte-Seiten mit CRC-8. Format und Protokoll sind im Firmware-Repository `SmahoC-Firmware` unter `docs/` beschrieben (Firmware ab 2.2; für ältere Versionen ist das Abbild nicht verwendbar).
+  - Der Compiler entsteht in `SmaHo-C.Core` in mehreren Schritten. Erledigt sind die Auslagerung der Modelle samt Pin-Tabelle, Prüfung des Schaltplans, Netzliste, EEPROM-Abbild samt Namen aller Ein-/Ausgänge, die Einbindung in die Oberfläche und die Anpassung an Firmware 2.2. Offen ist die Übertragung zum Controller, sie ist bis zu einem Testaufbau zurückgestellt.
   - **Hinweis zu Rückkopplungen**: Der Mikrocontroller arbeitet ereignisgesteuert und reicht nur Signaländerungen weiter. Eine schwingende Rückkopplung ohne Speicherglied (z. B. ein `NOT`-Gatter auf den eigenen Eingang) erzeugt endlos Ereignisse und blockiert die Logik dauerhaft. Der Editor warnt davor; der Compiler lehnt solche Schleifen ab.
 - **Rücklesen & Auto-Layout**:
   - Auslesen der aktiven Logik vom Controller und automatische Generierung eines Schaltplans ohne gespeicherte Koordinaten (Auto-Layout).

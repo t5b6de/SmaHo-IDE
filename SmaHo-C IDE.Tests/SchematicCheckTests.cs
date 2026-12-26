@@ -357,14 +357,14 @@ namespace SmaHo_C_IDE.Tests
         public void Auslastung_mit_unbekannter_und_bekannter_Listenzahl()
         {
             _editor.CheckSchematic();
-            Assert.AreEqual("4 / 250", UsageText(ControllerResource.StandardGates));
-            Assert.AreEqual("unbekannt / 30", UsageText(ControllerResource.Lists));
+            Assert.AreEqual("4 / 1000", UsageText(ControllerResource.StandardGates));
+            Assert.AreEqual("unbekannt / 45", UsageText(ControllerResource.Lists));
 
             Load(Gate(0, GateType.DelayOn, 0), Gate(1, GateType.VIn, 5));
             _editor.CheckSchematic();
 
             CollectionAssert.AreEqual(
-                new[] { "0 / 250", "1 / 30", "0 / 20", "0 / 30", "0 / 256", "0 / 256", "1 / 64", "0 / 64" },
+                new[] { "0 / 1000", "1 / 45", "0 / 30", "0 / 45", "0 / 256", "0 / 256", "1 / 128", "0 / 128" },
                 Check.Usage.Select(u => u.UsageText).ToArray());
 
             string UsageText(ControllerResource resource) => Check.Usage.Single(u => u.Usage.Resource == resource).UsageText;

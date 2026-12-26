@@ -85,10 +85,6 @@ namespace SmaHo_C_IDE.ViewModels.Settings
 
         public bool IsNameTooLong => IoPort.GetNameByteCount(NameText) > IoPort.MaxNameBytes;
 
-        public string NameHint => "Der Name gehört zum Port, nicht zum Gatter." + (IoPort.IsVirtual(_type)
-            ? $" {IoPort.VirtualNameHint}"
-            : string.Empty);
-
         /// <summary>Anderes Gatter auf dem eingetragenen Port; null, wenn er frei ist.</summary>
         private IoPortLocation? Occupant =>
             Port is int port && _directory.FindGate(_type, port) is { } location && location.Gate != _gate ? location : null;

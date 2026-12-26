@@ -210,7 +210,7 @@ namespace SmaHo_C_IDE.Tests
             yield return Case("keine Seiten", p => p.Pages.Clear());
             yield return Case("Raster 0", p => p.Settings.GridStepMillimeters = 0);
             yield return Case("ID doppelt über Seiten", p => p.Pages[1].Gates[0].Id = 3);
-            yield return Case("ID zu groß", p => p.Pages[1].Gates[1].Id = 20);
+            yield return Case("ID zu groß", p => p.Pages[1].Gates[1].Id = 30);
             yield return Case("ID fehlt", p => p.Pages[1].Gates[1].Id = null);
             yield return Case("Signal-Flagge mit ID", p => p.Pages[0].Gates.Add(new GateDocument { Key = 9, Type = GateType.SignalTarget, Id = 0 }));
             yield return Case("Signal mit zwei Quellen", p =>
@@ -222,7 +222,7 @@ namespace SmaHo_C_IDE.Tests
                 p => p.IoNames.Add(new IoNameDocument { Type = type, Id = id, Name = name });
             yield return Case("Name für ein Gatter", AddName(GateType.And, 0, "X"));
             yield return Case("Name für Eingang 256", AddName(GateType.DIn, 256, "X"));
-            yield return Case("Name für virtuellen Eingang 64", AddName(GateType.VIn, 64, "X"));
+            yield return Case("Name für virtuellen Eingang 128", AddName(GateType.VIn, 128, "X"));
             yield return Case("Name für Port -1", AddName(GateType.DOut, -1, "X"));
             yield return Case("Port mit zwei Namen", AddName(GateType.DIn, 7, "X"));
             yield return Case("Name mit 33 Byte", AddName(GateType.DOut, 5, new string('a', 31) + "ä"));
@@ -251,6 +251,24 @@ namespace SmaHo_C_IDE.Tests
             Assert.ThrowsExactly<InvalidDataException>(() => editor.LoadProject(damaged), name);
 
             Assert.AreEqual(before, Text(editor), name);
+        }
+
+        /// <summary>Höchste IDs der Firmware ab 2.2, bewusst als Zahlen.</summary>
+        [TestMethod]
+        [DataRow(GateType.And, 999)]
+        [DataRow(GateType.DelayOn, 44)]
+        [DataRow(GateType.Mds, 29)]
+        [DataRow(GateType.VIn, 127)]
+        [DataRow(GateType.VOut, 127)]
+        public void Hoechste_ID_bleibt_beim_Speichern_und_Laden_erhalten(GateType type, int id)
+        {
+            var project = ProjectDocument.CreateEmpty();
+            project.Pages[0].Gates.Add(new GateDocument { Key = 0, Type = type, Id = id });
+            var editor = CreateEditor();
+
+            editor.LoadProject(ProjectSerializer.Deserialize(ProjectSerializer.Serialize(project)));
+
+            Assert.AreEqual(id, editor.ExportProject().Pages[0].Gates.Single().Id);
         }
 
         [TestMethod]

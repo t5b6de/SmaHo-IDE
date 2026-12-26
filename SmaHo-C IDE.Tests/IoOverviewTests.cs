@@ -58,9 +58,9 @@ namespace SmaHo_C_IDE.Tests
             var overview = _editor.CreateIoOverview();
 
             CollectionAssert.AreEqual(
-                new[] { "Physische Eingänge 256", "Physische Ausgänge 256", "Virtuelle Eingänge 64", "Virtuelle Ausgänge 64" },
+                new[] { "Physische Eingänge 256", "Physische Ausgänge 256", "Virtuelle Eingänge 128", "Virtuelle Ausgänge 128" },
                 overview.View.Groups.Cast<CollectionViewGroup>().Select(g => $"{((IoOverviewGroup)g.Name).Title} {g.ItemCount}").ToArray());
-            Assert.AreEqual("640 von 640 Ports", overview.CountText);
+            Assert.AreEqual("768 von 768 Ports", overview.CountText);
 
             Assert.AreEqual("Taster Flur", Row(overview, "I3").Name);
             Assert.AreEqual("11 / 32", Row(overview, "I3").BytesText);
@@ -69,7 +69,7 @@ namespace SmaHo_C_IDE.Tests
             Assert.AreEqual("2: Bad", Row(overview, "VQ2").PageText);
             Assert.AreEqual("Reserve", Row(overview, "I9").Name);
             Assert.AreEqual("", Row(overview, "I9").PageText);
-            Assert.AreEqual("", Row(overview, "VI63").Name);
+            Assert.AreEqual("", Row(overview, "VI127").Name);
         }
 
         [TestMethod]
@@ -147,8 +147,10 @@ namespace SmaHo_C_IDE.Tests
         [DataRow(true, "", "I3 I9 Q0 VQ2")]
         [DataRow(true, "flur", "I3")]
         [DataRow(false, "RESERVE", "I9")]
-        [DataRow(false, "vq1", "VQ1 VQ10 VQ11 VQ12 VQ13 VQ14 VQ15 VQ16 VQ17 VQ18 VQ19")]
-        [DataRow(false, " 63 ", "I63 Q63 VI63 VQ63")]
+        [DataRow(false, "vq1", "VQ1 VQ10 VQ11 VQ12 VQ13 VQ14 VQ15 VQ16 VQ17 VQ18 VQ19 "
+            + "VQ100 VQ101 VQ102 VQ103 VQ104 VQ105 VQ106 VQ107 VQ108 VQ109 VQ110 VQ111 VQ112 VQ113 "
+            + "VQ114 VQ115 VQ116 VQ117 VQ118 VQ119 VQ120 VQ121 VQ122 VQ123 VQ124 VQ125 VQ126 VQ127")]
+        [DataRow(false, " 127 ", "I127 Q127 VI127 VQ127")]
         [DataRow(false, "gibt es nicht", "")]
         public void Filter_und_Suche(bool onlyUsed, string search, string? expected)
         {
@@ -157,7 +159,7 @@ namespace SmaHo_C_IDE.Tests
             overview.SearchText = search;
 
             if (expected == null)
-                Assert.AreEqual("640 von 640 Ports", overview.CountText);
+                Assert.AreEqual("768 von 768 Ports", overview.CountText);
             else
                 Assert.AreEqual(expected, Visible(overview));
         }
@@ -229,7 +231,7 @@ namespace SmaHo_C_IDE.Tests
 
             overview.OnlyUsed = true;
             Assert.IsFalse(overview.Groups[1].IsExpanded);
-            Assert.AreEqual("4 von 640 Ports", overview.CountText, "Zuklappen ist kein Filter");
+            Assert.AreEqual("4 von 768 Ports", overview.CountText, "Zuklappen ist kein Filter");
 
             overview.SearchText = "Q0";
             Assert.IsTrue(overview.Groups[1].IsExpanded);
@@ -265,12 +267,12 @@ namespace SmaHo_C_IDE.Tests
                 }
 
                 Press(Key.Enter);
-                Assert.AreEqual("VQ63", ((IoOverviewRow)Focused().DataContext).PortLabel);
+                Assert.AreEqual("VQ127", ((IoOverviewRow)Focused().DataContext).PortLabel);
                 Press(Key.Up);
-                Assert.AreEqual("VQ62", ((IoOverviewRow)Focused().DataContext).PortLabel);
+                Assert.AreEqual("VQ126", ((IoOverviewRow)Focused().DataContext).PortLabel);
 
                 WaitForIdle();
-                Assert.IsLessThan(150, CountRows(dialog.PortList));
+                Assert.IsLessThan(MaxCreatedRows, CountRows(dialog.PortList));
 
                 // Zugeklappte Gruppen werden in beide Richtungen übersprungen
                 overview.Groups[0].IsExpanded = false;
@@ -285,7 +287,7 @@ namespace SmaHo_C_IDE.Tests
                 Assert.AreEqual("Q255", ((IoOverviewRow)Focused().DataContext).PortLabel);
 
                 WaitForIdle();
-                Assert.IsLessThan(150, CountRows(dialog.PortList));
+                Assert.IsLessThan(MaxCreatedRows, CountRows(dialog.PortList));
                 overview.Groups[0].IsExpanded = true;
                 overview.Groups[2].IsExpanded = true;
 
@@ -302,13 +304,19 @@ namespace SmaHo_C_IDE.Tests
                 Assert.IsTrue(dialog.IsVisible);
 
                 WaitForIdle();
-                Assert.IsLessThan(150, CountRows(dialog.PortList));
+                Assert.IsLessThan(MaxCreatedRows, CountRows(dialog.PortList));
             }
             finally
             {
                 dialog.Close();
             }
         }
+
+        /// <summary>
+        /// WPF räumt nur von Zeit zu Zeit auf, bis dahin sammeln sich unabhängig von der Länge der Tabelle rund 200 Zeilen an.
+        /// Ohne Virtualisierung wären es alle 768, mit zwei zugeklappten Gruppen 384.
+        /// </summary>
+        private const int MaxCreatedRows = 300;
 
         private static int CountRows(DependencyObject parent)
         {

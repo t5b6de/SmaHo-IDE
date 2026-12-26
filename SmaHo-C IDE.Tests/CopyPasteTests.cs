@@ -417,13 +417,13 @@ namespace SmaHo_C_IDE.Tests
         [TestMethod]
         public void Reichen_die_Plaetze_nicht_wird_nichts_eingefuegt()
         {
-            var gates = Enumerable.Range(0, 28).Select(i => Gate(i, GateType.DelayOn, i))
-                .Concat(Enumerable.Range(0, 19).Select(i => Gate(28 + i, GateType.Mds, i)))
-                .Append(Gate(47, GateType.And, 0)).ToArray();
+            var gates = Enumerable.Range(0, 43).Select(i => Gate(i, GateType.DelayOn, i))
+                .Concat(Enumerable.Range(0, 29).Select(i => Gate(43 + i, GateType.Mds, i)))
+                .Append(Gate(72, GateType.And, 0)).ToArray();
             _editor.LoadProject(Project(gates));
             string before = Text;
 
-            Copy(0, 1, 2, 28, 29, 47);
+            Copy(0, 1, 2, 43, 44, 72);
             PasteAt(0, 0);
 
             Assert.AreEqual(before, Text);
@@ -434,19 +434,19 @@ namespace SmaHo_C_IDE.Tests
             Assert.IsFalse(_editor.StatusText.Contains("Standardgatter"));
 
             // Genau passend geht; die abgelehnten Versuche haben keine IDs verbraucht
-            Copy(0, 1, 28);
+            Copy(0, 1, 43);
             PasteAt(0, 0);
-            Assert.AreEqual(51, _editor.CurrentPage.GateCount);
+            Assert.AreEqual(76, _editor.CurrentPage.GateCount);
         }
 
         [TestMethod]
         public void Voller_Pool_laesst_sich_ausschneiden_und_wieder_einfuegen()
         {
-            _editor.LoadProject(Project(Enumerable.Range(0, 30).Select(i => Gate(i, GateType.DelayOn, i)).ToArray()));
+            _editor.LoadProject(Project(Enumerable.Range(0, 45).Select(i => Gate(i, GateType.DelayOn, i)).ToArray()));
             _editor.SelectAll();
             _editor.Cut();
             PasteAt(0, 0);
-            Assert.AreEqual(30, _editor.CurrentPage.GateCount);
+            Assert.AreEqual(45, _editor.CurrentPage.GateCount);
         }
 
         [TestMethod]
@@ -634,7 +634,7 @@ namespace SmaHo_C_IDE.Tests
             [Fragment("""{ "type": "None", "id": 0 }""")],
             [Fragment("""{ "type": "Mds, SignalTarget", "id": 0 }""")],
             [Fragment("""{ "type": "And" }""")],
-            [Fragment("""{ "type": "And", "id": 250 }""")],
+            [Fragment("""{ "type": "And", "id": 1000 }""")],
             [Fragment("""{ "type": "DIn", "id": -1 }""")],
             [Fragment("""{ "type": "DIn", "id": 3 }, { "key": 1, "type": "DIn", "id": 3 }""")],
             [Fragment("""{ "type": "And", "id": 0 }, { "type": "And", "id": 1 }""")],

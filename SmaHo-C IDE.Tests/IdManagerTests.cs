@@ -11,11 +11,11 @@ namespace SmaHo_C_IDE.Tests
         [TestMethod]
         [DataRow(GateType.DIn, 256)]
         [DataRow(GateType.DOut, 256)]
-        [DataRow(GateType.VIn, 64)]
-        [DataRow(GateType.VOut, 64)]
-        [DataRow(GateType.Xor, 250)]
-        [DataRow(GateType.DelayPulse, 30)]
-        [DataRow(GateType.Mds, 20)]
+        [DataRow(GateType.VIn, 128)]
+        [DataRow(GateType.VOut, 128)]
+        [DataRow(GateType.Xor, 1000)]
+        [DataRow(GateType.DelayPulse, 45)]
+        [DataRow(GateType.Mds, 30)]
         public void Pool_hat_die_Groesse_des_Controllers(GateType type, int count)
         {
             var ids = new IdManager();

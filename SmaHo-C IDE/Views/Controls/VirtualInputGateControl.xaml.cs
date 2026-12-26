@@ -3,7 +3,7 @@
 namespace SmaHo_C_IDE.Views.Controls
 {
     /// <summary>
-    /// Interaktionslogik für VirtualInputGateControl.xaml (virtueller Eingang 0–63, vom Host per VINP_SET gesetzt).
+    /// Interaktionslogik für VirtualInputGateControl.xaml (virtueller Eingang 0–127, vom Host per VINP_SET gesetzt).
     /// </summary>
     public partial class VirtualInputGateControl : LogicGateBaseControl
     {

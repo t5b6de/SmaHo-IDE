@@ -3,7 +3,7 @@ using SmaHo_C_IDE.Models;
 namespace SmaHo_C_IDE.Compiler
 {
     /// <summary>
-    /// Speicherkarte und ID-Schema des Controllers ab Firmware 2.1 (<c>eeprom-speicherlayout.md</c>, §3 bis §5).
+    /// Speicherkarte und ID-Schema des Controllers ab Firmware 2.2 (<c>eeprom-speicherlayout.md</c>, §3 bis §5).
     /// </summary>
     public static class EepromLayout
     {
@@ -19,7 +19,7 @@ namespace SmaHo_C_IDE.Compiler
         public const ushort NotConnected = 0xFFFF;
 
         /// <summary><c>GATE_COUNT_LIST</c></summary>
-        public const int ListCount = 30;
+        public const int ListCount = 45;
 
         /// <summary><c>GATE_LIST_ENTRIES</c></summary>
         public const int ListEntries = 16;
@@ -30,6 +30,8 @@ namespace SmaHo_C_IDE.Compiler
         private const int MdsSize = 6;
         private const int ListSize = 1 + (2 * ListEntries);
 
+        private const int VirtualInputNameBase = 0xA000;
+        private const int VirtualOutputNameBase = 0xB000;
         private const int InputNameBase = 0xC000;
         private const int OutputNameBase = 0xE000;
 
@@ -67,12 +69,13 @@ namespace SmaHo_C_IDE.Compiler
 
         public static int GetListAddress(int list) => ListBase + (ListSize * list);
 
-        /// <summary>Adresse des Namens; null bei virtuellen Ports, für die es keinen Namensbereich gibt.</summary>
-        public static int? GetNameAddress(GateType type, int id) => type switch
+        /// <summary>Adresse des Namens eines Ein-/Ausgangs.</summary>
+        public static int GetNameAddress(GateType type, int id) => (IoPort.MaxNameBytes * id) + type switch
         {
-            GateType.DIn => InputNameBase + (IoPort.MaxNameBytes * id),
-            GateType.DOut => OutputNameBase + (IoPort.MaxNameBytes * id),
-            GateType.VIn or GateType.VOut => null,
+            GateType.DIn => InputNameBase,
+            GateType.DOut => OutputNameBase,
+            GateType.VIn => VirtualInputNameBase,
+            GateType.VOut => VirtualOutputNameBase,
             _ => throw new ArgumentException($"{type} ist kein Ein-/Ausgang.", nameof(type))
         };
 

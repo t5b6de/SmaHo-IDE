@@ -48,7 +48,7 @@
   - If disconnected into 2+ components, splits cleanly into separate `MultiPolylineConnector` nets (updating driven/undriven styles automatically).
 - **Cycle Detection & Logical Edges (`RebuildOwnership`, `LogicalConnections`, `UpdateFeedback`)**:
   - Derives `GateConnectionModel` entries (`DriverPin -> InputPin`) for all driven nets.
-  - `Application/GateGraph.cs` holds the directed gate graph of the **whole project** (all nets plus source -> target of each cross-page signal) and runs a BFS (`ClosesCycle`) to detect feedback loops (e.g., `NOT` self-oscillation or multi-gate cycles). Feedback is **allowed with warning** (amber wire style + status bar warning).
+  - `Application/GateGraph.cs` holds the directed gate graph of the **whole project** (all nets plus source -> target of each cross-page signal) and detects feedback loops (`ClosesCycle`, a BFS, for a planned connection; `IsInCycle`, one pass for the whole graph, for existing nets) (e.g., `NOT` self-oscillation or multi-gate cycles). Feedback is **allowed with warning** (amber wire style + status bar warning).
   - `SchematicEditor` calls `UpdateFeedback` for all pages after every change, because a loop can run through several pages. Naming a flag can close a loop without a new wire; the settings handler then shows the warning.
   - Gates with `Model.IsSequential` (RS-/T-FF, `Delay*`, MDS) break the cycle: nets driven by them are never flagged and the BFS does not continue through them. Only purely combinational loops are reported.
   - The warning is a drawing aid, not an approval: the firmware is event-driven, and a loop that toggles on every pass blocks its logic permanently. The compiler must reject flagged nets (`../SmahoC-Firmware/docs/eeprom-speicherlayout.md` §6).

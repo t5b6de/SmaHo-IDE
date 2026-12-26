@@ -3,7 +3,7 @@
 namespace SmaHo_C_IDE.Views.Controls
 {
     /// <summary>
-    /// Interaktionslogik für VirtualOutputGateControl.xaml (virtueller Ausgang 0–63, meldet VOUT_CHG an den Host).
+    /// Interaktionslogik für VirtualOutputGateControl.xaml (virtueller Ausgang 0–127, meldet VOUT_CHG an den Host).
     /// </summary>
     public partial class VirtualOutputGateControl : LogicGateBaseControl
     {

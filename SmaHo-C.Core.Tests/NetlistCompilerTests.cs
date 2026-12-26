@@ -128,13 +128,13 @@ namespace SmaHo_C_IDE.Core.Tests
         [TestMethod]
         [DataRow(GateType.And, null)]
         [DataRow(GateType.And, -1)]
-        [DataRow(GateType.TFlipFlop, 250)]
-        [DataRow(GateType.DelayOn, 30)]
-        [DataRow(GateType.Mds, 20)]
+        [DataRow(GateType.TFlipFlop, 1000)]
+        [DataRow(GateType.DelayOn, 45)]
+        [DataRow(GateType.Mds, 30)]
         [DataRow(GateType.DIn, 256)]
         [DataRow(GateType.DOut, 256)]
-        [DataRow(GateType.VIn, 64)]
-        [DataRow(GateType.VOut, 64)]
+        [DataRow(GateType.VIn, 128)]
+        [DataRow(GateType.VOut, 128)]
         [DataRow(GateType.SignalSource, 0)]
         public void Fehler_ungueltige_ID(GateType type, int? id)
         {
@@ -145,11 +145,11 @@ namespace SmaHo_C_IDE.Core.Tests
         }
 
         [TestMethod]
-        [DataRow(GateType.And, 249)]
-        [DataRow(GateType.DelayOn, 29)]
-        [DataRow(GateType.Mds, 19)]
+        [DataRow(GateType.And, 999)]
+        [DataRow(GateType.DelayOn, 44)]
+        [DataRow(GateType.Mds, 29)]
         [DataRow(GateType.DIn, 255)]
-        [DataRow(GateType.VOut, 63)]
+        [DataRow(GateType.VOut, 127)]
         public void Hoechste_ID_ist_zulaessig(GateType type, int id)
         {
             _page.Add(type, id);

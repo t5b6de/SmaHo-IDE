@@ -28,13 +28,13 @@ namespace SmaHo_C_IDE.Core.Tests
             Assert.IsEmpty(result.Messages);
             AssertImage(result.Image!,
                 (0x0000, "00 00"),
-                (0x0002, "E8 03"),
+                (0x0002, "A0 0F"),
                 (0x0004, "04 00"),
                 (0x0006, "05 00"),
-                (0x0280, "B0 04 07"),
-                (0x0283, "02 FC 00"),
-                (0x056E, "01 FC 08 07 00 00 06"),
-                (0x06B8, "02 00 FC 00 F8"));
+                (0x0300, "CC 10 07"),
+                (0x0303, "02 FC 00"),
+                (0x0EB8, "01 FC 08 07 00 00 06"),
+                (0x10A7, "02 00 FC 00 F8"));
         }
 
         [TestMethod]
@@ -48,23 +48,23 @@ namespace SmaHo_C_IDE.Core.Tests
         public void Letzte_Eintraege_aller_Bereiche()
         {
             var input = _page.Add(GateType.DIn, 255);
-            var virtualInput = _page.Add(GateType.VIn, 63);
-            var xor = _page.Add(GateType.Xor, 249);
-            var delay = _page.Add(GateType.DelayTriggerPulse, 29, 54000, 258);
-            var mds = _page.Add(GateType.Mds, 19);
+            var virtualInput = _page.Add(GateType.VIn, 127);
+            var xor = _page.Add(GateType.Xor, 999);
+            var delay = _page.Add(GateType.DelayTriggerPulse, 44, 54000, 258);
+            var mds = _page.Add(GateType.Mds, 29);
             _page.Wire(input.Out(), xor.In(1));
             _page.Wire(virtualInput.Out(), delay.In(1));
             _page.Wire(xor.Out(), mds.In(2));
-            _page.Wire(delay.Out(), _page.Add(GateType.VOut, 63).In());
+            _page.Wire(delay.Out(), _page.Add(GateType.VOut, 127).In());
             _page.Wire(mds.Out(0), _page.Add(GateType.DOut, 255).In());
             _page.Wire(mds.Out(2), _page.Add(GateType.DOut, 254).In());
 
             AssertImage(CompileImage(),
-                (0x01FE, "E5 03"),
-                (0x027E, "5D 04"),
-                (0x056B, "AE 04 05"),
-                (0x0639, "3F F8 F0 D2 02 01 05"),
-                (0x06B2, "FF FC FF FF FE FC"));
+                (0x01FE, "9D 0F"),
+                (0x02FE, "51 10"),
+                (0x0EB5, "CA 10 05"),
+                (0x0FEC, "7F F8 F0 D2 02 01 05"),
+                (0x10A1, "FF FC FF FF FE FC"));
         }
 
         [TestMethod]
@@ -80,7 +80,7 @@ namespace SmaHo_C_IDE.Core.Tests
         {
             _page.Add(type, 0);
 
-            AssertImage(CompileImage(), (0x0280, $"FF FF {code:X2}"));
+            AssertImage(CompileImage(), (0x0300, $"FF FF {code:X2}"));
         }
 
         [TestMethod]
@@ -95,7 +95,7 @@ namespace SmaHo_C_IDE.Core.Tests
         {
             _page.Add(type, 0, 5, 7);
 
-            AssertImage(CompileImage(), (0x056E, "FF FF " + settings));
+            AssertImage(CompileImage(), (0x0EB8, "FF FF " + settings));
         }
 
         [TestMethod]
@@ -103,7 +103,7 @@ namespace SmaHo_C_IDE.Core.Tests
         {
             FanOut(_page.Add(GateType.DIn, 0), 16);
 
-            AssertImage(CompileImage(), (0x0000, "B0 04"), (0x06B8, "10 " + Outputs(0, 16)));
+            AssertImage(CompileImage(), (0x0000, "CC 10"), (0x10A7, "10 " + Outputs(0, 16)));
         }
 
         [TestMethod]
@@ -112,9 +112,9 @@ namespace SmaHo_C_IDE.Core.Tests
             FanOut(_page.Add(GateType.DIn, 0), 17);
 
             AssertImage(CompileImage(),
-                (0x0000, "B0 04"),
-                (0x06B8, "10 " + Outputs(0, 15) + " B4 04"),
-                (0x06D9, "02 " + Outputs(15, 2)));
+                (0x0000, "CC 10"),
+                (0x10A7, "10 " + Outputs(0, 15) + " D0 10"),
+                (0x10C8, "02 " + Outputs(15, 2)));
         }
 
         [TestMethod]
@@ -129,20 +129,20 @@ namespace SmaHo_C_IDE.Core.Tests
 
             byte[] image = CompileImage();
 
-            Assert.AreEqual(expectedLists, Enumerable.Range(0, 30).Count(l => image[0x06B8 + (33 * l)] != 0xFF));
+            Assert.AreEqual(expectedLists, Enumerable.Range(0, 45).Count(l => image[0x10A7 + (33 * l)] != 0xFF));
             var reached = new List<int>();
             Follow(BitConverter.ToUInt16(image, 0));
             CollectionAssert.AreEqual(Enumerable.Range(0xFC00, sinks).ToList(), reached);
 
             void Follow(int id)
             {
-                if (id is < 0x04B0 or > 0x0527)
+                if (id is < 0x10CC or > 0x117F)
                 {
                     reached.Add(id);
                     return;
                 }
 
-                int address = 0x06B8 + (33 * ((id - 0x04B0) / 4));
+                int address = 0x10A7 + (33 * ((id - 0x10CC) / 4));
                 Assert.IsTrue(image[address] is >= 1 and <= 16);
                 for (int i = 0; i < image[address]; i++)
                     Follow(BitConverter.ToUInt16(image, address + 1 + (2 * i)));
@@ -150,36 +150,36 @@ namespace SmaHo_C_IDE.Core.Tests
         }
 
         [TestMethod]
-        public void Alle_30_Listen_sind_nutzbar()
+        public void Alle_45_Listen_sind_nutzbar()
         {
-            for (int i = 0; i < 30; i++)
+            for (int i = 0; i < 45; i++)
                 Branch(i);
 
             byte[] image = CompileImage();
 
-            // Letzte Liste endet mit dem Konfigurationsbereich bei 0x0A95
-            Assert.AreEqual("24 05", Hex(image, 2 * 29, 2));
-            Assert.AreEqual("02 3A FC 3B FC", Hex(image, 0x0A75, 5));
-            Assert.AreEqual(0xFF, image[0x0A96]);
+            // Letzte Liste endet mit dem Konfigurationsbereich bei 0x1673
+            Assert.AreEqual("7C 11", Hex(image, 0x0058, 2));
+            Assert.AreEqual("02 58 FC 59 FC", Hex(image, 0x1653, 5));
+            Assert.AreEqual(0xFF, image[0x1674]);
         }
 
         [TestMethod]
         public void Fehler_zu_viele_Listen()
         {
-            var sources = Enumerable.Range(0, 31).Select(Branch).ToList();
+            var sources = Enumerable.Range(0, 46).Select(Branch).ToList();
 
             var message = AssertOnlyMessage(MessageCode.TooManyLists, MessageSeverity.Error);
 
-            StringAssert.Contains(message.Text, "31");
+            StringAssert.Contains(message.Text, "46");
             CollectionAssert.AreEquivalent(sources.Select(s => new MessageLocation(0, s.Key)).ToArray(), message.Locations.ToArray());
         }
 
-        /// <summary>25 Senken brauchen eine zweite Liste, deren Verweis das 26. Ereignis ist.</summary>
+        /// <summary>95 Senken brauchen sieben Listen, die sechs Verweise dazwischen ergeben zusammen 101 Ereignisse.</summary>
         [TestMethod]
         public void Warnung_zu_viele_Ereignisse_auf_einmal()
         {
             var input = _page.Add(GateType.DIn, 0);
-            FanOut(input, 25);
+            FanOut(input, 95);
 
             var message = AssertOnlyMessage(MessageCode.TooManyEvents, MessageSeverity.Warning);
 
@@ -187,25 +187,31 @@ namespace SmaHo_C_IDE.Core.Tests
         }
 
         [TestMethod]
-        public void Keine_Warnung_bei_25_Ereignissen()
+        public void Keine_Warnung_bei_100_Ereignissen()
         {
-            FanOut(_page.Add(GateType.DIn, 0), 24);
+            FanOut(_page.Add(GateType.DIn, 0), 94);
 
             Assert.IsEmpty(EepromCompiler.Compile(_project.Document).Messages);
         }
 
         [TestMethod]
-        public void Namen_physischer_Ports_auch_ohne_platziertes_Gatter()
+        public void Namen_aller_Ports_auch_ohne_platziertes_Gatter()
         {
             string full = new('x', 32);
             AddName(GateType.DIn, 0, " Tür ");
             AddName(GateType.DIn, 255, full);
             AddName(GateType.DOut, 1, "Licht");
             AddName(GateType.DOut, 2, "  ");
-            AddName(GateType.VIn, 0, "virtuell");
-            AddName(GateType.VOut, 0, "virtuell");
+            AddName(GateType.VIn, 0, "App");
+            AddName(GateType.VIn, 127, full);
+            AddName(GateType.VOut, 1, "Büro");
+            AddName(GateType.VOut, 127, full);
 
             AssertImage(CompileImage(),
+                (0xA000, "41 70 70" + string.Concat(Enumerable.Repeat(" 00", 29))),
+                (0xAFE0, string.Join(' ', Enumerable.Repeat("78", 32))),
+                (0xB020, "42 C3 BC 72 6F" + string.Concat(Enumerable.Repeat(" 00", 27))),
+                (0xBFE0, string.Join(' ', Enumerable.Repeat("78", 32))),
                 (0xC000, "54 C3 BC 72" + string.Concat(Enumerable.Repeat(" 00", 28))),
                 (0xDFE0, string.Join(' ', Enumerable.Repeat("78", 32))),
                 (0xE020, "4C 69 63 68 74" + string.Concat(Enumerable.Repeat(" 00", 27))));
@@ -214,6 +220,7 @@ namespace SmaHo_C_IDE.Core.Tests
         [TestMethod]
         [DataRow(GateType.And, 0, "Name")]
         [DataRow(GateType.DIn, 256, "Name")]
+        [DataRow(GateType.VIn, 128, "Name")]
         [DataRow(GateType.VOut, -1, "Name")]
         [DataRow(GateType.DIn, 0, "ääääääääääääääääx")] // 33 Byte
         [DataRow(GateType.DIn, 0, "a\tb")]
@@ -257,19 +264,19 @@ namespace SmaHo_C_IDE.Core.Tests
             _project.AddPage().Add(GateType.Mds, 7);
             _page.AddTarget("Licht"); // Flaggen belegen nichts, das Ziel ohne Quelle macht die Listen unbekannt
 
-            AssertUsage("2/250 1/30 1/20 ?/30 4/256 3/256 0/64 1/64");
+            AssertUsage("2/1000 1/45 1/30 ?/45 4/256 3/256 0/128 1/128");
 
             _page.Page.Gates.RemoveAt(_page.Page.Gates.Count - 1);
-            AssertUsage("2/250 1/30 1/20 1/30 4/256 3/256 0/64 1/64");
+            AssertUsage("2/1000 1/45 1/30 1/45 4/256 3/256 0/128 1/128");
         }
 
         [TestMethod]
         public void Auslastung_nennt_auch_zu_viele_Listen()
         {
-            for (int i = 0; i < 31; i++)
+            for (int i = 0; i < 46; i++)
                 Branch(i);
 
-            AssertUsage("0/250 0/30 0/20 31/30 31/256 62/256 0/64 0/64");
+            AssertUsage("0/1000 0/45 0/30 46/45 46/256 92/256 0/128 0/128");
             Assert.IsTrue(EepromCompiler.Compile(_project.Document).Usage.Single(u => u.IsExceeded).Resource == ControllerResource.Lists);
         }
 
@@ -280,7 +287,7 @@ namespace SmaHo_C_IDE.Core.Tests
             FanOut(_page.Add(GateType.DIn, 0), 17);
             AddName(GateType.DIn, 999, "Name");
 
-            AssertUsage("0/250 0/30 0/20 2/30 1/256 17/256 0/64 0/64");
+            AssertUsage("0/1000 0/45 0/30 2/45 1/256 17/256 0/128 0/128");
         }
 
         [TestMethod]
@@ -290,7 +297,7 @@ namespace SmaHo_C_IDE.Core.Tests
             _page.Add((GateType)999, 0);
             _page.Add(GateType.And, 0);
 
-            AssertUsage("1/250 0/30 0/20 ?/30 0/256 0/256 0/64 0/64");
+            AssertUsage("1/1000 0/45 0/30 ?/45 0/256 0/256 0/128 0/128");
         }
 
         private void AssertUsage(string expected)

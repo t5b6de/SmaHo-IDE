@@ -41,6 +41,6 @@
             <TextBlock Text="Name:" />
         </DockPanel>
         <TextBox x:Name="NameBox" Text="{Binding NameText, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding HasValidPort}" />
-        <TextBlock Text="{Binding NameHint}" Foreground="#555555" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0" />
+        <TextBlock Text="Der Name gehört zum Port, nicht zum Gatter." Foreground="#555555" FontSize="11" TextWrapping="Wrap" Margin="0,8,0,0" />
     </StackPanel>
 </UserControl>

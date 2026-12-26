@@ -905,7 +905,7 @@ namespace SmaHo_C_IDE.Application
             foreach (var net in _nets)
             {
                 net.HasFeedbackCycle = net.DriverPin is { } driver
-                    && projectGraph.ClosesCycle(driver.Gate, net.InputPins.Select(p => p.Gate));
+                    && projectGraph.IsInCycle(driver.Gate, net.InputPins.Select(p => p.Gate));
                 net.UpdateVisualStyle();
             }
 

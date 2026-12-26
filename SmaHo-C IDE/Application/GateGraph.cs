@@ -1,3 +1,4 @@
+using SmaHo_C_IDE.Compiler;
 using SmaHo_C_IDE.ViewModels;
 
 namespace SmaHo_C_IDE.Application
@@ -10,6 +11,9 @@ namespace SmaHo_C_IDE.Application
     {
         private readonly Dictionary<LogicGateBaseViewModel, HashSet<LogicGateBaseViewModel>> _targets = [];
 
+        /// <summary>Nummer der Schleife je beteiligtem Gatter; null, solange nicht ermittelt.</summary>
+        private Dictionary<LogicGateBaseViewModel, int>? _loops;
+
         public void Add(LogicGateBaseViewModel from, LogicGateBaseViewModel to)
         {
             if (!_targets.TryGetValue(from, out var targets))
@@ -19,6 +23,30 @@ namespace SmaHo_C_IDE.Application
             }
 
             targets.Add(to);
+            _loops = null;
+        }
+
+        /// <summary>
+        /// Wie <see cref="ClosesCycle"/>, aber nur für ein bereits eingetragenes Netz. Die Schleifen werden einmal für den
+        /// ganzen Graphen ermittelt; eine eigene Suche je Netz wäre bei vielen Gattern nach jeder Änderung spürbar.
+        /// </summary>
+        public bool IsInCycle(LogicGateBaseViewModel driver, IEnumerable<LogicGateBaseViewModel> inputs)
+        {
+            _loops ??= FindLoops();
+            return _loops.TryGetValue(driver, out int loop)
+                && inputs.Any(input => _loops.TryGetValue(input, out int other) && other == loop);
+        }
+
+        private Dictionary<LogicGateBaseViewModel, int> FindLoops()
+        {
+            var nodes = _targets.Keys.Concat(_targets.Values.SelectMany(t => t)).Where(g => !g.Model.IsSequential).Distinct().ToList();
+            var successors = nodes.ToDictionary(
+                g => g,
+                g => _targets.TryGetValue(g, out var targets) ? targets.Where(t => !t.Model.IsSequential).ToHashSet() : []);
+
+            return LoopFinder.Find(nodes, successors)
+                .SelectMany((loop, index) => loop.Select(gate => (Gate: gate, Index: index)))
+                .ToDictionary(l => l.Gate, l => l.Index);
         }
 
         /// <summary>

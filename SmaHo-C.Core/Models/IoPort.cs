@@ -9,25 +9,16 @@ namespace SmaHo_C_IDE.Models
     /// </summary>
     public static class IoPort
     {
-        /// <summary>
-        /// Platz für einen Namen im EEPROM (UTF-8). Für virtuelle Ports hat die Firmware noch keinen
-        /// Namensbereich, dort gilt vorsorglich dieselbe Grenze.
-        /// </summary>
+        /// <summary>Platz für einen Namen im EEPROM (UTF-8), <c>SHCFG_NAME_LEN</c>.</summary>
         public const int MaxNameBytes = 32;
-
-        /// <summary>Hinweis für den Benutzer zu den Namen virtueller Ports.</summary>
-        public const string VirtualNameHint =
-            "Der Controller kann Namen virtueller Ein-/Ausgänge noch nicht speichern, sie stehen nur in der Projektdatei.";
 
         public static bool IsIoType(GateType type) => type is GateType.DIn or GateType.DOut or GateType.VIn or GateType.VOut;
 
-        public static bool IsVirtual(GateType type) => type is GateType.VIn or GateType.VOut;
-
-        /// <summary>Anzahl der Ports einer Art auf dem Controller.</summary>
+        /// <summary>Anzahl der Ports einer Art auf dem Controller (<c>GATE_CONFIG_IOCOUNT</c>, <c>GATE_CONFIG_VIOCOUNT</c>).</summary>
         public static int GetCount(GateType type) => type switch
         {
             GateType.DIn or GateType.DOut => 256,
-            GateType.VIn or GateType.VOut => 64,
+            GateType.VIn or GateType.VOut => 128,
             _ => throw new ArgumentException($"{type} ist kein Ein-/Ausgang.", nameof(type))
         };
 

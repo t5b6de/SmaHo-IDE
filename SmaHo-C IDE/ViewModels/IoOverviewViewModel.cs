@@ -103,8 +103,6 @@ namespace SmaHo_C_IDE.ViewModels
             }
         }
 
-        public string VirtualNameHint => IoPort.VirtualNameHint;
-
         private bool Matches(IoOverviewRow row)
         {
             if (OnlyUsed && !row.IsPlaced && IoPort.NormalizeName(row.Name) == null)

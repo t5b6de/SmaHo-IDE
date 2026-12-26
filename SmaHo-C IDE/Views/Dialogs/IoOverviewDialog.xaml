@@ -51,11 +51,8 @@
         </DockPanel>
 
         <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-            <TextBlock Foreground="#555555" FontSize="11" TextWrapping="Wrap">
-                <Run Text="Enter oder ↓: nächster Port, Umschalt+Enter oder ↑: vorheriger Port." />
-                <LineBreak />
-                <Run Text="{Binding VirtualNameHint, Mode=OneTime}" />
-            </TextBlock>
+            <TextBlock Text="Enter oder ↓: nächster Port, Umschalt+Enter oder ↑: vorheriger Port."
+                       Foreground="#555555" FontSize="11" TextWrapping="Wrap" />
             <DockPanel Margin="0,12,0,0">
                 <!-- Kein IsDefault: Enter springt in der Tabelle zum nächsten Port -->
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">

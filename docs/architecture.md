@@ -30,7 +30,7 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/`, which lies in the WPF-fr
 - `NetGraphManager.cs`:
   - Page-level net & directed graph coordinator (merges, splits, junction pruning, cycle detection via BFS). See [routing-and-nets.md](routing-and-nets.md).
 - `GateGraph.cs`:
-  - Directed signal flow between gates of **all** pages including signal flags, built on demand by `SchematicEditor.BuildGateGraph`; `ClosesCycle` is the feedback check.
+  - Directed signal flow between gates of **all** pages including signal flags, built on demand by `SchematicEditor.BuildGateGraph`; `ClosesCycle` checks a connection that is only planned, `IsInCycle` one that is already in the graph. The latter finds all loops once per graph (`LoopFinder`), because `UpdateFeedback` asks for every net after every change; a search per net took about 80 ms with 1000 gates.
 - `SegmentDragSession.cs`:
   - One drag of a wire leg, including junctions that slide along with it.
 - `PageSelection.cs`, `InnerWires.cs`, `GateMoveSession.cs`:
@@ -97,11 +97,11 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/`, which lies in the WPF-fr
 ### I/O Ports and Names (`IoPort`, `IoNameTable`, `IoGateModel`, `IoGateViewModel`, `IoPortDirectory`)
 - A port = category (`DIn`, `DOut`, `VIn`, `VOut`) + ID. The port number in the UI is the controller ID, counted from 0 as on the gate (`I0`, `Q0`, `VI0`, `VQ0`, following Siemens LOGO!). `Models/IoPort.cs` holds counts, label prefixes and the name rules.
 - **Names belong to the port, not to the gate**: `SchematicEditor` owns one `IoNameTable` for the project, stored as `ProjectDocument.IoNames` (category + ID + name). Unplaced ports can have names, and a name survives deleting the gate or its page. Names need not be unique.
-- **Limit**: 32 **bytes** in UTF-8 after trimming, no control characters (`IoPort.ValidateName`); same for virtual I/Os, although the firmware cannot store their names yet.
+- **Limit**: 32 **bytes** in UTF-8 after trimming, no control characters (`IoPort.ValidateName`); same for virtual I/Os.
 - `IoPortDirectory` is a snapshot of all placed I/O gates, rebuilt in `SchematicEditor.RefreshStatsAndConnections` like `SignalDirectory`; `IoGateViewModel` reads its name through it.
 - **Dialog** (`IoGateSettingsViewModel`): the name field always shows the name of the entered port; only the name visible on OK is stored. An occupied port shows its page and needs the check box for swapping.
 - **Swap / change port** (`IoPortDirectory.AssignPort`): only the IDs of the gates change, so names stay with the ports, wires and positions with the gates. A free port goes through `GateFactory.MoveToFreePort`, which updates the ID pool.
-- **Overview table** (menu `Bearbeiten > Namen der Ein-/Ausgänge...`, `ViewModels/IoOverviewViewModel.cs`, `Views/Dialogs/IoOverviewDialog`): all 640 ports in four groups with name, bytes and page; edits names only, port numbers are read-only.
+- **Overview table** (menu `Bearbeiten > Namen der Ein-/Ausgänge...`, `ViewModels/IoOverviewViewModel.cs`, `Views/Dialogs/IoOverviewDialog`): all 768 ports in four groups with name, bytes and page; edits names only, port numbers are read-only.
   - Works on a copy: `SchematicEditor.CreateIoOverview()` builds it, `ApplyIoOverview()` writes all changed names (also of rows hidden by the filter) as one undo step without touching any page snapshot. Cancel simply drops the copy.
   - OK is disabled while any name is invalid; the first error is named below the table because its row may be filtered out.
   - The filter ("only used or named", search by name part, port number or start of the port label) runs only when search or filter change, so a row never disappears while its name is typed.
@@ -121,11 +121,11 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/`, which lies in the WPF-fr
 
 ### EEPROM Image (`SmaHo-C.Core/Compiler/EepromCompiler.cs`, `EepromLayout.cs`)
 - Second compiler stage and the entry point for callers: `EepromCompiler.Compile(ProjectDocument)` -> `EepromResult(Image?, Messages, Usage)`. Runs `NetlistCompiler` itself; `Messages` contains those of both stages. `Image` is the whole EEPROM (65536 bytes, unused = `0xFF`), null as soon as there is an error.
-- **`EepromLayout`**: memory map and `gateInputId` scheme for firmware >= 2.1. Start addresses and gate numbers are derived from the pool sizes (`GatePool`, `IoPort`) as in the firmware's `logicgateconfig.h`; the tests contain the documented addresses as plain numbers.
-- **List gates**: a source with 2–16 sinks gets one list, more are chained (15 sinks + reference to the next list). Lists are numbered in netlist order. More than 30 lists is `TooManyLists`, naming all branching sources.
-- **`TooManyEvents`** (warning): a source puts more than `MaxEventsAtOnce` = 25 entries into the firmware queue through its lists, chain references included, so from 25 sinks on. Only direct sinks count, not what the triggered gates send on.
+- **`EepromLayout`**: memory map and `gateInputId` scheme for firmware >= 2.2. Start addresses and gate numbers are derived from the pool sizes (`GatePool`, `IoPort`) as in the firmware's `logicgateconfig.h`; the tests contain the documented addresses as plain numbers.
+- **List gates**: a source with 2–16 sinks gets one list, more are chained (15 sinks + reference to the next list). Lists are numbered in netlist order. More than 45 lists is `TooManyLists`, naming all branching sources.
+- **`TooManyEvents`** (warning): a source puts more than `MaxEventsAtOnce` = 100 entries into the firmware queue (127 usable) through its lists, chain references included, so from 95 sinks on. Only direct sinks count, not what the triggered gates send on.
 - **Gate settings** are written through the models (`FirmwareTypeCode`, `ReadSettings`), so defaults and the unused second time (0) follow the same rules as in the editor.
-- **Names**: UTF-8 padded with `0x00`, also for ports without a gate; unnamed ports stay `0xFF`, names of virtual ports are checked but not written. `IoNameTable.Check` holds the rules for loading and compiling.
+- **Names**: UTF-8 padded with `0x00`, also for ports without a gate; unnamed ports stay `0xFF`. Virtual inputs/outputs have their own areas at `0xA000` / `0xB000`, physical ones at `0xC000` / `0xE000`. `IoNameTable.Check` holds the rules for loading and compiling.
 
 - **`Usage`** (`ResourceUsage`): used/available for every `ControllerResource`, also when there are errors. Gates and ports are counted from the document, lists by the compiler. `Used` of the lists is null as soon as `NetlistCompiler` reports an error (no netlist); with `TooManyLists` or `InvalidIoName` it is known and may exceed `Available`.
 
@@ -172,14 +172,14 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/`, which lies in the WPF-fr
   | `SignalFlagControl` (both flag types, `100x54`) | 1/0, 0/1 | page(s) of the counterpart | signal name |
 - **Gate Symbols (`Views/Symbols/`)**: `GateSymbols.xaml` holds one `Drawing` per `GateType` (key = enum value), loaded once, frozen and shared by all gates; the element `GateSymbol` (`Type`) draws it. Signal flags have no entry, their outline is the symbol.
   - Coordinates are those of the gate control. **Never scale a symbol**, change its coordinates instead: all symbols use only `LinePen` / `DashedPen`, whose thickness is defined once as `LineThickness`. Checked by `GateSymbolTests`.
-  - Delays: trigger on top, output below, dashed = start of the time. The MDS symbol shows the intended behaviour, not firmware 2.1 (roadmap §2).
+  - Delays: trigger on top, output below, dashed = start of the time. The MDS symbol shows the behaviour of firmware 2.2 (`Out` = 1 in ON, 0 in OFF).
 - **I/O names on the gate (`Views/Symbols/IoNameLabel.cs`)**: wraps only between words; if the longest word is too wide, the font shrinks from 10 to 8, then the word ends with "…". The side margin is given up only if that saves a word from being cut (`Drainagepumpe`: 71 units at size 10, 57 at size 8, label width 57).
 - **Models**: `StandardGateModel` (8 types) and `DelayGateModel` (7 types) carry `FirmwareTypeCode`; `DelayGateModel.HasResetInput` / `UsesTime2` describe the reset pin and the second time. `LogicGateBaseModel.IsSequential` marks gates that break feedback cycles; the rule itself is only in the static `IsSequentialType(type)`, which the compiler uses too.
 - **Pin Table (`Models/GatePinLayout.cs`)**: `GatePinLayout.Get(type)` returns the names and number of inputs and outputs of every gate type, in firmware pin order (index of an input = pin number in the EEPROM). WPF-free, meant for the compiler. The controls still declare their anchors themselves; `GatePinLayoutTests` in `SmaHo-C IDE.Tests` compares count, order and pin labels with the table. A new gate type needs an entry there.
 - **Creation (`Helper/GateFactory.cs`)**: `CreateGate(GateType)` reserves an ID and returns `(Model, Control)`; an exhausted pool throws `InvalidOperationException`, shown as an error in the status bar by `SchematicEditor`. `FreeId` releases the ID on deletion. `CreatePreview(GateType)` returns a control with `LogicGateBaseModel.PlaceholderId` and reserves nothing.
 - **Helpers**: `GateTypeInfo.GetDisplayName` (German display names), `TimeFormat` (100-ms units <-> text, accepts comma or dot).
 - **ID Pools (`Helper/IdManager.cs`)**:
-  - One array of used IDs per `Models/GatePool.cs`, which defines the pools and their sizes (inputs/outputs 256, virtual 64, standard gates 250, delays 30, MDS 20).
+  - One array of used IDs per `Models/GatePool.cs`, which defines the pools and their sizes (inputs/outputs 256, virtual 128, standard gates 1000, delays 45, MDS 30).
   - Supports reserving next free (`id < 0`) or specific (`id >= 0`, for project loading).
 
 ### Gate Settings Dialogs (`ViewModels/Settings/`, `Views/Dialogs/`)

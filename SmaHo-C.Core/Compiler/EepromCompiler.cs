@@ -11,16 +11,16 @@ namespace SmaHo_C_IDE.Compiler
     public sealed record EepromResult(byte[]? Image, IReadOnlyList<CompilerMessage> Messages, IReadOnlyList<ResourceUsage> Usage);
 
     /// <summary>
-    /// Zweite Stufe des Compilers: übersetzt ein Projekt in das EEPROM-Abbild für Firmware ab 2.1.
+    /// Zweite Stufe des Compilers: übersetzt ein Projekt in das EEPROM-Abbild für Firmware ab 2.2.
     /// Die Schaltplanprüfung (<see cref="NetlistCompiler"/>) ist darin enthalten.
     /// </summary>
     public sealed class EepromCompiler
     {
         /// <summary>
-        /// Die Prozess-Queue der Firmware fasst 32 Einträge und verwirft weitere stillschweigend.
-        /// Die Doku empfiehlt, ab mehr als etwa 25 Ereignissen auf einmal zu warnen.
+        /// Die Prozess-Queue der Firmware fasst 127 Einträge und verwirft weitere stillschweigend.
+        /// Die Doku empfiehlt, ab mehr als etwa 100 Ereignissen auf einmal zu warnen.
         /// </summary>
-        public const int MaxEventsAtOnce = 25;
+        public const int MaxEventsAtOnce = 100;
 
         private readonly byte[] _image = new byte[EepromLayout.Size];
         private int _usedLists;
@@ -161,10 +161,7 @@ namespace SmaHo_C_IDE.Compiler
 
         private void WriteName(IoNameDocument name)
         {
-            if (EepromLayout.GetNameAddress(name.Type, name.Id) is not int address)
-                return;
-
-            var target = _image.AsSpan(address, IoPort.MaxNameBytes);
+            var target = _image.AsSpan(EepromLayout.GetNameAddress(name.Type, name.Id), IoPort.MaxNameBytes);
             target.Clear();
             Encoding.UTF8.GetBytes(name.Name, target);
         }

@@ -299,7 +299,7 @@ namespace SmaHo_C_IDE.Tests
 
         [TestMethod]
         [DataRow(0, 0, "256")]
-        [DataRow(1, 2, "64")]
+        [DataRow(1, 2, "128")]
         [DataRow(0, 0, "-1")]
         [DataRow(0, 0, "")]
         [DataRow(0, 0, "I4")]
@@ -312,7 +312,7 @@ namespace SmaHo_C_IDE.Tests
         }
 
         [TestMethod]
-        [DataRow(1, 2, "63")]
+        [DataRow(1, 2, "127")]
         [DataRow(0, 0, "255")]
         public void Hoechste_Portnummer_ist_zulaessig(int page, int index, string port)
         {
