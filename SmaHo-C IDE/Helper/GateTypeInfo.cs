@@ -48,8 +48,8 @@ namespace SmaHo_C_IDE.Helper
             GateType.Xor => "XOR (=1)",
             GateType.Not => "NOT (1, negiert)",
             GateType.Mds => "Modus-Schalter (MDS, Hand/Auto)",
-            GateType.SignalSource => "Signal-Ausgang (Signal für andere Seiten bereitstellen)",
-            GateType.SignalTarget => "Signal-Eingang (Signal einer anderen Seite abgreifen)",
+            GateType.SignalSource => "Signal-Ausgang (Signal für andere Zeichnungen bereitstellen)",
+            GateType.SignalTarget => "Signal-Eingang (Signal einer anderen Zeichnung abgreifen)",
             _ => GetDisplayName(type),
         };
 

@@ -226,9 +226,9 @@ namespace SmaHo_C_IDE.Tests
 
             _tabs.SelectedIndex = 2; // "+"
             Assert.AreEqual(4, _tabs.Items.Count);
-            Assert.AreEqual("Neuer Schaltplan 3", _editor.CurrentPage.Title);
-            Assert.AreEqual("Neuer Schaltplan 3", Header(2).Title);
-            AssertSingleStep(before, "Seite hinzugefügt");
+            Assert.AreEqual("Neue Zeichnung 3", _editor.CurrentPage.Title);
+            Assert.AreEqual("Neue Zeichnung 3", Header(2).Title);
+            AssertSingleStep(before, "Zeichnung hinzugefügt");
 
             Assert.AreEqual(3, _tabs.Items.Count);
             Assert.AreSame(((TabItem)_tabs.SelectedItem).Content, Viewport);

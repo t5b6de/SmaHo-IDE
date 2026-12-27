@@ -23,7 +23,7 @@ namespace SmaHo_C_IDE.ViewModels.Settings
         /// <summary>Vorgaben für neue Projekte.</summary>
         public ProjectSettingsViewModel NewProject { get; } = new(settings.NewProject);
 
-        /// <summary>Die bearbeiteten Einstellungen; was der Dialog nicht anbietet (Gatter-Leiste), bleibt unverändert.</summary>
+        /// <summary>Die bearbeiteten Einstellungen; was der Dialog nicht anbietet (Gatter-Leiste, Druckoptionen), bleibt unverändert.</summary>
         public AppSettings ToSettings() => settings with
         {
             GridDisplay = new GridDisplaySettings { IsVisible = IsGridVisible, Style = GridStyle },

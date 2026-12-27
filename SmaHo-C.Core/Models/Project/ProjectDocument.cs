@@ -32,7 +32,7 @@
         };
 
         /// <summary>Name einer neuen Seite. Namen müssen nicht eindeutig sein und taugen daher nicht als Verweis.</summary>
-        public static string GetNewPageTitle(int existingPageCount) => $"Neuer Schaltplan {existingPageCount + 1}";
+        public static string GetNewPageTitle(int existingPageCount) => $"Neue Zeichnung {existingPageCount + 1}";
     }
 
     /// <summary>

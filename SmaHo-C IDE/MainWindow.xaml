@@ -26,8 +26,8 @@
                 <MenuItem Header="Projekt speichern" InputGestureText="Strg+S" Click="SaveProject_Click" />
                 <MenuItem Header="Projekt speichern unter..." InputGestureText="Strg+Umschalt+S" Click="SaveProjectAs_Click" />
                 <Separator/>
-                <MenuItem Header="Drucken" />
-                <MenuItem Header="Exportieren (PDF)" />
+                <MenuItem x:Name="PrintMenuItem" Header="Drucken..." InputGestureText="Strg+P" Click="Print_Click" />
+                <MenuItem x:Name="ExportPdfMenuItem" Header="Exportieren (PDF)..." Click="ExportPdf_Click" />
                 <Separator/>
                 <MenuItem x:Name="ExitMenuItem" Header="_Beenden" InputGestureText="Alt+F4" Click="Exit_Click" />
             </MenuItem>
@@ -42,7 +42,7 @@
                 <Separator/>
                 <MenuItem Header="_Namen der Ein-/Ausgänge..." Click="IoOverview_Click" />
                 <Separator/>
-                <MenuItem Header="Arbeitsfläche/Seite hinzufügen" />
+                <MenuItem Header="Zeichnung hinzufügen" />
             </MenuItem>
 
             <MenuItem Header="_Ansicht">
@@ -78,7 +78,7 @@
             <StatusBarItem DockPanel.Dock="Right">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="{Binding PageStatsText}" Foreground="#555555" Margin="0,0,6,0"
-                               ToolTip="Zahlen der aktuellen Seite. Offene Signale: Signal-Eingänge ohne Quelle im gesamten Projekt" />
+                               ToolTip="Zahlen der aktuellen Zeichnung. Offene Signale: Signal-Eingänge ohne Quelle im gesamten Projekt" />
                     <TextBlock Text="{Binding GridText}" Foreground="#555555" Margin="6,0"
                                ToolTip="Umstellen über Menü Ansicht &gt; Raster" />
                     <TextBlock Text="{Binding ZoomText}" Foreground="#555555" Margin="6,0" MinWidth="75"

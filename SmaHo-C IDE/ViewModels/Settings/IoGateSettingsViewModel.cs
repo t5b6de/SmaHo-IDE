@@ -92,7 +92,7 @@ namespace SmaHo_C_IDE.ViewModels.Settings
         public bool IsOccupied => Occupant != null;
 
         public string OccupiedText => Occupant is { } other
-            ? $"{other.Gate.PortLabel} ist bereits auf Seite {other.PageLabel} belegt."
+            ? $"{other.Gate.PortLabel} ist bereits in Zeichnung {other.PageLabel} belegt."
             : string.Empty;
 
         public string SwapText => Occupant is { } other

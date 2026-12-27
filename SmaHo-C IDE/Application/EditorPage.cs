@@ -698,7 +698,7 @@ namespace SmaHo_C_IDE.Application
         public void Rename(string title)
         {
             Title = title;
-            ChangeCompleted?.Invoke("Seite umbenannt");
+            ChangeCompleted?.Invoke("Zeichnung umbenannt");
         }
 
         /// <summary>Beschreibt die Seite für das Projektmodell.</summary>
@@ -1506,8 +1506,8 @@ namespace SmaHo_C_IDE.Application
                 var signals = orphanedTargets.Select(l => $"\"{l.Flag.SignalName}\"").Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
                 string pages = string.Join(", ", orphanedTargets.Select(l => l.PageLabel).Distinct());
                 message += signals.Count > 1
-                    ? $" Die Signale {string.Join(", ", signals)} haben keine Quelle mehr, betroffen: Seite {pages}."
-                    : $" Das Signal {signals[0]} hat keine Quelle mehr, betroffen: Seite {pages}.";
+                    ? $" Die Signale {string.Join(", ", signals)} haben keine Quelle mehr, betroffen: Zeichnung {pages}."
+                    : $" Das Signal {signals[0]} hat keine Quelle mehr, betroffen: Zeichnung {pages}.";
             }
 
             StatusChanged?.Invoke(message, orphanedTargets.Count > 0 ? StatusSeverity.Warning : StatusSeverity.Info);

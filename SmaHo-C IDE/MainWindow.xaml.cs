@@ -3,6 +3,7 @@ using SmaHo_C_IDE.Application;
 using SmaHo_C_IDE.Helper;
 using SmaHo_C_IDE.Models;
 using SmaHo_C_IDE.Models.Project;
+using SmaHo_C_IDE.Printing;
 using SmaHo_C_IDE.Services;
 using SmaHo_C_IDE.ViewModels;
 using SmaHo_C_IDE.ViewModels.Settings;
@@ -33,6 +34,11 @@ namespace SmaHo_C_IDE
 
         private readonly AppSettingsStore? _settingsStore;
 
+        private readonly IPrintOutput? _printOutput;
+
+        /// <summary>Zeigt den Druckdialog bis zum Schließen. In Tests ersetzbar.</summary>
+        internal Action<PrintViewModel> ShowPrintDialog { get; set; }
+
         /// <summary>Zeigt den Einstellungsdialog. In Tests ersetzbar.</summary>
         internal Func<SettingsDialogViewModel, bool> ShowSettingsDialog { get; set; }
 
@@ -42,17 +48,20 @@ namespace SmaHo_C_IDE
         /// <summary>Stellt eine Ja/Nein-Frage, true = Ja. In Tests ersetzbar.</summary>
         internal Func<string, bool> Confirm { get; set; }
 
-        /// <summary>Fenster mit Standardeinstellungen, das keine Einstellungsdatei liest oder schreibt.</summary>
+        /// <summary>Fenster mit Standardeinstellungen, das keine Einstellungsdatei liest oder schreibt und nicht druckt.</summary>
         public MainWindow()
             : this(null)
         {
         }
 
         /// <param name="settingsStore">Einstellungsdatei des Benutzers; null = nur Standardwerte, nichts speichern.</param>
-        public MainWindow(AppSettingsStore? settingsStore)
+        /// <param name="printOutput">Drucker und PDF-Export; null = nicht möglich.</param>
+        public MainWindow(AppSettingsStore? settingsStore, IPrintOutput? printOutput = null)
         {
             InitializeComponent();
             _settingsStore = settingsStore;
+            _printOutput = printOutput;
+            ShowPrintDialog = print => PrintPreviewDialog.ShowFor(print, this);
             ShowSettingsDialog = settings => SettingsDialog.ShowFor(settings, this);
             RunDragDrop = entry => DragDrop.DoDragDrop(PalettePanel, new DataObject(cGateDragFormat, entry.Name), DragDropEffects.Copy);
             Confirm = question =>
@@ -135,6 +144,37 @@ namespace SmaHo_C_IDE
         // Close löst OnClosing aus und damit die Nachfrage bei ungespeicherten Änderungen
         private void Exit_Click(object sender, RoutedEventArgs e) => Close();
 
+        private void Print_Click(object sender, RoutedEventArgs e) => Print(PrintTarget.Printer);
+
+        private void ExportPdf_Click(object sender, RoutedEventArgs e) => Print(PrintTarget.Pdf);
+
+        private async void Print(PrintTarget target) => await PrintAsync(target);
+
+        /// <summary>Druckt oder exportiert über den gemeinsamen Dialog. Das Projekt bleibt dabei unverändert.</summary>
+        internal async Task PrintAsync(PrintTarget target)
+        {
+            if (_Editor.CreatePrintSource() is not { } source)
+                return;
+
+            var print = new PrintViewModel(source, _Editor.AppSettings.Print, target, _printOutput, DateTime.Now);
+            ShowPrintDialog(print);
+            if (!print.WasStarted)
+                return;
+
+            if (print.Settings != _Editor.AppSettings.Print)
+                SaveUsageSettings(s => s with { Print = print.Settings }, "Die Druckoptionen konnten nicht gespeichert werden");
+
+            // Ein Druckauftrag läuft weiter, auch wenn der Dialog schon geschlossen ist
+            if (!print.Execution.IsCompleted && print.IsForPrinter)
+                _Editor.ShowInfo("Der Druckauftrag wird im Hintergrund übergeben…");
+            await print.Execution;
+
+            if (print.ResultText != null)
+                _Editor.ShowInfo(print.ResultText);
+            else if (print.ErrorText.Length > 0)
+                _Editor.ShowWarning(print.ErrorText);
+        }
+
         private void NewProject()
         {
             if (ConfirmDiscardChanges())
@@ -197,7 +237,7 @@ namespace SmaHo_C_IDE
         {
             if (_Editor.IsLastPage)
             {
-                if (Confirm("Die letzte Seite kann nicht gelöscht werden.\n\nStattdessen ein neues, leeres Projekt erstellen?"))
+                if (Confirm("Die letzte Zeichnung kann nicht gelöscht werden.\n\nStattdessen ein neues, leeres Projekt erstellen?"))
                     NewProject();
                 return;
             }
@@ -208,16 +248,16 @@ namespace SmaHo_C_IDE
             {
                 MessageBox.Show(
                     this,
-                    $"Die Seite \"{label}\" kann nicht gelöscht werden, weil sie über Signale mit anderen Seiten verbunden ist:\n\n" +
+                    $"Die Zeichnung \"{label}\" kann nicht gelöscht werden, weil sie über Signale mit anderen Zeichnungen verbunden ist:\n\n" +
                     $"{string.Join("\n", connections)}\n\n" +
-                    "Bitte zuerst die Signal-Flaggen auf einer der Seiten löschen oder ihnen ein anderes Signal zuweisen.",
+                    "Bitte zuerst die Signal-Flaggen in einer der Zeichnungen löschen oder ihnen ein anderes Signal zuweisen.",
                     "SmaHo IDE",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
                 return;
             }
 
-            if (page.IsEmpty || Confirm($"Die Seite \"{label}\" enthält {page.ContentText}. Seite mit Inhalt löschen?"))
+            if (page.IsEmpty || Confirm($"Die Zeichnung \"{label}\" enthält {page.ContentText}. Zeichnung mit Inhalt löschen?"))
                 _Editor.DeletePage(page);
         }
 
@@ -322,20 +362,26 @@ namespace SmaHo_C_IDE
             if (palette == _Editor.AppSettings.GatePalette)
                 return;
 
-            _Editor.ApplyAppSettings(_Editor.AppSettings with { GatePalette = palette });
+            SaveUsageSettings(s => s with { GatePalette = palette }, "Die Anzeige der Gatter-Leiste konnte nicht gespeichert werden");
+        }
+
+        /// <summary>Übernimmt und speichert Einstellungen, die sich allein durch die Bedienung ändern.</summary>
+        private void SaveUsageSettings(Func<AppSettings, AppSettings> change, string errorMessage)
+        {
+            _Editor.ApplyAppSettings(change(_Editor.AppSettings));
             if (_settingsStore == null)
                 return;
 
-            // Nur die Leiste ändern: Ein anderes Fenster der IDE kann inzwischen übrige Einstellungen gespeichert haben
+            // Nur diesen Teil ändern: Ein anderes Fenster der IDE kann inzwischen übrige Einstellungen gespeichert haben
             var saved = _settingsStore.Load(out bool isDamaged);
             try
             {
-                _settingsStore.Save((isDamaged ? _Editor.AppSettings : saved) with { GatePalette = palette });
+                _settingsStore.Save(change(isDamaged ? _Editor.AppSettings : saved));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // Kein Meldungsfenster, das bei jedem Auf- und Zuklappen erschiene
-                _Editor.ShowWarning($"Die Anzeige der Gatter-Leiste konnte nicht gespeichert werden: {ex.Message}");
+                // Kein Meldungsfenster, das z. B. bei jedem Auf- und Zuklappen der Leiste erschiene
+                _Editor.ShowWarning($"{errorMessage}: {ex.Message}");
             }
         }
 
@@ -354,6 +400,9 @@ namespace SmaHo_C_IDE
                     return true;
                 case (Key.S, ModifierKeys.Control | ModifierKeys.Shift):
                     SaveProjectAs();
+                    return true;
+                case (Key.P, ModifierKeys.Control):
+                    Print(PrintTarget.Printer);
                     return true;
                 case (Key.Z, ModifierKeys.Control):
                     _Editor.Undo();
@@ -390,7 +439,7 @@ namespace SmaHo_C_IDE
             {
                 // Dateibefehle bleiben möglich (sie übernehmen den Namen), Prüfen lässt die Eingabe offen,
                 // alles andere gehört dem Eingabefeld
-                if (e.Key is Key.N or Key.O or Key.S or Key.F7 && HandleShortcut(e.Key))
+                if (e.Key is Key.N or Key.O or Key.S or Key.P or Key.F7 && HandleShortcut(e.Key))
                     e.Handled = true;
                 return;
             }

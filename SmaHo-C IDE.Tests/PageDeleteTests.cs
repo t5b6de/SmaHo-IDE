@@ -77,7 +77,7 @@ namespace SmaHo_C_IDE.Tests
             string after = Text;
             CollectionAssert.AreEqual(new[] { "Flur", "Bad" }, Titles);
             Assert.AreEqual(3, _editor.ExportProject().Pages[1].Gates[0].Id);
-            Assert.AreEqual("Rückgängig: Seite gelöscht", _editor.UndoText);
+            Assert.AreEqual("Rückgängig: Zeichnung gelöscht", _editor.UndoText);
             Assert.IsTrue(_editor.IsModified);
             AssertTabsMatchPages();
 
@@ -160,9 +160,9 @@ namespace SmaHo_C_IDE.Tests
 
             var fromSource = _editor.GetCrossPageConnections(PageAt(0));
             Assert.HasCount(2, fromSource);
-            Assert.AreEqual("Signal \"Licht\": Seite 2: Bad, 3: Bad", fromSource[0]);
-            Assert.AreEqual("Signal \"Rück\": Seite 2: Bad", fromSource[1]);
-            CollectionAssert.AreEqual(new[] { "Signal \"Licht\": Seite 1: Flur" }, _editor.GetCrossPageConnections(PageAt(2)).ToArray());
+            Assert.AreEqual("Signal \"Licht\": Zeichnung 2: Bad, 3: Bad", fromSource[0]);
+            Assert.AreEqual("Signal \"Rück\": Zeichnung 2: Bad", fromSource[1]);
+            CollectionAssert.AreEqual(new[] { "Signal \"Licht\": Zeichnung 1: Flur" }, _editor.GetCrossPageConnections(PageAt(2)).ToArray());
 
             for (int i = 0; i < 3; i++)
                 Assert.ThrowsExactly<InvalidOperationException>(() => Delete(i));

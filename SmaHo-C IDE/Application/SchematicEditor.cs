@@ -3,6 +3,7 @@ using SmaHo_C_IDE.Helper;
 using SmaHo_C_IDE.Models;
 using SmaHo_C_IDE.Models.Project;
 using SmaHo_C_IDE.Models.Routing;
+using SmaHo_C_IDE.Printing;
 using SmaHo_C_IDE.Services;
 using SmaHo_C_IDE.ViewModels;
 using SmaHo_C_IDE.Views.Controls;
@@ -208,7 +209,7 @@ namespace SmaHo_C_IDE.Application
 
             TabDrag = new PageTabDrag(tabControl);
             TabDrag.Started += () =>
-                OnPageStatusChanged("Seite verschieben: Loslassen setzt sie an der Markierung ein, Esc bricht ab.", StatusSeverity.Info);
+                OnPageStatusChanged("Zeichnung verschieben: Loslassen setzt sie an der Markierung ein, Esc bricht ab.", StatusSeverity.Info);
             TabDrag.Discarded += UpdateDefaultModeStatus;
             TabDrag.Dropped += (tab, index) => MovePage(_pages[_tabControl.Items.IndexOf(tab)], index);
 
@@ -278,6 +279,24 @@ namespace SmaHo_C_IDE.Application
             Pages = pages.ToList()
         };
 
+        /// <summary>
+        /// Stand des Projekts zum Drucken und Exportieren. Ändert wie <see cref="CheckSchematic"/> nichts, auch nicht
+        /// Auswahl oder Ausschnitt; nur eine offene Eingabe des Seitennamens wird übernommen.
+        /// </summary>
+        /// <returns>null, solange eine Aktion läuft.</returns>
+        public PrintSource? CreatePrintSource()
+        {
+            _editedHeader?.FinishEdit();
+            if (IsBlockedByOperation())
+                return null;
+
+            return new PrintSource(
+                CreateDocument(_pages.Select(p => p.Describe())),
+                _pages.Select(p => p.DescribeWireOrder()).ToList(),
+                _pages.IndexOf(CurrentPage),
+                ProjectName);
+        }
+
         /// <summary>Ergebnis der letzten Schaltplanprüfung für die Meldungsliste.</summary>
         public SchematicCheckViewModel Check { get; } = new();
 
@@ -333,15 +352,16 @@ namespace SmaHo_C_IDE.Application
                 return;
             }
 
-            string pageText = $"Seite {GetPageLabel(page)}";
-            OnPageStatusChanged(location.GateLabel == null ? $"{pageText}." : $"{location.GateLabel} auf {pageText}.", StatusSeverity.Info);
+            string pageText = $"Zeichnung {GetPageLabel(page)}";
+            OnPageStatusChanged(location.GateLabel == null ? $"{pageText}." : $"{location.GateLabel} in {pageText}.", StatusSeverity.Info);
         }
 
         /// <summary>
         /// Ersetzt den gesamten Schaltplan. Der neue Stand wird zuerst vollständig aufgebaut und erst dann übernommen.
         /// </summary>
+        /// <param name="wireOrders">Alter der Leitungen je Seite; ohne Angabe zählt die Reihenfolge im Dokument.</param>
         /// <exception cref="InvalidDataException">Beschreibung fehlerhaft; das aktuelle Projekt bleibt unverändert.</exception>
-        public void LoadProject(ProjectDocument document)
+        public void LoadProject(ProjectDocument document, IReadOnlyList<string>? wireOrders = null)
         {
             var grid = new DrawingGrid();
             try
@@ -354,7 +374,7 @@ namespace SmaHo_C_IDE.Application
             }
 
             if (document.Pages.Count == 0)
-                throw new InvalidDataException("Das Projekt enthält keine Seiten.");
+                throw new InvalidDataException("Das Projekt enthält keine Zeichnungen.");
 
             var ioNames = new IoNameTable(document.IoNames);
             var gateFactory = new GateFactory(new IdManager());
@@ -364,7 +384,7 @@ namespace SmaHo_C_IDE.Application
             foreach (var pageDocument in document.Pages)
             {
                 var page = CreatePage(_pageCounter++, grid);
-                ImportPage(page, pageDocument, gateFactory, logicGates);
+                ImportPage(page, pageDocument, gateFactory, logicGates, wireOrders?[pages.Count] ?? string.Empty);
                 if (!page.IsEmpty)
                     page.Viewport.ZoomToFitWhenShown();
                 pages.Add(page);
@@ -916,7 +936,7 @@ namespace SmaHo_C_IDE.Application
             tab.Focus();
 
             ActivatePage(page);
-            RecordState("Seite hinzugefügt", [.. _history.Current.Pages, Capture(page)]);
+            RecordState("Zeichnung hinzugefügt", [.. _history.Current.Pages, Capture(page)]);
         }
 
         /// <summary>Die letzte Seite kann nicht gelöscht werden, ein Projekt hat immer mindestens eine.</summary>
@@ -933,7 +953,7 @@ namespace SmaHo_C_IDE.Application
             .SelectMany(flag => flag.Counterparts, (flag, location) => (flag.SignalName, Location: location))
             .Where(c => c.Location.PageId != page.Id)
             .GroupBy(c => c.SignalName!, c => c.Location, SignalFlagModel.NameComparer)
-            .Select(g => $"Signal \"{g.Key}\": Seite {string.Join(", ", g.OrderBy(l => l.PageNumber).Select(l => l.PageLabel).Distinct())}")
+            .Select(g => $"Signal \"{g.Key}\": Zeichnung {string.Join(", ", g.OrderBy(l => l.PageNumber).Select(l => l.PageLabel).Distinct())}")
             .ToList();
 
         /// <summary>Löscht eine Seite samt Inhalt als einen Undo-Schritt und gibt die IDs ihrer Gatter frei.</summary>
@@ -945,18 +965,18 @@ namespace SmaHo_C_IDE.Application
             _currentPage?.ClearTransientVisuals();
 
             if (!_pages.Contains(page))
-                throw new ArgumentException("Die Seite gehört nicht zum Projekt.", nameof(page));
+                throw new ArgumentException("Die Zeichnung gehört nicht zum Projekt.", nameof(page));
             if (IsLastPage)
-                throw new InvalidOperationException("Die letzte Seite kann nicht gelöscht werden.");
+                throw new InvalidOperationException("Die letzte Zeichnung kann nicht gelöscht werden.");
             if (GetCrossPageConnections(page).Count > 0)
-                throw new InvalidOperationException("Die Seite ist über Signale mit anderen Seiten verbunden.");
+                throw new InvalidOperationException("Die Zeichnung ist über Signale mit anderen Zeichnungen verbunden.");
 
             var remaining = _history.Current.Pages.Where(s => s.PageId != page.Id).ToList();
             if (!TryRestoreState(_history.Current with { Pages = remaining }))
                 return;
 
-            RecordState("Seite gelöscht", remaining);
-            OnPageStatusChanged($"Seite \"{page.Title}\" gelöscht.", StatusSeverity.Info);
+            RecordState("Zeichnung gelöscht", remaining);
+            OnPageStatusChanged($"Zeichnung \"{page.Title}\" gelöscht.", StatusSeverity.Info);
         }
 
         /// <summary>
@@ -970,7 +990,7 @@ namespace SmaHo_C_IDE.Application
             ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(newIndex, _pages.Count);
             int oldIndex = _pages.IndexOf(page);
             if (oldIndex < 0)
-                throw new ArgumentException("Die Seite gehört nicht zum Projekt.", nameof(page));
+                throw new ArgumentException("Die Zeichnung gehört nicht zum Projekt.", nameof(page));
             if (newIndex == oldIndex)
                 return;
 
@@ -996,8 +1016,8 @@ namespace SmaHo_C_IDE.Application
                 ActivatePage(page);
 
             var snapshots = _history.Current.Pages.ToDictionary(s => s.PageId);
-            RecordState("Seite verschoben", _pages.Select(p => snapshots[p.Id]).ToList());
-            OnPageStatusChanged($"Seite \"{page.Title}\" an Position {newIndex + 1} verschoben.", StatusSeverity.Info);
+            RecordState("Zeichnung verschoben", _pages.Select(p => snapshots[p.Id]).ToList());
+            OnPageStatusChanged($"Zeichnung \"{page.Title}\" an Position {newIndex + 1} verschoben.", StatusSeverity.Info);
         }
 
         private TabItem CreateTab(EditorPage page)
@@ -1008,10 +1028,10 @@ namespace SmaHo_C_IDE.Application
             header.EditStarted += () =>
             {
                 _editedHeader = header;
-                OnPageStatusChanged("Seite umbenennen: Enter übernimmt den Namen, Esc bricht ab.", StatusSeverity.Info);
+                OnPageStatusChanged("Zeichnung umbenennen: Enter übernimmt den Namen, Esc bricht ab.", StatusSeverity.Info);
             };
             header.EmptyTitleRejected += () =>
-                OnPageStatusChanged("Der Seitenname darf nicht leer sein.", StatusSeverity.Warning);
+                OnPageStatusChanged("Der Name der Zeichnung darf nicht leer sein.", StatusSeverity.Warning);
             TabDrag.Attach(tab, header);
             header.CanMove = offset => IsPageIndex(_tabControl.Items.IndexOf(tab) + offset);
             header.MoveRequested += offset =>
@@ -1102,7 +1122,7 @@ namespace SmaHo_C_IDE.Application
         private void JumpToSignal(SignalLocation location)
         {
             if (TryShow(location.PageId, location.Flag))
-                OnPageStatusChanged($"Signal \"{location.Flag.SignalName}\" auf Seite {location.PageLabel}.", StatusSeverity.Info);
+                OnPageStatusChanged($"Signal \"{location.Flag.SignalName}\" in Zeichnung {location.PageLabel}.", StatusSeverity.Info);
         }
 
         /// <summary>
@@ -1183,6 +1203,9 @@ namespace SmaHo_C_IDE.Application
             if (_currentPage != null)
                 ZoomText = $"Zoom: {_currentPage.Zoom * 100:0} %";
         }
+
+        /// <summary>Zeigt einen Hinweis in der Statusleiste.</summary>
+        public void ShowInfo(string message) => OnPageStatusChanged(message, StatusSeverity.Info);
 
         /// <summary>Zeigt eine Warnung in der Statusleiste.</summary>
         public void ShowWarning(string message) => OnPageStatusChanged(message, StatusSeverity.Warning);

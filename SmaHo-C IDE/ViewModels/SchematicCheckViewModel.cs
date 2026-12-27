@@ -17,7 +17,7 @@ namespace SmaHo_C_IDE.ViewModels
         /// <summary>Bezeichnung wie in den Meldungen des Compilers, z. B. "B12".</summary>
         public string? GateLabel { get; } = Gate == null ? null : GetLabel(Gate.Model);
 
-        public string Text => GateLabel == null ? $"Seite {PageLabel}" : $"{GateLabel} (Seite {PageLabel})";
+        public string Text => GateLabel == null ? $"Zeichnung {PageLabel}" : $"{GateLabel} (Zeichnung {PageLabel})";
 
         private static string GetLabel(LogicGateBaseModel gate)
         {

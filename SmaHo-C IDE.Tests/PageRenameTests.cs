@@ -51,7 +51,7 @@ namespace SmaHo_C_IDE.Tests
             Assert.IsFalse(_editor.IsRenamingPage);
             Assert.AreEqual("Bad_OG", Header(1).Title);
             CollectionAssert.AreEqual(new[] { "Küche", "Bad_OG" }, Titles);
-            Assert.AreEqual("Rückgängig: Seite umbenannt", _editor.UndoText);
+            Assert.AreEqual("Rückgängig: Zeichnung umbenannt", _editor.UndoText);
 
             _editor.Undo();
             Assert.AreEqual("Flur", Header(1).Title);
@@ -160,7 +160,7 @@ namespace SmaHo_C_IDE.Tests
             _editor.NewProject();
 
             Assert.IsFalse(_editor.IsRenamingPage);
-            CollectionAssert.AreEqual(new[] { "Neuer Schaltplan 1" }, Titles);
+            CollectionAssert.AreEqual(new[] { "Neue Zeichnung 1" }, Titles);
             Assert.IsFalse(_editor.CanUndo);
         }
     }

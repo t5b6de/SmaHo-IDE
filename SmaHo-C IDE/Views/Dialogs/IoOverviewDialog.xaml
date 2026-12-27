@@ -156,7 +156,7 @@
                             </DataTemplate>
                         </GridViewColumn.CellTemplate>
                     </GridViewColumn>
-                    <GridViewColumn Header="Seite" Width="170">
+                    <GridViewColumn Header="Zeichnung" Width="170">
                         <GridViewColumn.CellTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding PageText}" ToolTip="{Binding PageText}"

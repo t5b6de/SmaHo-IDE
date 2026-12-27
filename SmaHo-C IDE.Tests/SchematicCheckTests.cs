@@ -179,7 +179,7 @@ namespace SmaHo_C_IDE.Tests
             _editor.CheckSchematic();
 
             CollectionAssert.AreEqual(new[] { Control(1, 1).ViewModel, Control(1, 2).ViewModel }, Loop.Locations.Select(l => l.Gate).ToArray());
-            CollectionAssert.AreEqual(new[] { "B1 (Seite 2: Bad)", "B2 (Seite 2: Bad)" }, Loop.Locations.Select(l => l.Text).ToArray());
+            CollectionAssert.AreEqual(new[] { "B1 (Zeichnung 2: Bad)", "B2 (Zeichnung 2: Bad)" }, Loop.Locations.Select(l => l.Text).ToArray());
             foreach (var message in Check.Messages.Where(m => !m.IsError))
                 StringAssert.StartsWith(message.Text, message.Locations.Single().GateLabel + ":");
         }
@@ -191,22 +191,22 @@ namespace SmaHo_C_IDE.Tests
 
             _editor.JumpToNextLocation(Loop);
             Assert.AreEqual(1, _tabs.SelectedIndex);
-            Assert.AreEqual("B1 auf Seite 2: Bad.", _editor.StatusText);
+            Assert.AreEqual("B1 in Zeichnung 2: Bad.", _editor.StatusText);
             Assert.IsTrue(Control(1, 1).HasAnimatedProperties);
             Assert.IsFalse(Control(1, 2).HasAnimatedProperties);
 
             _editor.JumpToNextLocation(Loop);
-            Assert.AreEqual("B2 auf Seite 2: Bad.", _editor.StatusText);
+            Assert.AreEqual("B2 in Zeichnung 2: Bad.", _editor.StatusText);
             Assert.IsTrue(Control(1, 2).HasAnimatedProperties);
 
             _editor.JumpToNextLocation(Loop);
-            Assert.AreEqual("B1 auf Seite 2: Bad.", _editor.StatusText);
+            Assert.AreEqual("B1 in Zeichnung 2: Bad.", _editor.StatusText);
 
             // Nach einer anderen Meldung beginnt die Reihe von vorn
             _editor.JumpToNextLocation(Check.Messages[1]);
             Assert.AreEqual(0, _tabs.SelectedIndex);
             _editor.JumpToNextLocation(Loop);
-            Assert.AreEqual("B1 auf Seite 2: Bad.", _editor.StatusText);
+            Assert.AreEqual("B1 in Zeichnung 2: Bad.", _editor.StatusText);
             Assert.IsFalse(Check.IsOutdated);
         }
 
@@ -277,7 +277,7 @@ namespace SmaHo_C_IDE.Tests
             AssertNoJump(deleted);
             _editor.JumpToLocation(Loop.Locations[1]);
             Assert.AreEqual(1, _tabs.SelectedIndex);
-            Assert.AreEqual("B2 auf Seite 2: Bad.", _editor.StatusText);
+            Assert.AreEqual("B2 in Zeichnung 2: Bad.", _editor.StatusText);
             Assert.IsTrue(second.HasAnimatedProperties);
         }
 
@@ -309,7 +309,7 @@ namespace SmaHo_C_IDE.Tests
 
             AssertNoJump(onDeletedPage);
             _editor.JumpToLocation(Loop.Locations[0]);
-            Assert.AreEqual("B1 auf Seite 1: Bad.", _editor.StatusText);
+            Assert.AreEqual("B1 in Zeichnung 1: Bad.", _editor.StatusText);
         }
 
         [TestMethod]

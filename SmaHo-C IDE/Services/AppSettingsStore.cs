@@ -33,7 +33,7 @@ namespace SmaHo_C_IDE.Services
             try
             {
                 var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Options);
-                if (settings is { GridDisplay: not null, GatePalette: not null, NewProject: not null })
+                if (settings is { GridDisplay: not null, GatePalette: not null, Print: not null, NewProject: not null })
                 {
                     if (!DrawingGrid.IsValidStep(settings.NewProject.GridStepMillimeters))
                     {
@@ -45,6 +45,12 @@ namespace SmaHo_C_IDE.Services
                     {
                         isDamaged = true;
                         settings = settings with { GatePalette = new GatePaletteSettings() };
+                    }
+
+                    if (!settings.Print.IsValid)
+                    {
+                        isDamaged = true;
+                        settings = settings with { Print = new PrintSettings() };
                     }
 
                     return settings;

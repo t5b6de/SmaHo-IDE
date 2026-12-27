@@ -1,4 +1,5 @@
-﻿using SmaHo_C_IDE.Services;
+﻿using SmaHo_C_IDE.Printing;
+using SmaHo_C_IDE.Services;
 using System.Windows;
 
 namespace SmaHo_C_IDE
@@ -8,11 +9,11 @@ namespace SmaHo_C_IDE
     /// </summary>
     public partial class App : System.Windows.Application
     {
-        // Nur hier kommen die echten Benutzereinstellungen ins Spiel, damit Tests sie nie berühren
+        // Nur hier kommen die echten Benutzereinstellungen und Drucker ins Spiel, damit Tests sie nie berühren
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
-            new MainWindow(new AppSettingsStore(AppSettingsStore.UserFilePath)).Show();
+            new MainWindow(new AppSettingsStore(AppSettingsStore.UserFilePath), new WindowsPrintOutput()).Show();
         }
     }
 

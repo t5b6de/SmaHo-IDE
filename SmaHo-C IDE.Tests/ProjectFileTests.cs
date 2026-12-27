@@ -94,7 +94,7 @@ namespace SmaHo_C_IDE.Tests
             var pages = CreateEditor().ExportProject().Pages;
 
             Assert.HasCount(1, pages);
-            Assert.AreEqual("Neuer Schaltplan 1", pages[0].Title);
+            Assert.AreEqual("Neue Zeichnung 1", pages[0].Title);
         }
 
         [TestMethod]

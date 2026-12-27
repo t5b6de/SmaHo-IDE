@@ -126,7 +126,7 @@ namespace SmaHo_C_IDE.Tests
             AssertTabs(expected, position);
             Assert.AreSame(moved, _tabs.SelectedItem);
             Assert.AreSame(moved, Keyboard.FocusedElement);
-            Assert.AreEqual("Rückgängig: Seite verschoben", _editor.UndoText);
+            Assert.AreEqual("Rückgängig: Zeichnung verschoben", _editor.UndoText);
             string after = Text;
 
             _editor.Undo();
@@ -391,25 +391,25 @@ namespace SmaHo_C_IDE.Tests
             string And7() => _editor.Check.Messages.SelectMany(m => m.Locations).First(l => l.GateLabel == "B7").Text;
             SignalFlagViewModel Flag(int page) => ((SchematicViewport)Tab(page).Content).Canvas.Children
                 .OfType<LogicGateBaseControl>().Select(c => c.ViewModel).OfType<SignalFlagViewModel>().Single();
-            Assert.AreEqual("B7 (Seite 2: B)", And7());
+            Assert.AreEqual("B7 (Zeichnung 2: B)", And7());
 
             _editor.MovePage(PageAt(0), 2);
 
             AssertTabs("B C A", 2);
             Assert.IsTrue(_editor.Check.IsOutdated);
-            Assert.AreEqual("B7 (Seite 1: B)", And7());
+            Assert.AreEqual("B7 (Zeichnung 1: B)", And7());
             Assert.AreEqual("2: C", Flag(2).Counterparts.Single().PageLabel);
             Assert.AreEqual("3: A", Flag(1).Counterparts.Single().PageLabel);
             StringAssert.Contains(_editor.CreateIoOverview().Rows.Single(r => r.Type == GateType.DIn && r.Id == 5).PageText ?? "", "3: A");
 
             _editor.JumpToLocation(_editor.Check.Messages.SelectMany(m => m.Locations).First(l => l.GateLabel == "B7"));
             Assert.AreEqual(0, _tabs.SelectedIndex);
-            Assert.AreEqual("B7 auf Seite 1: B.", _editor.StatusText);
+            Assert.AreEqual("B7 in Zeichnung 1: B.", _editor.StatusText);
 
             _editor.CheckSchematic();
-            Assert.AreEqual("B7 (Seite 1: B)", And7());
+            Assert.AreEqual("B7 (Zeichnung 1: B)", And7());
             _editor.Undo();
-            Assert.AreEqual("B7 (Seite 2: B)", And7());
+            Assert.AreEqual("B7 (Zeichnung 2: B)", And7());
             Assert.AreEqual("3: C", Flag(0).Counterparts.Single().PageLabel);
         }
 

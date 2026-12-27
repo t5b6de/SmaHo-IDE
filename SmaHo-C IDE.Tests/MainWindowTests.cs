@@ -77,7 +77,7 @@ namespace SmaHo_C_IDE.Tests
 
             window.PagesTabControl.SelectedIndex = 0;
             var button = FindChild<Button>(item)!;
-            Assert.AreEqual("B0 (Seite 2: Bad)", button.Content);
+            Assert.AreEqual("B0 (Zeichnung 2: Bad)", button.Content);
 
             button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Assert.AreEqual(1, window.PagesTabControl.SelectedIndex);

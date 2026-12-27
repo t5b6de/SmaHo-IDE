@@ -39,7 +39,7 @@ namespace SmaHo_C_IDE.Compiler
                 if (!gatesByKey.TryAdd(document.Key, gate))
                 {
                     _messages.Error(MessageCode.InvalidReference,
-                        $"{gate.Label}: Der Gatterverweis {document.Key} ist auf der Seite mehrfach vorhanden, Leitungen sind nicht eindeutig zuzuordnen.", gate.Location);
+                        $"{gate.Label}: Der Gatterverweis {document.Key} ist in der Zeichnung mehrfach vorhanden, Leitungen sind nicht eindeutig zuzuordnen.", gate.Location);
                     gate.HasUncertainWiring = true;
                     gatesByKey[document.Key].HasUncertainWiring = true;
                 }

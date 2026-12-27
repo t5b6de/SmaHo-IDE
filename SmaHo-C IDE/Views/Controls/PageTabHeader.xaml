@@ -7,7 +7,7 @@
             <MenuItem x:Name="MoveLeftItem" Header="Nach links" Click="MoveLeftItem_Click" />
             <MenuItem x:Name="MoveRightItem" Header="Nach rechts" Click="MoveRightItem_Click" />
             <Separator />
-            <MenuItem x:Name="DeleteItem" Header="Seite löschen" Click="DeleteItem_Click" />
+            <MenuItem x:Name="DeleteItem" Header="Zeichnung löschen" Click="DeleteItem_Click" />
         </ContextMenu>
     </UserControl.ContextMenu>
     <!-- Der Abstand liegt hier statt im TabItem, damit der Doppelklick auf dem ganzen Reiter wirkt -->

@@ -35,8 +35,8 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 - **Delete pages**: done (context menu of the page tab), see `docs/architecture.md` ("Deleting Pages").
 - **Texts and frames**: done (group "Beschriftung" in the gate palette), ignored by the compiler, see `docs/architecture.md` ("Texts and Frames").
 - **Line elements (idea, not decided whether to implement)**: lines for drawing, for documentation only and without any technical meaning, like texts and frames (ignored by nets, router and compiler). Same choice of colors as for frames (`FrameColor`, `AnnotationBrushes`).
-- **TODO – Print / PDF export**:
-  - Menu entries exist without function. Always use the light color scheme; scale is 4 units = 1 mm.
+- **Print / PDF export**: done, see `docs/architecture.md` ("Printing and PDF Export"). PDF files come from the Windows printer "Microsoft Print to PDF" (decided 2026-12-27). Rejected: PDFsharp (MIT only up to 6.2.4, AGPL or commercial from 6.5.0 on) and SkiaSharp (about 14 MB with a native DLL).
+  - Not implemented: own colors for the output, chosen in the settings (would build on "User-defined colors", §5).
 - **Gate palette**: done, a tree next to the toolbar replaces the long menu, see `docs/architecture.md` ("Gate Palette"). One toolbar button per group was the rejected alternative.
 - **TODO – Application icons**:
   - Own icons for `SmaHo-C IDE` and `SmaHo-C Debugger`, shown in title bar, taskbar and Explorer; both still use the Windows default. One `.ico` per application with several sizes (about 16 to 256 px), set as `ApplicationIcon` in the `.csproj`. The two should look related but be easy to tell apart. The design is still open.

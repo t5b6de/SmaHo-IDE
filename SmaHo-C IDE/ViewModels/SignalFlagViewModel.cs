@@ -54,11 +54,11 @@ namespace SmaHo_C_IDE.ViewModels
             {
                 string title = $"{GateTypeInfo.GetDisplayName(SignalModel.GateType)}: {SignalName ?? "noch ohne Signal"}";
                 string details = HasCounterparts
-                    ? $"{(IsSource ? "Ziele auf Seite" : "Quelle auf Seite")}\n" + string.Join("\n", Counterparts
+                    ? $"{(IsSource ? "Ziele in Zeichnung" : "Quelle in Zeichnung")}\n" + string.Join("\n", Counterparts
                         .GroupBy(l => l.PageId)
                         .Select(g => g.Count() > 1 ? $"{g.First().PageLabel} ({g.Count()}×)" : g.First().PageLabel))
                     : LinkText;
-                string jumpHint = HasCounterparts ? "\nKlick auf die Seitenangabe: zur Gegenstelle springen" : string.Empty;
+                string jumpHint = HasCounterparts ? "\nKlick auf den Namen der Zeichnung: zur Gegenstelle springen" : string.Empty;
                 return $"{title}\n{details}\n\nDoppelklick: {(IsSource ? "Namen eingeben" : "Signal wählen")}{jumpHint}";
             }
         }

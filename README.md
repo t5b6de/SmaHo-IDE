@@ -2,7 +2,7 @@
 
 Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Home-Steuerung auf Mikrocontroller-Basis (Logikgatter-Programmierung ähnlich Siemens LOGO!).
 
-> **Projektstatus**: **Work in Progress (unvollständig)** – Schaltpläne lassen sich mit allen Gattertypen der Firmware zeichnen, verdrahten, speichern und laden, auch über mehrere Seiten und mit Undo/Redo. Der Schaltplan lässt sich auf Fehler und auf die Auslastung des Controllers prüfen; das EEPROM-Abbild wird dabei bereits erzeugt. Übertragen zum und Lesen vom Controller fehlen noch.
+> **Projektstatus**: **Work in Progress (unvollständig)** – Schaltpläne lassen sich mit allen Gattertypen der Firmware zeichnen, verdrahten, speichern und laden, auch über mehrere Zeichnungen und mit Undo/Redo. Der Schaltplan lässt sich auf Fehler und auf die Auslastung des Controllers prüfen; das EEPROM-Abbild wird dabei bereits erzeugt. Übertragen zum und Lesen vom Controller fehlen noch.
 
 ---
 
@@ -21,16 +21,21 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 
 ### Bereits implementiert
 - **Hauptfenster & Navigation** (`MainWindow.xaml`)
-  - Menüleiste mit Projektdateien (`Datei`), Undo/Redo, Ausschneiden/Kopieren/Einfügen und Namen der Ein-/Ausgänge (`Bearbeiten`), Schaltplanprüfung und Einstellungen (`Werkzeuge`) sowie Zoom, Raster und Gatter-Leiste (`Ansicht`). Drucken, PDF-Export, `Arbeitsfläche/Seite hinzufügen`, die übrigen Einträge in `Werkzeuge` und `Hilfe` sind noch ohne Funktion.
-  - Linke Werkzeugleiste mit Modus-Umschaltung (`Select`, `AddGate`, `Connect`, `Remove`) inkl. Tooltips, `Esc`-Abbruch und Statusleiste mit Live-Diagnose & Seitenzählern.
+  - Menüleiste mit Projektdateien, Drucken und PDF-Export (`Datei`), Undo/Redo, Ausschneiden/Kopieren/Einfügen und Namen der Ein-/Ausgänge (`Bearbeiten`), Schaltplanprüfung und Einstellungen (`Werkzeuge`) sowie Zoom, Raster und Gatter-Leiste (`Ansicht`). `Zeichnung hinzufügen`, die übrigen Einträge in `Werkzeuge` und `Hilfe` sind noch ohne Funktion.
+  - Linke Werkzeugleiste mit Modus-Umschaltung (`Select`, `AddGate`, `Connect`, `Remove`) inkl. Tooltips, `Esc`-Abbruch und Statusleiste mit Live-Diagnose & Zählern der aktuellen Zeichnung.
   - Gatter-Leiste neben der Werkzeugleiste: alle Gattertypen mit Symbol und Namen in aufklappbaren Gruppen. Klick oder `Enter` startet das Platzieren, Ziehen auf die Zeichenfläche setzt genau ein Gatter. Die Gruppe `Beschriftung` enthält Texte und Rahmen. Der Button `Gatter hinzufügen` nimmt den zuletzt benutzten Typ; `Esc` oder Rechtsklick beendet das Platzieren. Breite, Sichtbarkeit (`Ansicht` > `Gatter-Leiste`) und aufgeklappte Gruppen bleiben gespeichert.
-  - Mehrere Seiten über Tabs (`+`-Tab für neue Seiten), jede mit praktisch unbegrenzter Zeichenfläche.
+  - Mehrere Zeichnungen über Tabs (`+`-Tab für neue Zeichnungen), jede mit praktisch unbegrenzter Zeichenfläche.
   - Zoom mit dem Mausrad (10–800 %), Verschieben mit gedrückter mittlerer Maustaste, `Alles anzeigen` (`Pos1`) und `Zoom 100 %` (`Strg+0`).
   - Einstellbares Fangraster von 0,025 bis 10 mm (`Ansicht` > `Raster`, Standard 2,5 mm), als Punkte oder Linien im Hintergrund sichtbar. Beim Herauszoomen wird nur noch jede n-te Linie gezeigt.
   - Einstellungsdialog (`Werkzeuge` > `Einstellungen...`) mit getrennten Bereichen für das Programm (Darstellung des Rasters, Vorgaben für neue Projekte; gespeichert pro Benutzer unter `%APPDATA%\SmaHo-C IDE\settings.json`) und das aktuelle Projekt.
 - **Projektdateien & Undo/Redo**
   - Neu, Öffnen, Speichern und Speichern unter (`.smaho`, JSON) mit Rückfrage bei ungespeicherten Änderungen.
-  - `Strg+Z` / `Strg+Y` für alle Änderungen am Schaltplan einschließlich Seiten, bis zu 100 Schritte.
+  - `Strg+Z` / `Strg+Y` für alle Änderungen am Schaltplan einschließlich Zeichnungen, bis zu 100 Schritte.
+- **Drucken und PDF-Export** (`Datei` > `Drucken...` oder `Strg+P`, `Datei` > `Exportieren (PDF)...`)
+  - Gemeinsamer Dialog mit Vorschau: aktuelle, alle oder ausgewählte Zeichnungen, A4 bis A1 im Quer- oder Hochformat. Leere Zeichnungen werden übersprungen.
+  - Maßstab auf ein Blatt eingepasst (höchstens 1:1) oder fest von 1:1 bis 1:10; große Zeichnungen verteilen sich dann auf mehrere Blätter.
+  - Abschaltbares Schriftfeld mit Projekt, Zeichnung, Blatt, Maßstab und Datum. Die zuletzt benutzten Optionen bleiben gespeichert.
+  - PDF-Dateien enthalten Vektorgrafik und durchsuchbaren Text. Dafür muss der Windows-Drucker `Microsoft Print to PDF` vorhanden sein, der zu Windows 10 und 11 gehört.
 - **Schaltplanprüfung** (`Werkzeuge` > `Schaltplan prüfen` oder `F7`, ohne Controller)
   - Ein- und ausklappbare Liste mit Fehlern und Warnungen. Doppelklick oder Enter springt zum Gatter, bei mehreren Fundstellen reihum; jede lässt sich auch einzeln anklicken.
   - Auslastung des Controllers: belegte und verfügbare Gatter, Listen sowie Ein- und Ausgänge. Mit Firmware 2.2 stehen 1000 Standardgatter, 45 Zeitfunktionen, 30 Modus-Schalter, 45 Listen sowie je 256 physische und 128 virtuelle Ein- und Ausgänge bereit.
@@ -46,20 +51,20 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
     | Flipflops | RS-Flipflop (Selbsthaltung), T-Flipflop (Stromstoßrelais) | `B` |
     | Zeitfunktionen | Einschalt-, Ausschalt-, Ein-/Ausschalt- und speichernde Einschaltverzögerung, Wischrelais, flankengetriggertes Wischrelais, Treppenlicht | `D` |
     | Modus-Schalter | MDS (Hand/Auto) mit 3 Eingängen und 3 Ausgängen | `M` |
-    | Signal-Flaggen | Signal-Ausgang (Quelle) und Signal-Eingang (beliebig viele Ziele) | Seite der Gegenstelle |
-  - Seiten per Doppelklick auf den Reiter umbenennen und über dessen Kontextmenü löschen (nicht möglich, solange Signale sie mit anderen Seiten verbinden).
-  - Seiten umsortieren: Reiter mit der Maus ziehen, eine Markierung zeigt die Einfügestelle; oder `Nach links` / `Nach rechts` im Kontextmenü.
-  - Seitenübergreifende Signale über benannte Signal-Flaggen: Doppelklick benennt die Quelle bzw. wählt das Signal, Klick auf die Seitenangabe springt zur Gegenstelle. Ziele ohne Quelle und Rückkopplungen über mehrere Seiten werden als Warnung angezeigt.
+    | Signal-Flaggen | Signal-Ausgang (Quelle) und Signal-Eingang (beliebig viele Ziele) | Zeichnung der Gegenstelle |
+  - Zeichnungen per Doppelklick auf den Reiter umbenennen und über dessen Kontextmenü löschen (nicht möglich, solange Signale sie mit anderen Zeichnungen verbinden).
+  - Zeichnungen umsortieren: Reiter mit der Maus ziehen, eine Markierung zeigt die Einfügestelle; oder `Nach links` / `Nach rechts` im Kontextmenü.
+  - Zeichnungsübergreifende Signale über benannte Signal-Flaggen: Doppelklick benennt die Quelle bzw. wählt das Signal, Klick auf den Namen der Zeichnung springt zur Gegenstelle. Ziele ohne Quelle und Rückkopplungen über mehrere Zeichnungen werden als Warnung angezeigt.
   - Einstellungsdialog für Zeitfunktionen per Doppelklick in jedem Modus außer Löschen (0–5400 s, Auflösung 0,1 s); die eingestellte Zeit steht im Gatter.
-  - Portnummer und Name (höchstens 32 Byte in UTF-8) aller physischen und virtuellen Ein-/Ausgänge per Doppelklick. Der Name gehört zum Port; belegte Ports lassen sich tauschen, auch über Seiten hinweg. Im Gatter steht der Name gekürzt, vollständig im Tooltip.
+  - Portnummer und Name (höchstens 32 Byte in UTF-8) aller physischen und virtuellen Ein-/Ausgänge per Doppelklick. Der Name gehört zum Port; belegte Ports lassen sich tauschen, auch über Zeichnungen hinweg. Im Gatter steht der Name gekürzt, vollständig im Tooltip.
   - Übersichtstabelle aller Ein-/Ausgänge (`Bearbeiten` > `Namen der Ein-/Ausgänge...`), auch der nicht platzierten: Namen zügig über die Tastatur eingeben, mit Suche und Filter.
   - Fehlermeldung, wenn die Kapazität des Controllers für eine Gatterart erschöpft ist.
   - Mehrfachauswahl per Klick, Umschalt-/Strg-Klick, Auswahlrahmen oder `Strg+A`: gemeinsam verschieben oder mit `Entf` löschen. Leitungen zwischen den ausgewählten Gattern wandern unverändert mit.
   - Texte und Rahmen zum Beschriften und Gruppieren, ohne Einfluss auf die Logik: mehrzeilige Texte in vier Schriftgrößen, Rahmen mit Titel und fünf Farben. Ein Rahmen wird mit der Maus aufgezogen, an Griffen in der Größe geändert und nimmt beim Verschieben alles mit, was vollständig in ihm liegt (mit `Alt` nur den Rahmen). Doppelklick öffnet die Eigenschaften; Auswählen, Löschen und Kopieren funktionieren gemeinsam mit Gattern.
-  - Kopieren, Ausschneiden und Einfügen (`Strg+C`, `Strg+X`, `Strg+V`) an der Mausposition, auch zwischen Seiten und mehreren geöffneten Fenstern der IDE. Belegte Ports und Signalnamen werden angepasst und gemeldet; reichen die Plätze des Controllers nicht, wird nichts eingefügt.
+  - Kopieren, Ausschneiden und Einfügen (`Strg+C`, `Strg+X`, `Strg+V`) an der Mausposition, auch zwischen Zeichnungen und mehreren geöffneten Fenstern der IDE. Belegte Ports und Signalnamen werden angepasst und gemeldet; reichen die Plätze des Controllers nicht, wird nichts eingefügt.
   - Verschieben von Gattern, Verzweigungspunkten (Lötpunkten mit Fang-Ring) und einzelnen orthogonalen Leitungsteilstücken auf der Zeichenfläche (`Select`-Modus) sowie Löschen von Gattern oder einzelnen Leitungen (`Remove`-Modus mit hervorgehobener Oberlayer-Linie).
 - **Netz- & Graph-Verdrahtung (`NetGraphManager`, `MultiPolylineConnector`)**
-  - Seitenweite Netze: 1 Ausgang kann bis zu 15 Eingänge treiben; richtungsunabhängiges Verbinden von Pins, Knotenpunkten und bestehenden Leitungen (inkl. T-Abzweigungen mit Lötpunkt).
+  - Netze über die ganze Zeichnung: 1 Ausgang kann bis zu 15 Eingänge treiben; richtungsunabhängiges Verbinden von Pins, Knotenpunkten und bestehenden Leitungen (inkl. T-Abzweigungen mit Lötpunkt).
   - Automatische rechtwinklige Leitungsführung, die Überlappungen mit bestehenden Leitungen und senkrechte Stücke dicht an fremden Pins möglichst vermeidet.
   - Kreuzen sich Leitungen ohne Verbindung, läuft die zuletzt gezeichnete mit einem kleinen Bogen über die andere hinweg. Nach dem Öffnen einer Datei entscheidet die Reihenfolge darin.
   - Leitungen teilen (Werkzeug in der linken Leiste): Ein Klick teilt ein gerades Leitungsstück in zwei parallele, die sich danach getrennt verschieben lassen. Eine Vorschau zeigt die Stelle vorher; auf eine Linie zusammengeschoben, werden die Stücke wieder eins.
@@ -72,7 +77,6 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 ### Noch unvollständig / offene Baustellen
 1. **Controller-Anbindung**: Übertragen zum und Lesen vom Controller stehen noch aus.
 2. **Leitungsführung**: Leitungen weichen Gattern nicht aus.
-3. **Weitere Funktionen**: Drucken/PDF-Export fehlt noch.
 
 ---
 

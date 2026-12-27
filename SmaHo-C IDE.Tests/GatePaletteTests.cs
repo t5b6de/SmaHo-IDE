@@ -175,8 +175,8 @@ namespace SmaHo_C_IDE.Tests
                 Assert.IsFalse(GateTypeIcon.GetDrawing(type)!.Bounds.IsEmpty);
             }
 
-            StringAssert.Contains(GateTypeInfo.GetToolTip(GateType.SignalSource), "Signal für andere Seiten bereitstellen");
-            StringAssert.Contains(GateTypeInfo.GetToolTip(GateType.SignalTarget), "Signal einer anderen Seite abgreifen");
+            StringAssert.Contains(GateTypeInfo.GetToolTip(GateType.SignalSource), "Signal für andere Zeichnungen bereitstellen");
+            StringAssert.Contains(GateTypeInfo.GetToolTip(GateType.SignalTarget), "Signal einer anderen Zeichnung abgreifen");
         }
 
         [TestMethod]

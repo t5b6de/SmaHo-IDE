@@ -1,5 +1,6 @@
 using SmaHo_C_IDE.Helper;
 using SmaHo_C_IDE.Models.Project;
+using SmaHo_C_IDE.Printing;
 
 namespace SmaHo_C_IDE.Services
 {
@@ -29,6 +30,35 @@ namespace SmaHo_C_IDE.Services
         internal bool IsValid => Width is >= MinWidth and <= MaxWidth && (ExpandedGroups & ~GatePaletteGroups.All) == 0;
     }
 
+    /// <summary>Umfang der Ausgabe. Die Namen stehen in der Einstellungsdatei, daher nicht umbenennen.</summary>
+    public enum PrintScope
+    {
+        CurrentPage,
+        AllPages,
+        SelectedPages
+    }
+
+    /// <summary>
+    /// Zuletzt beim Drucken oder PDF-Export gewählte Optionen. Sie ändern sich durch den Druckdialog, nicht über den
+    /// Einstellungsdialog.
+    /// </summary>
+    public sealed record PrintSettings
+    {
+        public PrintScope Scope { get; init; } = PrintScope.CurrentPage;
+        public PaperFormat Paper { get; init; } = PaperFormat.A4;
+        public bool IsLandscape { get; init; } = true;
+
+        /// <summary>n im Maßstab 1:n; null = auf eine Seite einpassen.</summary>
+        public double? FixedScaleDenominator { get; init; }
+
+        public bool ShowTitleBlock { get; init; } = true;
+
+        /// <summary>null = Standarddrucker.</summary>
+        public string? PrinterName { get; init; }
+
+        internal bool IsValid => FixedScaleDenominator is not { } denominator || SheetLayout.ScaleDenominators.Contains(denominator);
+    }
+
     /// <summary>
     /// Programmeinstellungen eines Benutzers, unabhängig von Projekten. Die Startwerte sind die Standardwerte;
     /// sie gelten auch für Angaben, die in einer älteren Einstellungsdatei noch fehlen.
@@ -38,6 +68,8 @@ namespace SmaHo_C_IDE.Services
         public GridDisplaySettings GridDisplay { get; init; } = new();
 
         public GatePaletteSettings GatePalette { get; init; } = new();
+
+        public PrintSettings Print { get; init; } = new();
 
         /// <summary>Vorgaben für neue Projekte.</summary>
         public ProjectSettings NewProject { get; init; } = new();

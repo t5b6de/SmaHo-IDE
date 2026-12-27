@@ -44,7 +44,7 @@ namespace SmaHo_C_IDE.Helper
                     GateType.DelayOn, GateType.DelayOff, GateType.DelayOnOff, GateType.DelayStoreOn,
                     GateType.DelayPulse, GateType.DelayTriggerPulse, GateType.DelayStairLight
                 ]),
-            new(GatePaletteGroups.Signals, "Seitenübergreifende Signale",
+            new(GatePaletteGroups.Signals, "Zeichnungsübergreifende Signale",
                 [GateType.SignalSource, GateType.SignalTarget]),
             new(GatePaletteGroups.Annotations, "Beschriftung", [])
             {

@@ -29,7 +29,7 @@ namespace SmaHo_C_IDE.ViewModels.Settings
 
         public string TargetHint => _flag.Counterparts.Count switch
         {
-            0 => "Der Name muss im Projekt eindeutig sein. Auf anderen Seiten lässt sich das Signal mit einem Signal-Eingang abgreifen.",
+            0 => "Der Name muss im Projekt eindeutig sein. In anderen Zeichnungen lässt sich das Signal mit einem Signal-Eingang abgreifen.",
             1 => "Der Name muss im Projekt eindeutig sein. 1 Signal-Eingang wird mit umbenannt.",
             int count => $"Der Name muss im Projekt eindeutig sein. {count} Signal-Eingänge werden mit umbenannt."
         };
@@ -42,7 +42,7 @@ namespace SmaHo_C_IDE.ViewModels.Settings
 
             var existing = _directory.FindSource(name);
             return existing != null && existing.Flag != _flag
-                ? $"Das Signal \"{existing.Flag.SignalName}\" hat bereits eine Quelle (Seite {existing.PageLabel})."
+                ? $"Das Signal \"{existing.Flag.SignalName}\" hat bereits eine Quelle (Zeichnung {existing.PageLabel})."
                 : null;
         }
 
