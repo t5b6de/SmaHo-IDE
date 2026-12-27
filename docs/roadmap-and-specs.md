@@ -39,6 +39,7 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
   - Free text and frame elements on the drawing area for documentation and visual grouping; ignored by the compiler. They must become selectable, movable and deletable like gates (`PageSelection`, `GateMoveSession`).
 - **TODO – Print / PDF export**:
   - Menu entries exist without function. Always use the light color scheme; scale is 4 units = 1 mm.
+- **Gate palette**: done, a tree next to the toolbar replaces the long menu, see `docs/architecture.md` ("Gate Palette"). One toolbar button per group was the rejected alternative.
 - **TODO – Application icons**:
   - Own icons for `SmaHo-C IDE` and `SmaHo-C Debugger`, shown in title bar, taskbar and Explorer; both still use the Windows default. One `.ico` per application with several sizes (about 16 to 256 px), set as `ApplicationIcon` in the `.csproj`. The two should look related but be easy to tell apart. The design is still open.
 - **Crossing markers**: done, the wire drawn last gets a small arc, see `docs/routing-and-nets.md` ("Crossing Arcs").

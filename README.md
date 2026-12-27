@@ -21,8 +21,9 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 
 ### Bereits implementiert
 - **Hauptfenster & Navigation** (`MainWindow.xaml`)
-  - Menüleiste mit Projektdateien (`Datei`), Undo/Redo, Ausschneiden/Kopieren/Einfügen und Namen der Ein-/Ausgänge (`Bearbeiten`), Schaltplanprüfung und Einstellungen (`Werkzeuge`) sowie Zoom und Raster (`Ansicht`). Drucken, PDF-Export, `Arbeitsfläche/Seite hinzufügen`, die übrigen Einträge in `Werkzeuge` und `Hilfe` sind noch ohne Funktion.
+  - Menüleiste mit Projektdateien (`Datei`), Undo/Redo, Ausschneiden/Kopieren/Einfügen und Namen der Ein-/Ausgänge (`Bearbeiten`), Schaltplanprüfung und Einstellungen (`Werkzeuge`) sowie Zoom, Raster und Gatter-Leiste (`Ansicht`). Drucken, PDF-Export, `Arbeitsfläche/Seite hinzufügen`, die übrigen Einträge in `Werkzeuge` und `Hilfe` sind noch ohne Funktion.
   - Linke Werkzeugleiste mit Modus-Umschaltung (`Select`, `AddGate`, `Connect`, `Remove`) inkl. Tooltips, `Esc`-Abbruch und Statusleiste mit Live-Diagnose & Seitenzählern.
+  - Gatter-Leiste neben der Werkzeugleiste: alle Gattertypen mit Symbol und Namen in aufklappbaren Gruppen. Klick oder `Enter` startet das Platzieren, Ziehen auf die Zeichenfläche setzt genau ein Gatter. Der Button `Gatter hinzufügen` nimmt den zuletzt benutzten Typ; `Esc` oder Rechtsklick beendet das Platzieren. Breite, Sichtbarkeit (`Ansicht` > `Gatter-Leiste`) und aufgeklappte Gruppen bleiben gespeichert.
   - Mehrere Seiten über Tabs (`+`-Tab für neue Seiten), jede mit praktisch unbegrenzter Zeichenfläche.
   - Zoom mit dem Mausrad (10–800 %), Verschieben mit gedrückter mittlerer Maustaste, `Alles anzeigen` (`Pos1`) und `Zoom 100 %` (`Strg+0`).
   - Einstellbares Fangraster von 0,025 bis 10 mm (`Ansicht` > `Raster`, Standard 2,5 mm), als Punkte oder Linien im Hintergrund sichtbar. Beim Herauszoomen wird nur noch jede n-te Linie gezeigt.

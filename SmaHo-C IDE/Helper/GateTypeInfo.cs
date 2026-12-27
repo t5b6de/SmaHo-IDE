@@ -3,7 +3,7 @@
 namespace SmaHo_C_IDE.Helper
 {
     /// <summary>
-    /// Anzeigenamen der Gattertypen (Menü, Statusleiste, Dialogtitel).
+    /// Anzeigenamen der Gattertypen (Gatter-Leiste, Statusleiste, Dialogtitel).
     /// </summary>
     public static class GateTypeInfo
     {
@@ -32,6 +32,25 @@ namespace SmaHo_C_IDE.Helper
             GateType.SignalSource => "Signal-Ausgang",
             GateType.SignalTarget => "Signal-Eingang",
             _ => type.ToString(),
+        };
+
+        /// <summary>Anzeigename mit Kurzzeichen oder Erläuterung (Gatter-Leiste).</summary>
+        public static string GetToolTip(GateType type) => type switch
+        {
+            GateType.DIn => "Eingang (DIn)",
+            GateType.DOut => "Ausgang (DOut)",
+            GateType.VIn => "Virtueller Eingang (VIn)",
+            GateType.VOut => "Virtueller Ausgang (VOut)",
+            GateType.And => "AND (&)",
+            GateType.Or => "OR (≥1)",
+            GateType.Nand => "NAND (&, negiert)",
+            GateType.Nor => "NOR (≥1, negiert)",
+            GateType.Xor => "XOR (=1)",
+            GateType.Not => "NOT (1, negiert)",
+            GateType.Mds => "Modus-Schalter (MDS, Hand/Auto)",
+            GateType.SignalSource => "Signal-Ausgang (Signal für andere Seiten bereitstellen)",
+            GateType.SignalTarget => "Signal-Eingang (Signal einer anderen Seite abgreifen)",
+            _ => GetDisplayName(type),
         };
 
         /// <summary>Bezeichnung aller Gatter, die sich mit diesem Typ einen <see cref="GatePool"/> teilen.</summary>

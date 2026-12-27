@@ -7,7 +7,6 @@
         xmlns:app="clr-namespace:SmaHo_C_IDE.Application"
         xmlns:helper="clr-namespace:SmaHo_C_IDE.Helper"
         xmlns:icons="clr-namespace:SmaHo_C_IDE.Views.Controls.Icons"
-        xmlns:models="clr-namespace:SmaHo_C_IDE.Models;assembly=SmaHo-C.Core"
         xmlns:controls="clr-namespace:SmaHo_C_IDE.Views.Controls"
         xmlns:modes="clr-namespace:SmaHo_C_IDE.Services"
         mc:Ignorable="d"
@@ -15,6 +14,7 @@
         Title="{Binding WindowTitle}" Height="800" Width="1200">
     <Window.Resources>
         <helper:EnumToBoolConverter x:Key="EnumToBoolConverter"/>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
     </Window.Resources>
     <DockPanel>
         <!-- Menüleiste -->
@@ -51,6 +51,8 @@
                 <Separator/>
                 <!-- Einträge werden in MainWindow.xaml.cs erzeugt -->
                 <MenuItem x:Name="GridMenu" Header="Raster" />
+                <Separator/>
+                <MenuItem x:Name="PaletteMenuItem" Header="_Gatter-Leiste" IsCheckable="True" IsChecked="{Binding Palette.IsVisible}" />
             </MenuItem>
 
             <MenuItem Header="_Werkzeuge">
@@ -125,44 +127,13 @@
             </ToggleButton>
 
             <ToggleButton
+                    x:Name="AddGateButton"
                     Width="32" Height="32" Margin="2,1" Padding="1"
-                    ToolTip="Gatter hinzufügen: Gattertyp aus Menü wählen und auf Zeichenfläche klicken"
-                    IsChecked="{Binding CurrentEditMode, 
+                    ToolTip="Gatter hinzufügen: zuletzt benutzten Gattertyp platzieren&#x0a;Andere Typen in der Gatter-Leiste anklicken oder auf die Zeichenfläche ziehen"
+                    IsChecked="{Binding CurrentEditMode, Mode=OneWay,
                     Converter={StaticResource EnumToBoolConverter}, 
                     ConverterParameter={x:Static modes:EditMode.AddGate}}"
-                    ContextMenuService.IsEnabled="True"
-                    PreviewMouseLeftButtonDown="StandardGatterButton_Click">
-                <ToggleButton.ContextMenu>
-                    <ContextMenu>
-                        <MenuItem Header="Input (DIn)" Click="AddGate" Tag="{x:Static models:GateType.DIn}"/>
-                        <MenuItem Header="Output (DOut)" Click="AddGate" Tag="{x:Static models:GateType.DOut}"/>
-                        <MenuItem Header="Virtueller Input (VIn)" Click="AddGate" Tag="{x:Static models:GateType.VIn}"/>
-                        <MenuItem Header="Virtueller Output (VOut)" Click="AddGate" Tag="{x:Static models:GateType.VOut}"/>
-                        <Separator/>
-                        <MenuItem Header="AND (&amp;)" Click="AddGate" Tag="{x:Static models:GateType.And}"/>
-                        <MenuItem Header="OR (≥1)" Click="AddGate" Tag="{x:Static models:GateType.Or}"/>
-                        <MenuItem Header="NAND (&amp;, negiert)" Click="AddGate" Tag="{x:Static models:GateType.Nand}" />
-                        <MenuItem Header="NOR (≥1, negiert)" Click="AddGate" Tag="{x:Static models:GateType.Nor}"/>
-                        <MenuItem Header="XOR (=1)" Click="AddGate" Tag="{x:Static models:GateType.Xor}"/>
-                        <MenuItem Header="NOT (1, negiert)" Click="AddGate" Tag="{x:Static models:GateType.Not}"/>
-                        <Separator/>
-                        <MenuItem Header="RS-Flipflop (Selbsthaltung)" Click="AddGate" Tag="{x:Static models:GateType.RSFlipFlop}"/>
-                        <MenuItem Header="T-Flipflop (Stromstoßrelais)" Click="AddGate" Tag="{x:Static models:GateType.TFlipFlop}"/>
-                        <MenuItem Header="Zeitfunktionen">
-                            <MenuItem Header="Einschaltverzögerung" Click="AddGate" Tag="{x:Static models:GateType.DelayOn}"/>
-                            <MenuItem Header="Ausschaltverzögerung" Click="AddGate" Tag="{x:Static models:GateType.DelayOff}"/>
-                            <MenuItem Header="Ein-/Ausschaltverzögerung" Click="AddGate" Tag="{x:Static models:GateType.DelayOnOff}"/>
-                            <MenuItem Header="Speichernde Einschaltverzögerung" Click="AddGate" Tag="{x:Static models:GateType.DelayStoreOn}"/>
-                            <MenuItem Header="Wischrelais (Impuls)" Click="AddGate" Tag="{x:Static models:GateType.DelayPulse}"/>
-                            <MenuItem Header="Flankengetriggertes Wischrelais" Click="AddGate" Tag="{x:Static models:GateType.DelayTriggerPulse}"/>
-                            <MenuItem Header="Treppenlicht" Click="AddGate" Tag="{x:Static models:GateType.DelayStairLight}"/>
-                        </MenuItem>
-                        <MenuItem Header="Modus-Schalter (MDS, Hand/Auto)" Click="AddGate" Tag="{x:Static models:GateType.Mds}"/>
-                        <Separator/>
-                        <MenuItem Header="Signal-Ausgang (Signal für andere Seiten bereitstellen)" Click="AddGate" Tag="{x:Static models:GateType.SignalSource}"/>
-                        <MenuItem Header="Signal-Eingang (Signal einer anderen Seite abgreifen)" Click="AddGate" Tag="{x:Static models:GateType.SignalTarget}"/>
-                    </ContextMenu>
-                </ToggleButton.ContextMenu>
+                    Click="AddGateButton_Click">
                 <Viewbox Stretch="Uniform">
                     <icons:AddGateIcon Width="105" Height="105"/>
                 </Viewbox>
@@ -191,6 +162,13 @@
                 <TextBlock FontSize="15" FontWeight="Bold" Foreground="#C62828" Text="✕" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </ToggleButton>
         </StackPanel>
+
+        <!-- Gatter-Leiste -->
+        <controls:GatePalettePanel x:Name="PalettePanel" DockPanel.Dock="Left" DataContext="{Binding Palette}"
+                                   Visibility="{Binding IsVisible, Converter={StaticResource BoolToVisibility}}"
+                                   TypeActivated="PalettePanel_TypeActivated"
+                                   TypeDragStarted="PalettePanel_TypeDragStarted"
+                                   ResizeCompleted="SavePaletteSettings" />
 
         <!-- Hauptbereich: Zeichenfläche -->
         <Grid>

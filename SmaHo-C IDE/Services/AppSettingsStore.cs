@@ -33,13 +33,21 @@ namespace SmaHo_C_IDE.Services
             try
             {
                 var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Options);
-                if (settings is { GridDisplay: not null, NewProject: not null })
+                if (settings is { GridDisplay: not null, GatePalette: not null, NewProject: not null })
                 {
-                    if (DrawingGrid.IsValidStep(settings.NewProject.GridStepMillimeters))
-                        return settings;
+                    if (!DrawingGrid.IsValidStep(settings.NewProject.GridStepMillimeters))
+                    {
+                        isDamaged = true;
+                        settings = settings with { NewProject = new ProjectSettings() };
+                    }
 
-                    isDamaged = true;
-                    return settings with { NewProject = new ProjectSettings() };
+                    if (!settings.GatePalette.IsValid)
+                    {
+                        isDamaged = true;
+                        settings = settings with { GatePalette = new GatePaletteSettings() };
+                    }
+
+                    return settings;
                 }
             }
             catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)

@@ -1,3 +1,4 @@
+using SmaHo_C_IDE.Models;
 using SmaHo_C_IDE.Services;
 using SmaHo_C_IDE.ViewModels;
 using System.Windows;
@@ -14,6 +15,9 @@ namespace SmaHo_C_IDE.Views.Controls
     {
         private readonly SignalFlagViewModel _flag;
 
+        private static readonly PointCollection SourceOutline = CreateOutline("10,5 75,5 90,20 75,35 10,35");
+        private static readonly PointCollection TargetOutline = CreateOutline("10,5 90,5 90,35 10,35 25,20");
+
         /// <summary>Zur angegebenen Gegenstelle soll gesprungen werden.</summary>
         public event Action<SignalLocation>? JumpRequested;
 
@@ -25,18 +29,35 @@ namespace SmaHo_C_IDE.Views.Controls
 
             if (vm.IsSource)
             {
-                Body.Points = PointCollection.Parse("10,5 75,5 90,20 75,35 10,35");
+                Body.Points = SourceOutline;
                 Canvas.SetLeft(NameLabel, 14);
                 Out1.Visibility = Visibility.Collapsed;
                 vm.AddAnchorFromLine(In1, 0, true);
             }
             else
             {
-                Body.Points = PointCollection.Parse("10,5 90,5 90,35 10,35 25,20");
+                Body.Points = TargetOutline;
                 Canvas.SetLeft(NameLabel, 27);
                 In1.Visibility = Visibility.Collapsed;
                 vm.AddAnchorFromLine(Out1, 0, false);
             }
+        }
+
+        /// <summary>Umriss einer Flagge als Bild für <see cref="Symbols.GateTypeIcon"/>.</summary>
+        internal static Drawing GetOutlineDrawing(GateType type)
+        {
+            var points = type == GateType.SignalSource ? SourceOutline : TargetOutline;
+            var outline = new PathGeometry([new PathFigure(points[0], [new PolyLineSegment(points.Skip(1), isStroked: true)], closed: true)]);
+
+            // Etwa so kräftig wie die übrigen Symbole, wenn das Bild auf Listengröße verkleinert ist
+            return new GeometryDrawing(null, new Pen(Brushes.Black, 3), outline);
+        }
+
+        private static PointCollection CreateOutline(string points)
+        {
+            var outline = PointCollection.Parse(points);
+            outline.Freeze();
+            return outline;
         }
 
         private void Link_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)

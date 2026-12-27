@@ -26,12 +26,18 @@ namespace SmaHo_C_IDE
 
         private const string cProjectFileFilter = "SmaHo-Projekt (*.smaho)|*.smaho|Alle Dateien (*.*)|*.*";
 
+        /// <summary>Eigenes Format, damit andere Programme das Gezogene nicht als Text annehmen.</summary>
+        private const string cGateDragFormat = "SmaHo-C IDE Gattertyp";
+
         private readonly SchematicEditor _Editor;
 
         private readonly AppSettingsStore? _settingsStore;
 
         /// <summary>Zeigt den Einstellungsdialog. In Tests ersetzbar.</summary>
         internal Func<SettingsDialogViewModel, bool> ShowSettingsDialog { get; set; }
+
+        /// <summary>Führt das Ziehen aus der Gatter-Leiste aus und kehrt nach dem Loslassen zurück. In Tests ersetzbar.</summary>
+        internal Action<GateType> RunDragDrop { get; set; }
 
         /// <summary>Fenster mit Standardeinstellungen, das keine Einstellungsdatei liest oder schreibt.</summary>
         public MainWindow()
@@ -45,6 +51,7 @@ namespace SmaHo_C_IDE
             InitializeComponent();
             _settingsStore = settingsStore;
             ShowSettingsDialog = settings => SettingsDialog.ShowFor(settings, this);
+            RunDragDrop = type => DragDrop.DoDragDrop(PalettePanel, new DataObject(cGateDragFormat, type.ToString()), DragDropEffects.Copy);
 
             bool isDamaged = false;
             _Editor = new SchematicEditor(PagesTabControl, settingsStore?.Load(out isDamaged));
@@ -54,6 +61,21 @@ namespace SmaHo_C_IDE
             _Editor.PageDeletionRequested += DeletePage;
             this.DataContext = _Editor;
             BuildGridMenu();
+
+            _Editor.Palette.PropertyChanged += (_, e) =>
+            {
+                // Die Breite ändert sich beim Ziehen laufend und wird erst beim Loslassen gespeichert
+                if (e.PropertyName == nameof(GatePaletteViewModel.IsVisible))
+                    SavePaletteSettings();
+            };
+            foreach (var group in _Editor.Palette.Groups)
+            {
+                group.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName == nameof(GatePaletteGroupViewModel.IsExpanded))
+                        SavePaletteSettings();
+                };
+            }
         }
 
         private void BuildGridMenu()
@@ -258,23 +280,39 @@ namespace SmaHo_C_IDE
 
         private void ZoomToOriginalSize_Click(object sender, RoutedEventArgs e) => _Editor.ZoomToOriginalSize();
 
-        private void StandardGatterButton_Click(object sender, RoutedEventArgs e)
+        private void AddGateButton_Click(object sender, RoutedEventArgs e)
         {
-            e.Handled = true;
+            _Editor.StartPlacingLastType();
 
-            if (sender is ToggleButton button && button.ContextMenu != null)
-            {
-                button.ContextMenu.PlacementTarget = button;
-                button.ContextMenu.IsOpen = true;
-            }
+            // Der Klick hat den Knopf bereits umgeschaltet; gültig ist allein der Modus
+            AddGateButton.GetBindingExpression(ToggleButton.IsCheckedProperty)?.UpdateTarget();
         }
 
-        private void AddGate(object sender, RoutedEventArgs e)
+        private void PalettePanel_TypeActivated(GateType type) => _Editor.StartPlacing(type);
+
+        private void PalettePanel_TypeDragStarted(GateType type) => _Editor.DragGate(type, () => RunDragDrop(type));
+
+        /// <summary>Speichert die Anzeige der Gatter-Leiste, sobald sie sich geändert hat.</summary>
+        private void SavePaletteSettings()
         {
-            if (sender is MenuItem menuItem && menuItem.Tag is GateType gateType)
+            var palette = _Editor.Palette.ToSettings();
+            if (palette == _Editor.AppSettings.GatePalette)
+                return;
+
+            _Editor.ApplyAppSettings(_Editor.AppSettings with { GatePalette = palette });
+            if (_settingsStore == null)
+                return;
+
+            // Nur die Leiste ändern: Ein anderes Fenster der IDE kann inzwischen übrige Einstellungen gespeichert haben
+            var saved = _settingsStore.Load(out bool isDamaged);
+            try
             {
-                _Editor.AddGateType(gateType);
-                _Editor.CurrentEditMode = EditMode.AddGate;
+                _settingsStore.Save((isDamaged ? _Editor.AppSettings : saved) with { GatePalette = palette });
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Kein Meldungsfenster, das bei jedem Auf- und Zuklappen erschiene
+                _Editor.ShowWarning($"Die Anzeige der Gatter-Leiste konnte nicht gespeichert werden: {ex.Message}");
             }
         }
 

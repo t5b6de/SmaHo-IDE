@@ -6,11 +6,11 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/`, which lies in the WPF-fr
 
 ### Entry & Shell
 - `MainWindow.xaml` / `MainWindow.xaml.cs`:
-  - `Menu` items (`Datei`, `Bearbeiten`, `Werkzeuge`, `Hilfe`) are partly UI placeholders. Working: project files and `Beenden` in `Datei` (`Close()`, so `OnClosing` prompts for unsaved changes), Undo/Redo (header shows the affected change) and cut/copy/paste in `Bearbeiten`, `Schaltplan prüfen` (`F7`) and `Einstellungen...` in `Werkzeuge`, and `Ansicht`: `Alles anzeigen` (`Home`) and `Zoom 100 %` (`Ctrl+0`).
+  - `Menu` items (`Datei`, `Bearbeiten`, `Werkzeuge`, `Hilfe`) are partly UI placeholders. Working: project files and `Beenden` in `Datei` (`Close()`, so `OnClosing` prompts for unsaved changes), Undo/Redo (header shows the affected change) and cut/copy/paste in `Bearbeiten`, `Schaltplan prüfen` (`F7`) and `Einstellungen...` in `Werkzeuge`, and `Ansicht`: `Alles anzeigen` (`Home`), `Zoom 100 %` (`Ctrl+0`), `Raster` and `Gatter-Leiste` (show/hide the palette).
   - `WndProc` hook forwards `WM_MOUSEHWHEEL` (second/tilt wheel, no WPF event) to the current page.
   - Left `StackPanel` binds `ToggleButton.IsChecked` to `SchematicEditor.CurrentEditMode` via `Helper/EnumToBoolConverter.cs`.
-  - `AddGate` button opens a `ContextMenu` with `MenuItem.Tag` = `GateType`, covering all gate types (I/O, basic gates, flip-flops, submenu `Zeitfunktionen` for the 7 delays, MDS). Clicking an item sets `_Editor.AddGateType(gateType)` and `CurrentEditMode = EditMode.AddGate`.
-  - Bottom `StatusBar` displays `StatusText` (colored by `StatusSeverity`: `Info`, `Warning`, `Error`), `PageStatsText` and `ZoomText`. `Esc` cancels the active operation, or else clears the selection, or else returns to `EditMode.Select`; `Ctrl+A` selects all gates of the page and `Del` deletes the selection (both, like `Ctrl+C`/`X`/`V`, are left to a focused text field or menu); `Backspace` removes the last corner while click drawing.
+  - `AddGate` button calls `SchematicEditor.StartPlacingLastType()`: places the type used last and shows the palette if it is hidden; without a last type it only shows the palette. All types are chosen in the palette (see "Gate Palette").
+  - Bottom `StatusBar` displays `StatusText` (colored by `StatusSeverity`: `Info`, `Warning`, `Error`), `PageStatsText` and `ZoomText`. `Esc` cancels the active operation, or else clears the selection, or else returns to `EditMode.Select`; a right click on the drawing area cancels the active operation or ends placing; `Ctrl+A` selects all gates of the page and `Del` deletes the selection (both, like `Ctrl+C`/`X`/`V`, are left to a focused text field or menu); `Backspace` removes the last corner while click drawing.
   - `Views/Toolbar/` and `Views/Pages/` exist in `.csproj` as empty folders.
 
 ### Application Layer (`Application/`)
@@ -36,6 +36,15 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/`, which lies in the WPF-fr
   - One drag of a wire leg, including junctions that slide along with it.
 - `PageSelection.cs`, `InnerWires.cs`, `GateMoveSession.cs`:
   - Selected gates of a page, the wires between them, and moving gates as a rigid group (see "Selection").
+
+### Gate Palette (`Helper/GatePalette.cs`, `ViewModels/GatePaletteViewModel.cs`, `Views/Controls/GatePalettePanel`)
+- Tree between toolbar and drawing area. `GatePalette.Groups` is the **only place for groups and order**; names and tooltips come from `GateTypeInfo` (`GetDisplayName`, `GetToolTip`). A new gate type needs an entry there (checked by a test).
+- `SchematicEditor.Palette` holds the view model. The highlighted type is derived from mode and type (`UpdateActivePaletteType`), so every way out of `EditMode.AddGate` ends the highlight. A collapsed group is highlighted instead of its active entry. The keyboard focus is only a frame: selecting an entry with the arrow keys places nothing, `Enter` does (on a group it expands or collapses).
+- **Click or drag**: `GatePalettePanel` holds the mouse from pressing on and only reports `TypeActivated` or `TypeDragStarted`. `MainWindow` calls `StartPlacing` or `DragGate`; `MainWindow.RunDragDrop` is replaceable for tests.
+- **Dragging**: `DragGate` activates `EditMode.AddGate` for the preview and sets `EditorPage.AcceptsGateDrop` only while it runs, so files, other programs and other IDE windows cannot drop anything. Like a click, a drop never puts a gate on an existing one. The page returns to `EditMode.Select` **before** placing, so the result or error stays in the status bar. One undo step; a cancelled drag also ends in `EditMode.Select`.
+- The shortcuts of `MainWindow` also work with the focus in the tree, including `Home` (`Alles anzeigen`).
+- **Icons**: `Views/Symbols/GateTypeIcon` draws the shared `GateSymbols` (outline for signal flags), shrunk to the size of the element but never enlarged.
+- **Settings**: `AppSettings.GatePalette` (visibility, width, expanded groups), saved by `MainWindow.SavePaletteSettings` right after a change, the width when the mouse is released. The names of `GatePaletteGroups` are part of the settings file, do not rename them.
 
 ### Selection (`Application/PageSelection.cs`)
 - `EditorPage.Selection` holds the selected `Gates` (page order) and the `Wires` between them. Only gates are selected; wires follow automatically. Also the basis of copy/paste.
@@ -77,13 +86,13 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/`, which lies in the WPF-fr
 - `ProjectSettings` currently holds only the grid step. New projects start with the user's defaults (`AppSettings.NewProject`, passed to `ProjectDocument.CreateEmpty`).
 
 ### Application and Project Settings (`Services/AppSettings.cs`, `AppSettingsStore.cs`, `Views/Dialogs/SettingsDialog`)
-- **`AppSettings`** (immutable record, per user): `GridDisplay` (visible, dots/lines) and `NewProject`, a `ProjectSettings` with the defaults for new projects. **`ProjectSettings`** belongs to the project file. Never mix the two: application settings must not change the project or `IsModified`.
-- **File**: `%APPDATA%\SmaHo-C IDE\settings.json`. `AppSettingsStore.Load` never throws for a missing or unusable file: missing file or values = defaults; unreadable file = all defaults; invalid grid step = only `NewProject` reset. In the latter two cases `isDamaged` is set, the status bar shows a warning, and the file stays as it is until the user changes a setting. A failed save shows a message; the settings then apply until the program ends.
+- **`AppSettings`** (immutable record, per user): `GridDisplay` (visible, dots/lines), `GatePalette` (changed by using the palette, not in the dialog; `AppSettingsViewModel.ToSettings` keeps it) and `NewProject`, a `ProjectSettings` with the defaults for new projects. **`ProjectSettings`** belongs to the project file. Never mix the two: application settings must not change the project or `IsModified`.
+- **File**: `%APPDATA%\SmaHo-C IDE\settings.json`. `AppSettingsStore.Load` never throws for a missing or unusable file: missing file or values = defaults; unreadable file = all defaults; invalid grid step = only `NewProject` reset; invalid palette width = only `GatePalette` reset. In the cases with an existing file `isDamaged` is set, the status bar shows a warning, and the file stays as it is until the user changes a setting. A failed save shows a message; the settings then apply until the program ends.
 - **Tests never touch the user's file**: only `App.OnStartup` uses `AppSettingsStore.UserFilePath`. `new MainWindow()` and `new SchematicEditor(tabs)` work with the defaults and without a file; tests pass a store with a temporary path. Keep it that way.
 - **Dialog** (`Werkzeuge > Einstellungen...`): tabs `Programm` and `Aktuelles Projekt`. `SettingsDialogViewModel` holds copies; after OK `MainWindow.Settings_Click` calls `ApplyProjectSettings` and `ApplyAppSettings` and saves only if the application settings changed. `MainWindow.ShowSettingsDialog` is replaceable for tests.
 - `ProjectSettingsViewModel` + `ProjectSettingsView` are used twice: for the open project and for the defaults.
 - Project settings behave like the grid step always did: unsaved change, but no undo step. `Ansicht > Raster` changes the same value.
-- Every running IDE reads the file only at startup; with several windows the last one to save wins.
+- Every running IDE reads the file only at startup; with several windows the last one to save wins. Saving the palette replaces only `GatePalette` in the current file, so it does not undo what another window saved in the dialog.
 - **New application setting**: property with default in `AppSettings` (own nested record per topic), `AppSettingsViewModel` including `ToSettings`, a `GroupBox` in `AppSettingsView`, and validation in `AppSettingsStore.Load` if a value can be invalid. **New project setting**: `ProjectSettings`, `ProjectSettingsViewModel`, the view, and `SchematicEditor.ProjectSettings` / `ApplyProjectSettings` / `LoadProject` plus a higher `CurrentFormatVersion`.
 
 ### Page Names (`Views/Controls/PageTabHeader`)
@@ -189,13 +198,13 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/`, which lies in the WPF-fr
   | `MdsGateControl` | 3/3 | `M{Id}` | changeover switch |
   | `SignalFlagControl` (both flag types, `100x54`) | 1/0, 0/1 | page(s) of the counterpart | signal name |
 - **Gate Symbols (`Views/Symbols/`)**: `GateSymbols.xaml` holds one `Drawing` per `GateType` (key = enum value), loaded once, frozen and shared by all gates; the element `GateSymbol` (`Type`) draws it. Signal flags have no entry, their outline is the symbol.
-  - Coordinates are those of the gate control. **Never scale a symbol**, change its coordinates instead: all symbols use only `LinePen` / `DashedPen`, whose thickness is defined once as `LineThickness`. Checked by `GateSymbolTests`.
+  - Coordinates are those of the gate control. **Never scale a symbol on the drawing area** (only `GateTypeIcon` shrinks them for the palette), change its coordinates instead: all symbols use only `LinePen` / `DashedPen`, whose thickness is defined once as `LineThickness`. Checked by `GateSymbolTests`.
   - Delays: trigger on top, output below, dashed = start of the time. The MDS symbol shows the behaviour of firmware 2.2 (`Out` = 1 in ON, 0 in OFF).
 - **I/O names on the gate (`Views/Symbols/IoNameLabel.cs`)**: wraps only between words; if the longest word is too wide, the font shrinks from 10 to 8, then the word ends with "…". The side margin is given up only if that saves a word from being cut (`Drainagepumpe`: 71 units at size 10, 57 at size 8, label width 57).
 - **Models**: `StandardGateModel` (8 types) and `DelayGateModel` (7 types) carry `FirmwareTypeCode`; `DelayGateModel.HasResetInput` / `UsesTime2` describe the reset pin and the second time. `LogicGateBaseModel.IsSequential` marks gates that break feedback cycles; the rule itself is only in the static `IsSequentialType(type)`, which the compiler uses too.
 - **Pin Table (`Models/GatePinLayout.cs`)**: `GatePinLayout.Get(type)` returns the names and number of inputs and outputs of every gate type, in firmware pin order (index of an input = pin number in the EEPROM). WPF-free, meant for the compiler. The controls still declare their anchors themselves; `GatePinLayoutTests` in `SmaHo-C IDE.Tests` compares count, order and pin labels with the table. A new gate type needs an entry there.
 - **Creation (`Helper/GateFactory.cs`)**: `CreateGate(GateType)` reserves an ID and returns `(Model, Control)`; an exhausted pool throws `InvalidOperationException`, shown as an error in the status bar by `SchematicEditor`. `FreeId` releases the ID on deletion. `CreatePreview(GateType)` returns a control with `LogicGateBaseModel.PlaceholderId` and reserves nothing.
-- **Helpers**: `GateTypeInfo.GetDisplayName` (German display names), `TimeFormat` (100-ms units <-> text, accepts comma or dot).
+- **Helpers**: `GateTypeInfo.GetDisplayName` / `GetToolTip` (German display names and explanations), `TimeFormat` (100-ms units <-> text, accepts comma or dot).
 - **ID Pools (`Helper/IdManager.cs`)**:
   - One array of used IDs per `Models/GatePool.cs`, which defines the pools and their sizes (inputs/outputs 256, virtual 128, standard gates 1000, delays 45, MDS 30).
   - Supports reserving next free (`id < 0`) or specific (`id >= 0`, for project loading).

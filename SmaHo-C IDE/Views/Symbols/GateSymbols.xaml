@@ -5,8 +5,8 @@
                     xmlns:models="clr-namespace:SmaHo_C_IDE.Models;assembly=SmaHo-C.Core">
     <!--
         Symbole aller Gattertypen, Schlüssel = GateType. Signal-Flaggen haben keinen Eintrag, ihr Umriss ist das Symbol.
-        Koordinaten sind die des Gatter-Controls (80 x 108, Körper innen x 12-68, y 7-93). Symbole werden nie skaliert,
-        sonst wäre die Linienstärke nicht mehr einheitlich.
+        Koordinaten sind die des Gatter-Controls (80 x 108, Körper innen x 12-68, y 7-93). Im Schaltplan werden sie
+        nie skaliert, sonst wäre die Linienstärke nicht mehr einheitlich; nur GateTypeIcon verkleinert sie für Listen.
     -->
 
     <!-- Einzige Stelle für die Linienstärke; alle Symbole verwenden nur die beiden Stifte darunter. -->

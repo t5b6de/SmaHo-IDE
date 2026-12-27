@@ -3,7 +3,6 @@ using SmaHo_C_IDE.Application;
 using SmaHo_C_IDE.Models;
 using SmaHo_C_IDE.Models.Project;
 using SmaHo_C_IDE.Views.Controls;
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -133,20 +132,9 @@ namespace SmaHo_C_IDE.Tests
             using var source = new HwndSource(new HwndSourceParameters("Test", 100, 100) { WindowStyle = 0 });
             bool PressWithControl(UIElement focused, Key key)
             {
-                // Gilt nur für diesen Thread, nicht für die Tastatur des Benutzers
-                var state = new byte[256];
-                state[0x11] = state[0xA2] = 0x80; // Strg und linke Strg-Taste
-                SetKeyboardState(state);
-                try
-                {
-                    var args = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
-                    focused.RaiseEvent(args);
-                    return args.Handled;
-                }
-                finally
-                {
-                    SetKeyboardState(new byte[256]);
-                }
+                var args = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+                KeyboardState.WithControl(() => focused.RaiseEvent(args));
+                return args.Handled;
             }
 
             var tab = (TabItem)window.PagesTabControl.Items[0];
@@ -182,9 +170,6 @@ namespace SmaHo_C_IDE.Tests
             Assert.AreEqual(1, tabs.SelectedIndex);
             Assert.AreSame(tabs.Items[1], Keyboard.FocusedElement);
         }
-
-        [DllImport("user32.dll")]
-        private static extern bool SetKeyboardState(byte[] state);
 
         private static CheckResultPanel Layout(MainWindow window)
         {

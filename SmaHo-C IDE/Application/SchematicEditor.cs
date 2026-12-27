@@ -49,6 +49,8 @@ namespace SmaHo_C_IDE.Application
         private EditMode _currentMode;
         private GateType _currentNewGateType;
 
+        private const string cNoGateTypeText = "Bitte zuerst einen Gattertyp in der Gatter-Leiste auswählen.";
+
         private string _statusText = "Bereit.";
         private StatusSeverity _statusSeverity = StatusSeverity.Info;
         private string _pageStatsText = string.Empty;
@@ -77,8 +79,15 @@ namespace SmaHo_C_IDE.Application
 
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CurrentEditMode)));
                 UpdateDefaultModeStatus();
+                UpdateActivePaletteType();
             }
         }
+
+        /// <summary>Gatter-Leiste. Anzeige und Breite gehören zu den Programmeinstellungen, Speichern ist Sache des Fensters.</summary>
+        public GatePaletteViewModel Palette { get; }
+
+        private void UpdateActivePaletteType() =>
+            Palette.SetActiveType(_currentMode == EditMode.AddGate ? _currentNewGateType : GateType.None);
 
         public string StatusText
         {
@@ -178,6 +187,7 @@ namespace SmaHo_C_IDE.Application
         public SchematicEditor(TabControl tabControl, AppSettings? settings = null)
         {
             AppSettings = settings ?? new AppSettings();
+            Palette = new GatePaletteViewModel(AppSettings.GatePalette);
             _gateConnections = [];
 
             _tabControl = tabControl;
@@ -550,6 +560,47 @@ namespace SmaHo_C_IDE.Application
             {
                 _currentPage?.ClearTransientVisuals();
                 UpdateDefaultModeStatus();
+                UpdateActivePaletteType();
+            }
+        }
+
+        /// <summary>Beginnt das Platzieren eines Gattertyps.</summary>
+        public void StartPlacing(GateType gateType)
+        {
+            AddGateType(gateType);
+            CurrentEditMode = EditMode.AddGate;
+        }
+
+        /// <summary>
+        /// Platziert den zuletzt benutzten Gattertyp und blendet dazu die Gatter-Leiste ein. Wurde noch keiner benutzt,
+        /// bleibt der Modus unverändert.
+        /// </summary>
+        public void StartPlacingLastType()
+        {
+            Palette.IsVisible = true;
+            if (_currentNewGateType == GateType.None)
+                OnPageStatusChanged(cNoGateTypeText, StatusSeverity.Info);
+            else
+                StartPlacing(_currentNewGateType);
+        }
+
+        /// <summary>
+        /// Lässt für die Dauer von <paramref name="runDragDrop"/> genau ein Gatter dieses Typs auf der aktuellen Seite ablegen.
+        /// Danach ist immer der Auswahl-Modus aktiv, auch wenn nichts abgelegt wurde.
+        /// </summary>
+        public void DragGate(GateType gateType, Action runDragDrop)
+        {
+            StartPlacing(gateType);
+            var page = CurrentPage;
+            page.AcceptsGateDrop = true;
+            try
+            {
+                runDragDrop();
+            }
+            finally
+            {
+                page.AcceptsGateDrop = false;
+                CurrentEditMode = EditMode.Select;
             }
         }
 
@@ -957,6 +1008,7 @@ namespace SmaHo_C_IDE.Application
             page.GraphChanged += RefreshStatsAndConnections;
             page.StatusChanged += OnPageStatusChanged;
             page.JumpRequested += JumpToSignal;
+            page.PlacingEndRequested += () => CurrentEditMode = EditMode.Select;
             page.ChangeCompleted += description => RecordPageChange(page, description);
             page.RevertRequested += () => RevertPage(page);
             viewport.ZoomChanged += RefreshZoomText;
@@ -1060,7 +1112,7 @@ namespace SmaHo_C_IDE.Application
         {
             if (_currentNewGateType == GateType.None)
             {
-                OnPageStatusChanged("Bitte zuerst ein Gatter über das Werkzeugmenü auswählen.", StatusSeverity.Warning);
+                OnPageStatusChanged(cNoGateTypeText, StatusSeverity.Warning);
                 return null;
             }
 
@@ -1100,7 +1152,7 @@ namespace SmaHo_C_IDE.Application
             StatusText = _currentMode switch
             {
                 EditMode.Select => "Auswählen: Klick oder Rahmen wählt Gatter aus (Umschalt/Strg erweitert), Ziehen verschiebt, Doppelklick öffnet Gattereinstellungen.",
-                EditMode.AddGate => $"Gatter platzieren ({GateTypeInfo.GetDisplayName(_currentNewGateType)}): Auf Zeichenfläche klicken (Esc = Zurück).",
+                EditMode.AddGate => $"Gatter platzieren ({GateTypeInfo.GetDisplayName(_currentNewGateType)}): Auf Zeichenfläche klicken (Esc/Rechtsklick = Zurück).",
                 EditMode.Connect => "Verbinden: Von Pin, Knotenpunkt oder Leitung zu Pin/Leitung ziehen oder nacheinander anklicken (Rechtsklick/Esc = Abbrechen).",
                 EditMode.Remove => "Löschen / Trennen: Auf Gatter klicken (löscht Gatter) oder auf Leitung klicken (trennt Segment/Netz).",
                 _ => "Bereit."

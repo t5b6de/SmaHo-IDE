@@ -56,6 +56,12 @@ namespace SmaHo_C_IDE.Application
         /// <summary>Zur Gegenstelle einer Signal-Flagge auf dieser oder einer anderen Seite springen.</summary>
         public event Action<SignalLocation>? JumpRequested;
 
+        /// <summary>Das Platzieren soll enden und der Auswahl-Modus zurückkehren.</summary>
+        public event Action? PlacingEndRequested;
+
+        /// <summary>Aus der Gatter-Leiste wird gerade ein Gatter gezogen; nur dann nimmt die Zeichenfläche etwas an.</summary>
+        internal bool AcceptsGateDrop { get; set; }
+
         /// <summary>Zeigt den Einstellungsdialog an, true = OK. In Tests ersetzbar.</summary>
         internal Func<GateSettingsViewModelBase, Window?, bool> ShowSettingsDialog { get; set; } = GateSettingsDialog.ShowFor;
 
@@ -159,6 +165,11 @@ namespace SmaHo_C_IDE.Application
             _surface.MouseLeftButtonUp += CanvasOnMouseUp;
             _surface.MouseRightButtonDown += CanvasOnMouseRightButtonDown;
             _surface.MouseLeave += CanvasOnMouseLeave;
+            _surface.AllowDrop = true;
+            _surface.DragEnter += SurfaceOnDragOver;
+            _surface.DragOver += SurfaceOnDragOver;
+            _surface.DragLeave += (_, _) => RemoveGatePreview();
+            _surface.Drop += SurfaceOnDrop;
             _surface.LostMouseCapture += (_, e) =>
             {
                 // Maus entzogen (z. B. Fensterwechsel): Das Loslassen käme nie an
@@ -504,7 +515,47 @@ namespace SmaHo_C_IDE.Application
             {
                 e.Handled = true;
             }
+            else if (EditState.EditMode == EditMode.AddGate)
+            {
+                PlacingEndRequested?.Invoke();
+                e.Handled = true;
+            }
         }
+
+        private void SurfaceOnDragOver(object sender, DragEventArgs e)
+        {
+            e.Handled = true;
+            if (CanDropGate(e))
+            {
+                e.Effects = DragDropEffects.Copy;
+                UpdateGatePreview(e.GetPosition(_canvas));
+            }
+            else
+            {
+                e.Effects = DragDropEffects.None;
+                RemoveGatePreview();
+            }
+        }
+
+        /// <summary>Setzt das gezogene Gatter wie ein Klick, danach ist wieder der Auswahl-Modus aktiv.</summary>
+        private void SurfaceOnDrop(object sender, DragEventArgs e)
+        {
+            e.Handled = true;
+            if (!CanDropGate(e))
+            {
+                e.Effects = DragDropEffects.None;
+                return;
+            }
+
+            // Zuerst den Modus wechseln, damit in der Statuszeile das Ergebnis des Platzierens stehen bleibt
+            AcceptsGateDrop = false;
+            PlacingEndRequested?.Invoke();
+            HandlePlaceGate(e.GetPosition(_canvas));
+        }
+
+        /// <summary>Wie beim Klicken wird kein Gatter auf ein vorhandenes gesetzt.</summary>
+        private bool CanDropGate(DragEventArgs e) =>
+            AcceptsGateDrop && EditState.IsActivated && FindGateControl(e.OriginalSource) == null;
 
         private void CanvasOnMouseLeave(object sender, MouseEventArgs e)
         {
