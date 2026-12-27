@@ -13,6 +13,19 @@ namespace SmaHo_C_IDE.Application
             Pages.SequenceEqual(other.Pages) && IoNames.SequenceEqual(other.IoNames);
     }
 
+    /// <summary>Unveränderlicher Stand für die automatische Sicherung, auch außerhalb des Oberflächen-Threads verwendbar.</summary>
+    /// <param name="SavedText">Zuletzt gespeicherter Stand; leer, wenn es keinen gibt.</param>
+    public sealed record BackupState(ProjectSettings Settings, ProjectSnapshot Snapshot, string SavedText)
+    {
+        /// <summary>Inhalt der vollständigen Projektdatei, wie <see cref="SchematicEditor.ExportProject"/> ihn ergäbe.</summary>
+        public string ToText() => ProjectSerializer.Serialize(new ProjectDocument
+        {
+            Settings = Settings,
+            IoNames = [.. Snapshot.IoNames],
+            Pages = Snapshot.Pages.Select(p => ProjectSerializer.DeserializePage(p.Content)).ToList()
+        });
+    }
+
     /// <summary>
     /// Verlauf der Projektstände für Undo/Redo, nur im Arbeitsspeicher. Jeder Stand enthält alle Seiten;
     /// unveränderte Seiten teilen sich denselben <see cref="PageSnapshot"/> und kosten daher keinen Speicher.

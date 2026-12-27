@@ -25,7 +25,11 @@ namespace SmaHo_C_IDE
     {
         private const int WM_MOUSEHWHEEL = 0x020E;
 
-        private const string cProjectFileFilter = "SmaHo-Projekt (*.smaho)|*.smaho|Alle Dateien (*.*)|*.*";
+        private const string cProjectFilter = "SmaHo-Projekt (*.smaho)|*.smaho";
+        private const string cAllFilesFilter = "Alle Dateien (*.*)|*.*";
+
+        internal static string OpenFilter =>
+            $"{cProjectFilter}|Automatische Sicherungen (*.shc0 bis *.shc9)|{BackupFiles.DialogPattern}|{cAllFilesFilter}";
 
         /// <summary>Eigenes Format, damit andere Programme das Gezogene nicht als Text annehmen.</summary>
         private const string cGateDragFormat = "SmaHo-C IDE Gattertyp";
@@ -35,6 +39,21 @@ namespace SmaHo_C_IDE
         private readonly AppSettingsStore? _settingsStore;
 
         private readonly IPrintOutput? _printOutput;
+
+        /// <summary>Automatische Sicherung; null = ausgeschaltet, z. B. in Tests.</summary>
+        internal AutoBackup? Backups { get; }
+
+        /// <summary>Fragt nach der zu öffnenden Datei, null = abgebrochen. In Tests ersetzbar.</summary>
+        internal Func<string?> ChooseFileToOpen { get; set; }
+
+        /// <summary>Fragt nach dem Ziel zum Speichern: vorgeschlagener Name und Ordner (null = zuletzt benutzter). In Tests ersetzbar.</summary>
+        internal Func<string, string?, string?> ChooseFileToSave { get; set; }
+
+        /// <summary>Frage mit Ja, Nein und Abbrechen. In Tests ersetzbar.</summary>
+        internal Func<string, MessageBoxResult> Ask { get; set; }
+
+        /// <summary>Zeigt eine Fehlermeldung. In Tests ersetzbar.</summary>
+        internal Action<string> ShowError { get; set; }
 
         /// <summary>Zeigt den Druckdialog bis zum Schließen. In Tests ersetzbar.</summary>
         internal Action<PrintViewModel> ShowPrintDialog { get; set; }
@@ -56,7 +75,9 @@ namespace SmaHo_C_IDE
 
         /// <param name="settingsStore">Einstellungsdatei des Benutzers; null = nur Standardwerte, nichts speichern.</param>
         /// <param name="printOutput">Drucker und PDF-Export; null = nicht möglich.</param>
-        public MainWindow(AppSettingsStore? settingsStore, IPrintOutput? printOutput = null)
+        /// <param name="createBackups">Automatische Sicherung für den Editor des Fensters; null = keine.</param>
+        public MainWindow(
+            AppSettingsStore? settingsStore, IPrintOutput? printOutput = null, Func<SchematicEditor, AutoBackup>? createBackups = null)
         {
             InitializeComponent();
             _settingsStore = settingsStore;
@@ -67,6 +88,26 @@ namespace SmaHo_C_IDE
             Confirm = question =>
                 MessageBox.Show(this, question, "SmaHo IDE", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
 
+            Ask = question => MessageBox.Show(this, question, "SmaHo IDE", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            ShowError = message => MessageBox.Show(this, message, "SmaHo IDE", MessageBoxButton.OK, MessageBoxImage.Error);
+            ChooseFileToOpen = () =>
+            {
+                var dialog = new OpenFileDialog { Filter = OpenFilter };
+                return dialog.ShowDialog(this) == true ? dialog.FileName : null;
+            };
+            ChooseFileToSave = (name, folder) =>
+            {
+                var dialog = new SaveFileDialog
+                {
+                    Filter = $"{cProjectFilter}|{cAllFilesFilter}",
+                    DefaultExt = ProjectSerializer.FileExtension,
+                    FileName = name
+                };
+                if (folder != null)
+                    dialog.InitialDirectory = folder;
+                return dialog.ShowDialog(this) == true ? dialog.FileName : null;
+            };
+
             bool isDamaged = false;
             _Editor = new SchematicEditor(PagesTabControl, settingsStore?.Load(out isDamaged));
             if (isDamaged)
@@ -75,6 +116,7 @@ namespace SmaHo_C_IDE
             _Editor.PageDeletionRequested += DeletePage;
             this.DataContext = _Editor;
             BuildGridMenu();
+            Backups = createBackups?.Invoke(_Editor);
 
             _Editor.Palette.PropertyChanged += (_, e) =>
             {
@@ -131,7 +173,60 @@ namespace SmaHo_C_IDE
             base.OnClosing(e);
             if (!e.Cancel && !ConfirmDiscardChanges())
                 e.Cancel = true;
+
+            // Erst jetzt ist Ungespeichertes gespeichert oder bewusst verworfen
+            if (!e.Cancel)
+                Backups?.Close();
         }
+
+        /// <summary>
+        /// Bietet nach einem Absturz die Sicherungen an, die neueste zuerst. Sobald eine geöffnet ist, bleiben die übrigen
+        /// für den nächsten Start.
+        /// </summary>
+        internal async void OfferCrashedSessions()
+        {
+            if (Backups == null)
+                return;
+
+            var crashed = await Backups.FindCrashedAsync();
+            for (int i = 0; i < crashed.Count; i++)
+            {
+                var session = crashed[i];
+                switch (Ask(GetCrashQuestion(session)))
+                {
+                    case MessageBoxResult.Yes when ConfirmDiscardChanges() && OpenCrashed(session):
+                        foreach (var remaining in crashed.Skip(i + 1))
+                            Backups.Release(remaining);
+                        return;
+                    case MessageBoxResult.No:
+                        Backups.Decline(session);
+                        break;
+                    default:
+                        Backups.Release(session);
+                        break;
+                }
+            }
+        }
+
+        private bool OpenCrashed(CrashedSession session)
+        {
+            if (!TryFileAction("Die Sicherung konnte nicht geöffnet werden.", () => _Editor.OpenBackup(session.BackupPath, session.TargetPath)))
+                return false;
+
+            Backups!.Recovered(session);
+            return true;
+        }
+
+        private static string GetCrashQuestion(CrashedSession session) =>
+            $"Das Projekt \"{session.ProjectName}\" wurde nicht ordentlich beendet. " +
+            $"Es gibt eine automatische Sicherung vom {session.Time:dd.MM.yyyy, HH:mm:ss} mit ungespeicherten Änderungen.\n\n" +
+            (session.IsProjectNewer ? "Achtung: Die Projektdatei wurde danach noch einmal gespeichert.\n\n" : string.Empty) +
+            "Sicherung öffnen?\n\n" +
+            "Ja: öffnen; Speichern fragt danach nach dem Ziel.\n" +
+            (session.IsInUserFolder
+                ? "Nein: verwerfen. Der Stand ist nirgends sonst gespeichert und wird endgültig gelöscht.\n"
+                : "Nein: nicht mehr anbieten. Die Sicherung bleibt neben dem Projekt erhalten.\n") +
+            "Abbrechen: beim nächsten Start erneut fragen.";
 
         private void NewProject_Click(object sender, RoutedEventArgs e) => NewProject();
 
@@ -177,8 +272,11 @@ namespace SmaHo_C_IDE
 
         private void NewProject()
         {
-            if (ConfirmDiscardChanges())
-                _Editor.NewProject();
+            if (!ConfirmDiscardChanges())
+                return;
+
+            _Editor.NewProject();
+            Backups?.ProjectOpened(openedFrom: null);
         }
 
         private void OpenProject()
@@ -186,9 +284,19 @@ namespace SmaHo_C_IDE
             if (!ConfirmDiscardChanges())
                 return;
 
-            var dialog = new OpenFileDialog { Filter = cProjectFileFilter };
-            if (dialog.ShowDialog(this) == true)
-                TryFileAction("Das Projekt konnte nicht geöffnet werden.", () => _Editor.OpenProject(dialog.FileName));
+            if (ChooseFileToOpen() is not string path)
+                return;
+
+            bool isOpened = TryFileAction("Das Projekt konnte nicht geöffnet werden.", () =>
+            {
+                // Neben einer Sicherung im Benutzerprofil liegt kein Projekt, das sich als Ziel vorschlagen ließe
+                if (BackupFiles.IsBackup(path) && Backups?.IsInUserFolder(path) == true)
+                    _Editor.OpenBackup(path, targetPath: null);
+                else
+                    _Editor.OpenProject(path);
+            });
+            if (isOpened)
+                Backups?.ProjectOpened(openedFrom: path);
         }
 
         private bool SaveProject()
@@ -198,18 +306,20 @@ namespace SmaHo_C_IDE
 
         private bool SaveProjectAs()
         {
-            var dialog = new SaveFileDialog
-            {
-                Filter = cProjectFileFilter,
-                DefaultExt = ProjectSerializer.FileExtension,
-                FileName = _Editor.ProjectName
-            };
-            return dialog.ShowDialog(this) == true && SaveProjectTo(dialog.FileName);
+            string? target = _Editor.TargetPath;
+            string? path = target == null
+                ? ChooseFileToSave(_Editor.ProjectName, null)
+                : ChooseFileToSave(Path.GetFileName(target), Path.GetDirectoryName(target));
+            return path != null && SaveProjectTo(path);
         }
 
         private bool SaveProjectTo(string path)
         {
-            return TryFileAction("Das Projekt konnte nicht gespeichert werden.", () => _Editor.SaveProject(path));
+            if (!TryFileAction("Das Projekt konnte nicht gespeichert werden.", () => _Editor.SaveProject(path)))
+                return false;
+
+            Backups?.ProjectSaved();
+            return true;
         }
 
         /// <summary>Bietet bei ungespeicherten Änderungen das Speichern an. False = Vorgang abbrechen.</summary>
@@ -218,14 +328,7 @@ namespace SmaHo_C_IDE
             if (!_Editor.IsModified)
                 return true;
 
-            var answer = MessageBox.Show(
-                this,
-                $"Änderungen am Projekt \"{_Editor.ProjectName}\" speichern?",
-                "SmaHo IDE",
-                MessageBoxButton.YesNoCancel,
-                MessageBoxImage.Question);
-
-            return answer switch
+            return Ask($"Änderungen am Projekt \"{_Editor.ProjectName}\" speichern?") switch
             {
                 MessageBoxResult.Yes => SaveProject(),
                 MessageBoxResult.No => true,
@@ -270,7 +373,7 @@ namespace SmaHo_C_IDE
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
             {
-                MessageBox.Show(this, $"{errorMessage}\n\n{ex.Message}", "SmaHo IDE", MessageBoxButton.OK, MessageBoxImage.Error);
+                ShowError($"{errorMessage}\n\n{ex.Message}");
                 return false;
             }
         }
@@ -308,6 +411,7 @@ namespace SmaHo_C_IDE
                 return;
 
             _Editor.ApplyAppSettings(settings);
+            Backups?.ApplySettings(settings.Backup);
             if (_settingsStore != null)
                 TryFileAction(
                     "Die Programmeinstellungen konnten nicht gespeichert werden und gelten nur, bis das Programm beendet wird.",

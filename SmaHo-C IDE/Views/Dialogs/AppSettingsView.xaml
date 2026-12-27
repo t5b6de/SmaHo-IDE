@@ -28,6 +28,18 @@
             </StackPanel>
         </GroupBox>
 
+        <GroupBox Header="Automatische Sicherung" Padding="8" Margin="0,8,0,0">
+            <StackPanel>
+                <CheckBox x:Name="BackupBox" Content="Projekt automatisch _sichern" IsChecked="{Binding IsBackupEnabled}"
+                          ToolTip="Sicherungen liegen neben der Projektdatei (.shc0 = neueste bis .shc9 = älteste)" />
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0" IsEnabled="{Binding IsBackupEnabled}">
+                    <TextBlock Text="Abstand:" Width="100" VerticalAlignment="Center" />
+                    <ComboBox x:Name="BackupIntervalBox" Width="110" ItemsSource="{Binding BackupIntervals}"
+                              DisplayMemberPath="Text" SelectedValuePath="Minutes" SelectedValue="{Binding BackupIntervalMinutes}" />
+                </StackPanel>
+            </StackPanel>
+        </GroupBox>
+
         <GroupBox Header="Vorgaben für neue Projekte" Padding="8" Margin="0,8,0,0">
             <dialogs:ProjectSettingsView DataContext="{Binding NewProject}" />
         </GroupBox>

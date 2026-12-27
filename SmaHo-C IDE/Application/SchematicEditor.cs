@@ -48,6 +48,9 @@ namespace SmaHo_C_IDE.Application
         private string _savedState = string.Empty;
         private string? _projectPath;
 
+        /// <summary>Name aus einer geöffneten Sicherung, bis ein Ziel gewählt ist.</summary>
+        private string? _backupName;
+
         private EditorPage? _currentPage;
         internal EditorPage CurrentPage => _currentPage!;
         private int _pageCounter;
@@ -228,9 +231,12 @@ namespace SmaHo_C_IDE.Application
             }
         }
 
-        public string ProjectName => ProjectPath == null ? "Unbenannt" : Path.GetFileNameWithoutExtension(ProjectPath);
+        public string ProjectName => ProjectPath == null ? _backupName ?? "Unbenannt" : Path.GetFileNameWithoutExtension(ProjectPath);
 
-        public string WindowTitle => $"{ProjectName} – SmaHo IDE";
+        /// <summary>Vorschlag zum Speichern einer geöffneten Sicherung: die Projektdatei, zu der sie gehört; sonst null.</summary>
+        public string? TargetPath { get; private set; }
+
+        public string WindowTitle => $"{ProjectName}{(_backupName == null ? "" : " (Sicherung)")} – SmaHo IDE";
 
         /// <summary>True, wenn das Projekt vom zuletzt gespeicherten Stand abweicht.</summary>
         public bool IsModified => ProjectSerializer.Serialize(ExportProject()) != _savedState;
@@ -242,28 +248,67 @@ namespace SmaHo_C_IDE.Application
             UpdateDefaultModeStatus();
         }
 
+        /// <summary>Öffnet eine Projektdatei oder eine Sicherung (<see cref="OpenBackup"/>).</summary>
         /// <exception cref="InvalidDataException">Datei fehlerhaft; das aktuelle Projekt bleibt unverändert.</exception>
         public void OpenProject(string path)
         {
+            if (BackupFiles.IsBackup(path))
+            {
+                OpenBackup(path, BackupFiles.GetProjectPath(path));
+                return;
+            }
+
             LoadProject(ProjectSerializer.Load(path));
             MarkAsSaved(path);
             OnPageStatusChanged($"Projekt \"{ProjectName}\" geöffnet.", StatusSeverity.Info);
         }
 
+        /// <summary>
+        /// Öffnet eine Sicherung als ungespeichertes Projekt ohne eigene Datei, damit Speichern nach dem Ziel fragt.
+        /// </summary>
+        /// <param name="targetPath">Vorschlag für das Ziel; null, wenn das Projekt nie gespeichert wurde.</param>
+        /// <exception cref="InvalidDataException">Datei fehlerhaft; das aktuelle Projekt bleibt unverändert.</exception>
+        public void OpenBackup(string path, string? targetPath)
+        {
+            LoadProject(ProjectSerializer.Load(path));
+            _savedState = string.Empty;
+            SetProject(null, Path.GetFileNameWithoutExtension(path), targetPath);
+            OnPageStatusChanged(
+                $"Sicherung von \"{ProjectName}\" vom {File.GetLastWriteTime(path):g} geöffnet. Speichern fragt nach dem Ziel.",
+                StatusSeverity.Info);
+        }
+
+        /// <exception cref="IOException">Nicht möglich oder das Ziel ist eine Sicherung.</exception>
         public void SaveProject(string path)
         {
+            if (BackupFiles.IsBackup(path))
+                throw new IOException("Dateien mit den Endungen .shc0 bis .shc9 sind automatischen Sicherungen vorbehalten.");
+
             string state = ProjectSerializer.Serialize(ExportProject());
             ProjectSerializer.Save(path, state);
             _savedState = state;
-            ProjectPath = path;
+            SetProject(path);
             OnPageStatusChanged($"Projekt \"{ProjectName}\" gespeichert.", StatusSeverity.Info);
         }
 
         private void MarkAsSaved(string? path)
         {
             _savedState = ProjectSerializer.Serialize(ExportProject());
+            SetProject(path);
+        }
+
+        private void SetProject(string? path, string? backupName = null, string? targetPath = null)
+        {
+            _backupName = backupName;
+            TargetPath = targetPath;
             ProjectPath = path;
         }
+
+        /// <summary>
+        /// Letzter abgeschlossener Stand für die automatische Sicherung. Kostet auch bei großen Projekten keine Zeit und
+        /// berührt keine laufende Aktion, weil der Verlauf die Seiten schon fertig beschrieben enthält.
+        /// </summary>
+        public BackupState CaptureForBackup() => new(ProjectSettings, _history.Current, _savedState);
 
         /// <summary>Beschreibt das gesamte Projekt unabhängig von der Oberfläche. Beendet laufende Eingaben.</summary>
         public ProjectDocument ExportProject()

@@ -42,7 +42,8 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
   - Own icons for `SmaHo-C IDE` and `SmaHo-C Debugger`, shown in title bar, taskbar and Explorer; both still use the Windows default. One `.ico` per application with several sizes (about 16 to 256 px), set as `ApplicationIcon` in the `.csproj`. The two should look related but be easy to tell apart. The design is still open.
 - **Crossing markers**: done, the wire drawn last gets a small arc, see `docs/routing-and-nets.md` ("Crossing Arcs").
 - **Undo / Redo (`Ctrl+Z` / `Ctrl+Y`)**: done, see `docs/architecture.md` ("Undo / Redo").
-- **Crash recovery (idea)**: periodic autosave to a separate file; not covered by the undo history.
+- **Automatic backups**: done, see `docs/architecture.md` ("Automatic Backups"). As in EAGLE, they lie next to the project file (`Hauptsteuerung.shc0` = newest to `.shc9` = oldest) and also serve as a short history, so saving never deletes them (concept decided 2026-12-27).
+- **TODO – Menu entries without function**: `Zeichnung hinzufügen`, `Dokumentation öffnen`, `Über...`. The controller and debug entries stay, but disabled until step E (§3).
 - **Stable gate keys in project files (idea)**: `key` is renumbered on every export, so deleting a gate changes all following references and inflates Git diffs.
 - **Menu entry `Beenden`**: done, closes via `MainWindow.OnClosing` including the prompt for unsaved changes.
 - **Clicking existing gates while placing** (`EditMode.AddGate`): done, see `docs/architecture.md` (`EditorPage.cs`). There is deliberately no general overlap check.

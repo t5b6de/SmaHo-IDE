@@ -27,9 +27,11 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
   - Mehrere Zeichnungen über Tabs (`+`-Tab für neue Zeichnungen), jede mit praktisch unbegrenzter Zeichenfläche.
   - Zoom mit dem Mausrad (10–800 %), Verschieben mit gedrückter mittlerer Maustaste, `Alles anzeigen` (`Pos1`) und `Zoom 100 %` (`Strg+0`).
   - Einstellbares Fangraster von 0,025 bis 10 mm (`Ansicht` > `Raster`, Standard 2,5 mm), als Punkte oder Linien im Hintergrund sichtbar. Beim Herauszoomen wird nur noch jede n-te Linie gezeigt.
-  - Einstellungsdialog (`Werkzeuge` > `Einstellungen...`) mit getrennten Bereichen für das Programm (Darstellung des Rasters, Vorgaben für neue Projekte; gespeichert pro Benutzer unter `%APPDATA%\SmaHo-C IDE\settings.json`) und das aktuelle Projekt.
+  - Einstellungsdialog (`Werkzeuge` > `Einstellungen...`) mit getrennten Bereichen für das Programm (Darstellung des Rasters, automatische Sicherung, Vorgaben für neue Projekte; gespeichert pro Benutzer unter `%APPDATA%\SmaHo-C IDE\settings.json`) und das aktuelle Projekt.
 - **Projektdateien & Undo/Redo**
   - Neu, Öffnen, Speichern und Speichern unter (`.smaho`, JSON) mit Rückfrage bei ungespeicherten Änderungen.
+  - Automatische Sicherung alle 5 Minuten (Abstand einstellbar, abschaltbar), sofern sich etwas geändert hat: `Hauptsteuerung.shc0` (neueste) bis `Hauptsteuerung.shc9` (älteste) neben der Projektdatei, jeweils vollständige Projektdateien. Öffnen über `Projekt öffnen...` mit dem Dateityp `Automatische Sicherungen`; Speichern fragt danach nach dem Ziel.
+  - Noch nie gespeicherte Projekte werden bis zum ersten Speichern unter `%LOCALAPPDATA%\SmaHo-C IDE\Backups` gesichert. Nach einem Absturz bietet die IDE beim nächsten Start die neueste Sicherung an.
   - `Strg+Z` / `Strg+Y` für alle Änderungen am Schaltplan einschließlich Zeichnungen, bis zu 100 Schritte.
 - **Drucken und PDF-Export** (`Datei` > `Drucken...` oder `Strg+P`, `Datei` > `Exportieren (PDF)...`)
   - Gemeinsamer Dialog mit Vorschau: aktuelle, alle oder ausgewählte Zeichnungen, A4 bis A1 im Quer- oder Hochformat. Leere Zeichnungen werden übersprungen.

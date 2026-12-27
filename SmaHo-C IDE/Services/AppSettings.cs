@@ -59,6 +59,18 @@ namespace SmaHo_C_IDE.Services
         internal bool IsValid => FixedScaleDenominator is not { } denominator || SheetLayout.ScaleDenominators.Contains(denominator);
     }
 
+    /// <summary>Automatische Sicherung des offenen Projekts.</summary>
+    public sealed record BackupSettings
+    {
+        public const int MinIntervalMinutes = 1;
+        public const int MaxIntervalMinutes = 120;
+
+        public bool IsEnabled { get; init; } = true;
+        public int IntervalMinutes { get; init; } = 5;
+
+        internal bool IsValid => IntervalMinutes is >= MinIntervalMinutes and <= MaxIntervalMinutes;
+    }
+
     /// <summary>
     /// Programmeinstellungen eines Benutzers, unabhängig von Projekten. Die Startwerte sind die Standardwerte;
     /// sie gelten auch für Angaben, die in einer älteren Einstellungsdatei noch fehlen.
@@ -70,6 +82,8 @@ namespace SmaHo_C_IDE.Services
         public GatePaletteSettings GatePalette { get; init; } = new();
 
         public PrintSettings Print { get; init; } = new();
+
+        public BackupSettings Backup { get; init; } = new();
 
         /// <summary>Vorgaben für neue Projekte.</summary>
         public ProjectSettings NewProject { get; init; } = new();
