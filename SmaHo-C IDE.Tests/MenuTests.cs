@@ -80,7 +80,8 @@ namespace SmaHo_C_IDE.Tests
 
             var dialog = new AboutDialog();
             StringAssert.Contains(dialog.Title, "SmaHo-C IDE");
-            StringAssert.Matches(dialog.VersionLabel.Text, new(@"^Version \d+\.\d+\.\d+$"));
+            // Jahr.Monat.Nummer des Releases
+            StringAssert.Matches(dialog.VersionLabel.Text, new(@"^Version \d{2}\.([1-9]|1[0-2])\.[1-9]\d*$"));
             StringAssert.Contains(dialog.FirmwareLabel.Text, "2.2");
         }
 

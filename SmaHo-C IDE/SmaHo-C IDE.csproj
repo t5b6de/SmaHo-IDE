@@ -7,6 +7,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <!-- Jahr.Monat.Nummer des Releases, bei jedem Release anpassen (ohne führende Null beim Monat) -->
+    <Version>26.12.1</Version>
   </PropertyGroup>
 
   <ItemGroup>
