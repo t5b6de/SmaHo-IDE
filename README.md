@@ -21,11 +21,12 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 
 ### Bereits implementiert
 - **Hauptfenster & Navigation** (`MainWindow.xaml`)
-  - Menüleiste mit Projektdateien (`Datei`), Undo/Redo, Ausschneiden/Kopieren/Einfügen und Namen der Ein-/Ausgänge (`Bearbeiten`), Schaltplanprüfung (`Werkzeuge`) sowie Zoom und Raster (`Ansicht`). Drucken, PDF-Export, `Arbeitsfläche/Seite hinzufügen`, die übrigen Einträge in `Werkzeuge` und `Hilfe` sind noch ohne Funktion.
+  - Menüleiste mit Projektdateien (`Datei`), Undo/Redo, Ausschneiden/Kopieren/Einfügen und Namen der Ein-/Ausgänge (`Bearbeiten`), Schaltplanprüfung und Einstellungen (`Werkzeuge`) sowie Zoom und Raster (`Ansicht`). Drucken, PDF-Export, `Arbeitsfläche/Seite hinzufügen`, die übrigen Einträge in `Werkzeuge` und `Hilfe` sind noch ohne Funktion.
   - Linke Werkzeugleiste mit Modus-Umschaltung (`Select`, `AddGate`, `Connect`, `Remove`) inkl. Tooltips, `Esc`-Abbruch und Statusleiste mit Live-Diagnose & Seitenzählern.
   - Mehrere Seiten über Tabs (`+`-Tab für neue Seiten), jede mit praktisch unbegrenzter Zeichenfläche.
   - Zoom mit dem Mausrad (10–800 %), Verschieben mit gedrückter mittlerer Maustaste, `Alles anzeigen` (`Pos1`) und `Zoom 100 %` (`Strg+0`).
-  - Einstellbares Fangraster von 0,025 bis 10 mm (`Ansicht` > `Raster`, Standard 2,5 mm); das Raster wird noch nicht gezeichnet.
+  - Einstellbares Fangraster von 0,025 bis 10 mm (`Ansicht` > `Raster`, Standard 2,5 mm), als Punkte oder Linien im Hintergrund sichtbar. Beim Herauszoomen wird nur noch jede n-te Linie gezeigt.
+  - Einstellungsdialog (`Werkzeuge` > `Einstellungen...`) mit getrennten Bereichen für das Programm (Darstellung des Rasters, Vorgaben für neue Projekte; gespeichert pro Benutzer unter `%APPDATA%\SmaHo-C IDE\settings.json`) und das aktuelle Projekt.
 - **Projektdateien & Undo/Redo**
   - Neu, Öffnen, Speichern und Speichern unter (`.smaho`, JSON) mit Rückfrage bei ungespeicherten Änderungen.
   - `Strg+Z` / `Strg+Y` für alle Änderungen am Schaltplan einschließlich Seiten, bis zu 100 Schritte.
@@ -66,7 +67,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 ### Noch unvollständig / offene Baustellen
 1. **Controller-Anbindung**: Übertragen zum und Lesen vom Controller stehen noch aus.
 2. **Leitungsführung**: Leitungen weichen Gattern nicht aus, und Kreuzungen werden noch nicht besonders gekennzeichnet.
-3. **Weitere Funktionen**: Drucken/PDF-Export, sichtbares Raster und ein Dialog für Programmeinstellungen fehlen noch.
+3. **Weitere Funktionen**: Drucken/PDF-Export fehlt noch.
 
 ---
 

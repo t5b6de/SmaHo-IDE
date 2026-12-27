@@ -25,11 +25,8 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
   - **Compiler**: done for all I/Os (steps C and D2 in §3).
 - **Graphical gate symbols**: done, see `docs/architecture.md` ("Gate Symbols"). I/O gates deliberately keep the lettering `IN` / `OUT` / `VIN` / `VOUT` (pictograms were tried and rejected).
 - **MDS behaviour**: done in the firmware repo (commit `6c1075c`, 2026-12-25; EEPROM format unchanged). `Mode +` steps AUTO -> ON -> OFF -> AUTO, `Mode −` backwards. AUTO: `Out` follows `In`; ON: `Out` = 1; OFF: `Out` = 0, as the gate symbol shows. Earlier builds kept the last AUTO value at `Out`.
-- **TODO – Application settings dialog**:
-  - General IDE settings (not per gate; gate settings already have `GateSettingsDialog`), stored per user and independent of project files. Prerequisite for the background grid below.
-  - Also edits `ProjectSettings` of the open project and the user defaults for new projects; both use the same class and can share one view.
-- **TODO – Background grid**:
-  - Subtle grid on the drawing area for orientation while zooming/scrolling, configurable in the application settings dialog. Hook point: `Views/Controls/SchematicViewport.cs` (must follow zoom and offset). Snapping is done (`Helper/DrawingGrid.cs`, menu `Ansicht > Raster`); only the display is missing.
+- **Application settings dialog**: done (`Werkzeuge > Einstellungen...`), see `docs/architecture.md` ("Application and Project Settings"). Prepared for colors, language and pin circles (§5), which are not implemented.
+- **Background grid**: done (dots or lines, can be switched off), see `docs/architecture.md` ("Visible Grid").
 - **TODO – Wire split tool**:
   - Own tool/edit mode that divides a straight wire leg at the clicked point into two parallel, separately draggable legs (counterpart to the leg snapping in `SegmentDragSession`, which merges them again). Note: `OrthogonalRouter.Simplify` removes collinear points, so a split must create an offset right away or keep the split point explicitly.
 - **TODO – Break wires in the middle (polish)**:
@@ -45,6 +42,8 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
   - Free text and frame elements on the drawing area for documentation and visual grouping; ignored by the compiler. They must become selectable, movable and deletable like gates (`PageSelection`, `GateMoveSession`).
 - **TODO – Print / PDF export**:
   - Menu entries exist without function. Always use the light color scheme; scale is 4 units = 1 mm.
+- **TODO – Application icons**:
+  - Own icons for `SmaHo-C IDE` and `SmaHo-C Debugger`, shown in title bar, taskbar and Explorer; both still use the Windows default. One `.ico` per application with several sizes (about 16 to 256 px), set as `ApplicationIcon` in the `.csproj`. The two should look related but be easy to tell apart. The design is still open.
 - **TODO – Crossing markers**: draw unconnected wire crossings as a small arc, see `docs/routing-and-nets.md` §2.
 - **Undo / Redo (`Ctrl+Z` / `Ctrl+Y`)**: done, see `docs/architecture.md` ("Undo / Redo").
 - **Crash recovery (idea)**: periodic autosave to a separate file; not covered by the undo history.
@@ -113,7 +112,7 @@ Split only where code has a second user or must stay free of WPF:
 
 ## 5. Later Ideas (Not Scheduled)
 Collected so they do not get lost; no design decisions made yet.
-- **Dark mode**: optionally following the system setting. Colors are currently hard-coded in about 20 files and need central resources first; put new colors there from now on.
+- **Dark mode**: optionally following the system setting. Colors are currently hard-coded in about 20 files and need central resources first. Already central: `Views/SelectionBrushes.cs` and `Views/DrawingAreaBrushes.cs` (background, grid).
 - **User-defined colors**: let the user adjust the color scheme in the settings dialog. Builds on the same central color resources as dark mode.
 - **Language setting / internationalization**: UI texts from language files (JSON is an option). Texts are currently hard-coded in German in XAML and C#, including status and error messages.
 - **Highlight gate connection points**: optional dashed circles around the pins of gates, switched on and off in the settings dialog.

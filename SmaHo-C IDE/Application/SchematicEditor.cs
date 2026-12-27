@@ -132,6 +132,7 @@ namespace SmaHo_C_IDE.Application
             {
                 if (_grid.StepMillimeters == value) return;
                 _grid.StepMillimeters = value;
+                UpdateVisibleGrid();
                 NotifyGridChanged();
                 OnPageStatusChanged($"{GridText} – vorhandene Elemente rasten erst beim Verschieben ein.", StatusSeverity.Info);
             }
@@ -145,8 +146,38 @@ namespace SmaHo_C_IDE.Application
 
         public string GridText => $"Raster: {_grid.StepMillimeters:0.###} mm";
 
-        public SchematicEditor(TabControl tabControl)
+        /// <summary>Programmeinstellungen, unabhängig vom Projekt. Speichern ist Sache des Fensters.</summary>
+        public AppSettings AppSettings { get; private set; }
+
+        /// <summary>Einstellungen des offenen Projekts als Kopie.</summary>
+        public ProjectSettings ProjectSettings => new() { GridStepMillimeters = GridStepMillimeters };
+
+        /// <summary>Übernimmt geänderte Programmeinstellungen sofort für alle Seiten. Das offene Projekt bleibt unverändert.</summary>
+        public void ApplyAppSettings(AppSettings settings)
         {
+            AppSettings = settings;
+            UpdateVisibleGrid();
+        }
+
+        /// <summary>
+        /// Übernimmt geänderte Projekteinstellungen. Wie das Rastermaß gelten sie als ungespeicherte Änderung,
+        /// sind aber nicht Teil des Verlaufs.
+        /// </summary>
+        public void ApplyProjectSettings(ProjectSettings settings)
+        {
+            GridStepMillimeters = settings.GridStepMillimeters;
+        }
+
+        private void UpdateVisibleGrid()
+        {
+            foreach (var page in _pages)
+                page.Viewport.SetGrid(_grid.Step, AppSettings.GridDisplay);
+        }
+
+        /// <param name="settings">Programmeinstellungen; ohne Angabe die Standardwerte, nie die des Benutzers.</param>
+        public SchematicEditor(TabControl tabControl, AppSettings? settings = null)
+        {
+            AppSettings = settings ?? new AppSettings();
             _gateConnections = [];
 
             _tabControl = tabControl;
@@ -178,7 +209,7 @@ namespace SmaHo_C_IDE.Application
 
         public void NewProject()
         {
-            LoadProject(ProjectDocument.CreateEmpty());
+            LoadProject(ProjectDocument.CreateEmpty(AppSettings.NewProject));
             MarkAsSaved(null);
             UpdateDefaultModeStatus();
         }
@@ -215,7 +246,7 @@ namespace SmaHo_C_IDE.Application
 
         private ProjectDocument CreateDocument(IEnumerable<PageDocument> pages) => new()
         {
-            Settings = new ProjectSettings { GridStepMillimeters = GridStepMillimeters },
+            Settings = ProjectSettings,
             IoNames = _ioNames.Export(),
             Pages = pages.ToList()
         };
@@ -917,6 +948,7 @@ namespace SmaHo_C_IDE.Application
         private EditorPage CreatePage(int id, DrawingGrid grid)
         {
             var viewport = new SchematicViewport();
+            viewport.SetGrid(grid.Step, AppSettings.GridDisplay);
             var page = new EditorPage(id, viewport, grid, BuildGateGraph);
             page.GateRequested = GatePlaced;
             page.GatePreviewRequested = CreateGatePreview;
@@ -974,6 +1006,9 @@ namespace SmaHo_C_IDE.Application
             if (_currentPage != null)
                 ZoomText = $"Zoom: {_currentPage.Zoom * 100:0} %";
         }
+
+        /// <summary>Zeigt eine Warnung in der Statusleiste.</summary>
+        public void ShowWarning(string message) => OnPageStatusChanged(message, StatusSeverity.Warning);
 
         private void OnPageStatusChanged(string message, StatusSeverity severity)
         {

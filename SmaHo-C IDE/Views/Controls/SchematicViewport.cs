@@ -1,3 +1,4 @@
+using SmaHo_C_IDE.Services;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -47,6 +48,9 @@ namespace SmaHo_C_IDE.Views.Controls
         public Border Surface { get; }
         public double Zoom { get; private set; } = 1.0;
 
+        /// <summary>Hintergrund mit Raster; liegt hinter <see cref="Surface"/> und gehört nicht zum Inhalt.</summary>
+        internal GridLayer GridLayer { get; } = new();
+
         /// <summary>Zeichenkoordinate unter dem Mauszeiger; null, wenn er sich nicht über der Zeichenfläche befindet.</summary>
         public Point? MousePosition => Surface.IsMouseOver ? Mouse.GetPosition(Canvas) : null;
 
@@ -71,7 +75,7 @@ namespace SmaHo_C_IDE.Views.Controls
 
             Surface = new Border
             {
-                Background = new SolidColorBrush(Color.FromRgb(0xef, 0xef, 0xef)),
+                Background = Brushes.Transparent, // nimmt Mausereignisse an, Farbe und Raster zeichnet GridLayer
                 ClipToBounds = true,
                 Child = Canvas
             };
@@ -86,6 +90,7 @@ namespace SmaHo_C_IDE.Views.Controls
             SetColumn(_verticalBar, 1);
             SetRow(_horizontalBar, 1);
 
+            Children.Add(GridLayer);
             Children.Add(Surface);
             Children.Add(_horizontalBar);
             Children.Add(_verticalBar);
@@ -108,6 +113,10 @@ namespace SmaHo_C_IDE.Views.Controls
             _horizontalBar.Scroll += OnBarScroll;
             _verticalBar.Scroll += OnBarScroll;
         }
+
+        /// <summary>Legt das sichtbare Raster fest.</summary>
+        /// <param name="step">Arbeitsraster in Zeicheneinheiten.</param>
+        public void SetGrid(double step, GridDisplaySettings display) => GridLayer.SetGrid(step, display);
 
         /// <summary>Verschiebt den Ausschnitt um Bildschirmeinheiten (positiv = nach rechts/unten).</summary>
         public void ScrollBy(double screenX, double screenY)
@@ -245,6 +254,7 @@ namespace SmaHo_C_IDE.Views.Controls
                 Math.Clamp(origin.X, -cWorldLimit, cWorldLimit),
                 Math.Clamp(origin.Y, -cWorldLimit, cWorldLimit));
             _transform.Matrix = new Matrix(zoom, 0, 0, zoom, -_origin.X * zoom, -_origin.Y * zoom);
+            GridLayer.SetView(zoom, _origin);
 
             if (updateScrollBars)
                 UpdateScrollBars();

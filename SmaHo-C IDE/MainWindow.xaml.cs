@@ -5,6 +5,7 @@ using SmaHo_C_IDE.Models;
 using SmaHo_C_IDE.Models.Project;
 using SmaHo_C_IDE.Services;
 using SmaHo_C_IDE.ViewModels;
+using SmaHo_C_IDE.ViewModels.Settings;
 using SmaHo_C_IDE.Views.Dialogs;
 using System.ComponentModel;
 using System.IO;
@@ -27,10 +28,29 @@ namespace SmaHo_C_IDE
 
         private readonly SchematicEditor _Editor;
 
+        private readonly AppSettingsStore? _settingsStore;
+
+        /// <summary>Zeigt den Einstellungsdialog. In Tests ersetzbar.</summary>
+        internal Func<SettingsDialogViewModel, bool> ShowSettingsDialog { get; set; }
+
+        /// <summary>Fenster mit Standardeinstellungen, das keine Einstellungsdatei liest oder schreibt.</summary>
         public MainWindow()
+            : this(null)
+        {
+        }
+
+        /// <param name="settingsStore">Einstellungsdatei des Benutzers; null = nur Standardwerte, nichts speichern.</param>
+        public MainWindow(AppSettingsStore? settingsStore)
         {
             InitializeComponent();
-            _Editor = new SchematicEditor(PagesTabControl);
+            _settingsStore = settingsStore;
+            ShowSettingsDialog = settings => SettingsDialog.ShowFor(settings, this);
+
+            bool isDamaged = false;
+            _Editor = new SchematicEditor(PagesTabControl, settingsStore?.Load(out isDamaged));
+            if (isDamaged)
+                _Editor.ShowWarning("Die Programmeinstellungen konnten nicht vollständig gelesen werden, für den Rest gelten die Standardwerte.");
+
             _Editor.PageDeletionRequested += DeletePage;
             this.DataContext = _Editor;
             BuildGridMenu();
@@ -40,8 +60,7 @@ namespace SmaHo_C_IDE
         {
             foreach (double step in DrawingGrid.AvailableStepsMillimeters)
             {
-                string note = step == DrawingGrid.DefaultStepMillimeters ? " (Standard)" : string.Empty;
-                var item = new MenuItem { Header = $"{step:0.###} mm{note}", Tag = step };
+                var item = new MenuItem { Header = DrawingGrid.GetStepText(step), Tag = step };
                 item.Click += (_, _) => _Editor.GridStepMillimeters = step;
                 GridMenu.Items.Add(item);
             }
@@ -211,6 +230,25 @@ namespace SmaHo_C_IDE
         }
 
         private void CheckSchematic_Click(object sender, RoutedEventArgs e) => _Editor.CheckSchematic();
+
+        private void Settings_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new SettingsDialogViewModel(_Editor.AppSettings, _Editor.ProjectSettings);
+            if (!ShowSettingsDialog(dialog))
+                return;
+
+            _Editor.ApplyProjectSettings(dialog.Project.ToSettings());
+
+            var settings = dialog.App.ToSettings();
+            if (settings == _Editor.AppSettings)
+                return;
+
+            _Editor.ApplyAppSettings(settings);
+            if (_settingsStore != null)
+                TryFileAction(
+                    "Die Programmeinstellungen konnten nicht gespeichert werden und gelten nur, bis das Programm beendet wird.",
+                    () => _settingsStore.Save(settings));
+        }
 
         private void CheckPanel_MessageActivated(CheckMessageViewModel message) => _Editor.JumpToNextLocation(message);
 

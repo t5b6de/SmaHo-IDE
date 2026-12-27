@@ -33,8 +33,11 @@
         public static string GetNewPageTitle(int existingPageCount) => $"Neuer Schaltplan {existingPageCount + 1}";
     }
 
-    /// <summary>Einstellungen, die im Projekt gespeichert werden. Die Startwerte gelten für neue Projekte.</summary>
-    public class ProjectSettings
+    /// <summary>
+    /// Einstellungen, die im Projekt gespeichert werden. Dieselbe Klasse enthält die Vorgaben des Benutzers für neue
+    /// Projekte; die Startwerte gelten, solange er nichts eingestellt hat.
+    /// </summary>
+    public record ProjectSettings
     {
         /// <summary>Standardraster in mm.</summary>
         public const double DefaultGridStepMillimeters = 2.5;

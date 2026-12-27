@@ -6,7 +6,7 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/`, which lies in the WPF-fr
 
 ### Entry & Shell
 - `MainWindow.xaml` / `MainWindow.xaml.cs`:
-  - `Menu` items (`Datei`, `Bearbeiten`, `Werkzeuge`, `Hilfe`) are partly UI placeholders. Working: project files and `Beenden` in `Datei` (`Close()`, so `OnClosing` prompts for unsaved changes), Undo/Redo (header shows the affected change) and cut/copy/paste in `Bearbeiten`, `Schaltplan prüfen` (`F7`) in `Werkzeuge`, and `Ansicht`: `Alles anzeigen` (`Home`) and `Zoom 100 %` (`Ctrl+0`).
+  - `Menu` items (`Datei`, `Bearbeiten`, `Werkzeuge`, `Hilfe`) are partly UI placeholders. Working: project files and `Beenden` in `Datei` (`Close()`, so `OnClosing` prompts for unsaved changes), Undo/Redo (header shows the affected change) and cut/copy/paste in `Bearbeiten`, `Schaltplan prüfen` (`F7`) and `Einstellungen...` in `Werkzeuge`, and `Ansicht`: `Alles anzeigen` (`Home`) and `Zoom 100 %` (`Ctrl+0`).
   - `WndProc` hook forwards `WM_MOUSEHWHEEL` (second/tilt wheel, no WPF event) to the current page.
   - Left `StackPanel` binds `ToggleButton.IsChecked` to `SchematicEditor.CurrentEditMode` via `Helper/EnumToBoolConverter.cs`.
   - `AddGate` button opens a `ContextMenu` with `MenuItem.Tag` = `GateType`, covering all gate types (I/O, basic gates, flip-flops, submenu `Zeitfunktionen` for the 7 delays, MDS). Clicking an item sets `_Editor.AddGateType(gateType)` and `CurrentEditMode = EditMode.AddGate`.
@@ -61,6 +61,7 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/`, which lies in the WPF-fr
 ### Viewport (`Views/Controls/SchematicViewport.cs`)
 - `Surface` (clipping `Border`, receives all mouse input and capture) -> `Canvas` (size 0, `RenderTransform` = zoom + offset) plus two own `ScrollBar`s. Always query positions relative to `Canvas`; they are drawing coordinates independent of zoom.
 - Input: wheel = zoom at the cursor (10 %-800 %), `Shift`+wheel = vertical, second wheel (with or without `Shift`) or `Ctrl+Shift`+wheel = horizontal, holding the middle button = pan (also while click drawing a wire).
+- `GridLayer` lies behind `Surface` and draws the background and the visible grid (see "Visible Grid"). `Surface` itself is transparent and only receives the mouse.
 - Scroll range = content + current view + half a view of margin, so it is always possible to scroll on; it stays fixed while a thumb is dragged. Technical limit: +/-100 000 units. Call `InvalidateExtent()` after content changes (`EditorPage` does so on `GraphChanged`, the viewport itself on mouse up). `ViewChanged` fires on every zoom/scroll.
 
 ### Project Model (`SmaHo-C.Core/Models/Project/`)
@@ -72,7 +73,17 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/`, which lies in the WPF-fr
 - **Gate settings**: `LogicGateBaseModel.WriteSettings` / `ReadSettings`, overridden by `DelayGateModel` and `SignalFlagModel`.
 - **Format versions**: 1 = initial; 2 = signal flags (`signal`, gates without `id`). 3 = names of inputs/outputs (`ioNames`). Older files are still read and saved as the current version.
 - **Unsaved changes**: `SchematicEditor.IsModified` compares the current export with the last saved text; no dirty flags needed. File dialogs and prompts live in `MainWindow`.
-- `ProjectSettings` currently holds only the grid step. Its initial values are the defaults for new projects (`ProjectDocument.CreateEmpty(settings)` accepts user defaults later).
+- `ProjectSettings` currently holds only the grid step. New projects start with the user's defaults (`AppSettings.NewProject`, passed to `ProjectDocument.CreateEmpty`).
+
+### Application and Project Settings (`Services/AppSettings.cs`, `AppSettingsStore.cs`, `Views/Dialogs/SettingsDialog`)
+- **`AppSettings`** (immutable record, per user): `GridDisplay` (visible, dots/lines) and `NewProject`, a `ProjectSettings` with the defaults for new projects. **`ProjectSettings`** belongs to the project file. Never mix the two: application settings must not change the project or `IsModified`.
+- **File**: `%APPDATA%\SmaHo-C IDE\settings.json`. `AppSettingsStore.Load` never throws for a missing or unusable file: missing file or values = defaults; unreadable file = all defaults; invalid grid step = only `NewProject` reset. In the latter two cases `isDamaged` is set, the status bar shows a warning, and the file stays as it is until the user changes a setting. A failed save shows a message; the settings then apply until the program ends.
+- **Tests never touch the user's file**: only `App.OnStartup` uses `AppSettingsStore.UserFilePath`. `new MainWindow()` and `new SchematicEditor(tabs)` work with the defaults and without a file; tests pass a store with a temporary path. Keep it that way.
+- **Dialog** (`Werkzeuge > Einstellungen...`): tabs `Programm` and `Aktuelles Projekt`. `SettingsDialogViewModel` holds copies; after OK `MainWindow.Settings_Click` calls `ApplyProjectSettings` and `ApplyAppSettings` and saves only if the application settings changed. `MainWindow.ShowSettingsDialog` is replaceable for tests.
+- `ProjectSettingsViewModel` + `ProjectSettingsView` are used twice: for the open project and for the defaults.
+- Project settings behave like the grid step always did: unsaved change, but no undo step. `Ansicht > Raster` changes the same value.
+- Every running IDE reads the file only at startup; with several windows the last one to save wins.
+- **New application setting**: property with default in `AppSettings` (own nested record per topic), `AppSettingsViewModel` including `ToSettings`, a `GroupBox` in `AppSettingsView`, and validation in `AppSettingsStore.Load` if a value can be invalid. **New project setting**: `ProjectSettings`, `ProjectSettingsViewModel`, the view, and `SchematicEditor.ProjectSettings` / `ApplyProjectSettings` / `LoadProject` plus a higher `CurrentFormatVersion`.
 
 ### Page Names (`Views/Controls/PageTabHeader`)
 - The header of every page tab is a `PageTabHeader`: double-click edits the name, `Enter` applies it, `Esc` cancels. Leaving the field (click elsewhere, other tab, saving) applies a valid name and discards an empty one. Names are trimmed; `Enter` on an empty name shows a warning and keeps the field open.
@@ -149,6 +160,12 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/`, which lies in the WPF-fr
 - Changing the grid never moves anything. Elements snap to the absolute grid only when they are dragged by at least 4 screen px (a plain click changes nothing).
 - Gate geometry: the origin snaps; all pins must lie on multiples of 20 units (5 mm) relative to it (x = 0 / 80, y = 20/40/60/80). Signal flags are wider (x = 0 / 100; 120 in older versions, wires of old files are fitted to the pin when loading). **Keep the multiples of 20 for new gate controls**, so pins are on every grid up to 5 mm.
 - The grid gives way where it would block a connection: pins are always hit exactly; `Snap(value, guides, tolerance)` prefers a guide axis (pin, neighbour leg, last wire point) if it is closer than the grid point or if the grid is much finer than the snap range; `Midpoint` falls back to the base resolution if there is no grid point between two ends.
+
+### Visible Grid (`Views/Controls/GridLayer.cs`, `Helper/GridSpacing.cs`)
+- Display only: not hit-testable, not part of the `Canvas` (so it does not affect the scroll range or `Alles anzeigen`), not in the project file. Shows the working grid from the drawing origin, also at negative coordinates.
+- `GridSpacing.GetInterval` picks every 1st, 2nd, 5th, 10th, 20th… grid line, so that at least 8 screen units lie between them. The default grid is complete from 80 % zoom upwards.
+- Draws only the visible part in screen coordinates on every view change, so the effort does not depend on the size of the schematic. Each row of dots is one dashed line: single shapes would be tens of thousands, and a tiled brush was blurred and about three times slower in software rendering.
+- `SchematicEditor` passes step and display settings to every viewport (`SetGrid`): in `CreatePage` and, for changes, in `UpdateVisibleGrid`.
 
 ### Gates (`Models/`, `ViewModels/`, `Views/Controls/`, `Helper/`)
 - **Base chain**: `LogicGateBaseModel (Id, GateType)` -> `LogicGateBaseViewModel (Model, CurrentPosition, Anchors)` -> `LogicGateBaseControl (UserControl, drag, delete & settings request)`.

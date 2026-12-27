@@ -60,6 +60,8 @@
                 <MenuItem Header="Schaltplan von Controller lesen" />
                 <Separator/>
                 <MenuItem Header="Debugfunktion einschalten" />
+                <Separator/>
+                <MenuItem x:Name="SettingsMenuItem" Header="_Einstellungen..." Click="Settings_Click" />
             </MenuItem>
 
             <MenuItem Header="_Hilfe">

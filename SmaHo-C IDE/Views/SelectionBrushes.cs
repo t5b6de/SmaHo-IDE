@@ -12,7 +12,7 @@ namespace SmaHo_C_IDE.Views
 
         public static Brush BandFill { get; } = CreateFrozen(Color.FromArgb(0x28, 0x1E, 0x6F, 0xD9));
 
-        private static SolidColorBrush CreateFrozen(Color color)
+        internal static SolidColorBrush CreateFrozen(Color color)
         {
             var brush = new SolidColorBrush(color);
             brush.Freeze();

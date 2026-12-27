@@ -28,13 +28,23 @@ namespace SmaHo_C_IDE.Helper
             get => _stepMillimeters;
             set
             {
-                double units = value * UnitsPerMillimeter / Resolution;
-                if (!(units >= 1 - 1e-6) || Math.Abs(units - Math.Round(units)) > 1e-6)
+                if (!IsValidStep(value))
                     throw new ArgumentOutOfRangeException(nameof(value), "Das Raster muss ein Vielfaches der Grundauflösung sein.");
 
                 _stepMillimeters = value;
             }
         }
+
+        /// <summary>True für jedes endliche, positive Vielfache der Grundauflösung.</summary>
+        public static bool IsValidStep(double millimeters)
+        {
+            double units = millimeters * UnitsPerMillimeter / Resolution;
+            return double.IsFinite(units) && units >= 1 - 1e-6 && Math.Abs(units - Math.Round(units)) <= 1e-6;
+        }
+
+        /// <summary>Beschriftung eines Rastermaßes zur Auswahl in Menü und Einstellungen.</summary>
+        public static string GetStepText(double millimeters) =>
+            $"{millimeters:0.###} mm{(millimeters == DefaultStepMillimeters ? " (Standard)" : string.Empty)}";
 
         /// <summary>Arbeitsraster in Zeicheneinheiten.</summary>
         public double Step => StepMillimeters * UnitsPerMillimeter;
