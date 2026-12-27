@@ -15,14 +15,19 @@ namespace SmaHo_C_IDE.Helper
         FlipFlops = 4,
         TimeFunctions = 8,
         Signals = 16,
-        All = InputsOutputs | BasicFunctions | FlipFlops | TimeFunctions | Signals
+        Annotations = 32,
+        All = InputsOutputs | BasicFunctions | FlipFlops | TimeFunctions | Signals | Annotations
     }
 
-    public sealed record GatePaletteGroup(GatePaletteGroups Key, string Title, IReadOnlyList<GateType> Types);
+    /// <summary>Gruppe mit Gattertypen oder mit Beschriftungen; die jeweils andere Liste ist leer.</summary>
+    public sealed record GatePaletteGroup(GatePaletteGroups Key, string Title, IReadOnlyList<GateType> Types)
+    {
+        public IReadOnlyList<AnnotationType> Annotations { get; init; } = [];
+    }
 
     /// <summary>
-    /// Einzige Stelle für Gruppen und Reihenfolge der Gattertypen in der Gatter-Leiste. Namen und Tooltips der Typen
-    /// stehen in <see cref="GateTypeInfo"/>.
+    /// Einzige Stelle für Gruppen und Reihenfolge in der Gatter-Leiste. Namen und Tooltips stehen in
+    /// <see cref="GateTypeInfo"/> und <see cref="AnnotationTypeInfo"/>.
     /// </summary>
     public static class GatePalette
     {
@@ -40,7 +45,11 @@ namespace SmaHo_C_IDE.Helper
                     GateType.DelayPulse, GateType.DelayTriggerPulse, GateType.DelayStairLight
                 ]),
             new(GatePaletteGroups.Signals, "Seitenübergreifende Signale",
-                [GateType.SignalSource, GateType.SignalTarget])
+                [GateType.SignalSource, GateType.SignalTarget]),
+            new(GatePaletteGroups.Annotations, "Beschriftung", [])
+            {
+                Annotations = [AnnotationType.Text, AnnotationType.Frame]
+            }
         ];
     }
 }

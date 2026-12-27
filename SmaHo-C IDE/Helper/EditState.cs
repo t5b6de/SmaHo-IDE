@@ -14,7 +14,7 @@ namespace SmaHo_C_IDE.Helper
         public EditMode EditMode { get; set; }
 
         /// <summary>
-        /// Gatter des letzten einfachen Klicks. Ein Doppelklick zählt nur, wenn beide Klicks dasselbe Gatter treffen;
+        /// Gatter, Text oder Rahmen des letzten einfachen Klicks. Ein Doppelklick zählt nur, wenn beide Klicks dasselbe treffen;
         /// nach einem Sprung zu einer anderen Stelle läge der zweite sonst auf einem fremden.
         /// </summary>
         public object? ClickedGate { get; set; }

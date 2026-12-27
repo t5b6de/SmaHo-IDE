@@ -27,7 +27,7 @@
    - `EditMode.Select` sub-line drags run through `SegmentDragSession`. If the dragged leg is the first/last leg of its segment and ends at a `JunctionNetNode`, a `JunctionSlider` moves the junction along with it (e.g. stem of a T slides along the bar, or a bar moves and the stem stretches).
    - Range = extent of the other incident legs that lie along the movement axis (last grid point at least 2 units before a node); legs across the axis simply move along. Beyond the range the junction stops and the normal connector stub appears. Incident segments are frozen (`FreezeRoute`) during the drag and cleaned up afterwards (`NormalizeRoute`).
    - Snapping (`DrawingGrid.Snap`: grid point or guide within 8 screen px, whichever is closer); guides are parallel neighbour legs, axes of fixed endpoints (`NetSegment.GetSnapCoordinates`) and corners of wires adjoining a sliding junction. Aligned legs become one line on mouse up.
-6. **Moving gates (`Application/GateMoveSession.cs`)**:
+6. **Moving gates (`Application/ElementMoveSession.cs`)**:
    - Wires between the moved gates are shifted unchanged including corners and junctions (`FindInnerWires`), also a wire from a gate back to itself. All other wires adapt through `NetSegment.OnEndpointChanged`. See "Selection" in `architecture.md`.
 7. **Net (`MultiPolylineConnector` in `Views/Controls/Routing/MultiPolylineConnector.cs`)**:
    - Owns a connected graph `(Nodes, Segments)` for one electrical net on a `Canvas`.

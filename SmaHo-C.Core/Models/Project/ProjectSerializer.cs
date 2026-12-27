@@ -38,18 +38,20 @@ namespace SmaHo_C_IDE.Models.Project
 
         /// <summary>
         /// Gegenstück zu <see cref="SerializeFragment"/>; der Text kann von einem beliebigen Programm stammen.
-        /// IDs, Einstellungen und Leitungen werden wie bei einer Projektdatei erst beim Aufbau der Seite geprüft.
+        /// IDs, Einstellungen, Leitungen, Texte und Rahmen werden wie bei einer Projektdatei erst beim Aufbau der Seite geprüft.
         /// </summary>
         /// <exception cref="InvalidDataException">Inhalt fremd, beschädigt oder aus einer neueren Programmversion.</exception>
         public static FragmentDocument DeserializeFragment(string json)
         {
-            var fragment = Read<FragmentDocument>(json, FragmentTexts, f => f.Content != null && IsComplete(f.Content) && f.Content.Gates.Count > 0);
+            var fragment = Read<FragmentDocument>(json, FragmentTexts, f => f.Content != null && IsComplete(f.Content) && !IsEmpty(f.Content));
             var content = fragment.Content!;
             bool isValid = content.Gates.All(g => g.Type != GateType.None && Enum.IsDefined(g.Type) && IsInRange(g.X, g.Y))
                 && content.Nets.All(n => n.Junctions.All(j => IsInRange(j.X, j.Y))
                     && n.Segments.All(s => s.Points.All(p => IsInRange(p.X, p.Y))));
 
             return isValid ? fragment : throw new InvalidDataException(FragmentTexts.Damaged);
+
+            static bool IsEmpty(PageDocument page) => page.Gates.Count == 0 && page.Texts.Count == 0 && page.Frames.Count == 0;
 
             static bool IsInRange(double x, double y) =>
                 Math.Abs(x) <= FragmentDocument.MaxCoordinate && Math.Abs(y) <= FragmentDocument.MaxCoordinate;
@@ -126,7 +128,9 @@ namespace SmaHo_C_IDE.Models.Project
                 && page.Nets != null && page.Nets.All(n => n != null
                     && n.Junctions != null && n.Junctions.All(j => j != null)
                     && n.Segments != null && n.Segments.All(s => s != null
-                        && s.From != null && s.To != null && s.Points != null));
+                        && s.From != null && s.To != null && s.Points != null))
+                && page.Frames != null && page.Frames.All(f => f != null)
+                && page.Texts != null && page.Texts.All(t => t != null && t.Text != null);
         }
 
         /// <summary>Schreibt Linienführungen kompakt als "x,y x,y ..." statt mit einer Zeile je Zahl.</summary>

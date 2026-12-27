@@ -91,7 +91,14 @@ namespace SmaHo_C_IDE.Application
         public GatePaletteViewModel Palette { get; }
 
         private void UpdateActivePaletteType() =>
-            Palette.SetActiveType(_currentMode == EditMode.AddGate ? _currentNewGateType : GateType.None);
+            Palette.SetActive(
+                _currentMode == EditMode.AddGate ? _currentNewGateType : GateType.None,
+                _currentMode switch
+                {
+                    EditMode.AddText => AnnotationType.Text,
+                    EditMode.AddFrame => AnnotationType.Frame,
+                    _ => null
+                });
 
         public string StatusText
         {
@@ -358,7 +365,7 @@ namespace SmaHo_C_IDE.Application
             {
                 var page = CreatePage(_pageCounter++, grid);
                 ImportPage(page, pageDocument, gateFactory, logicGates);
-                if (page.GateCount > 0)
+                if (!page.IsEmpty)
                     page.Viewport.ZoomToFitWhenShown();
                 pages.Add(page);
                 tabs.Add(CreateTab(page));
@@ -512,7 +519,7 @@ namespace SmaHo_C_IDE.Application
                     ImportPage(page, ProjectSerializer.DeserializePage(snapshot.Content), gateFactory, logicGates, snapshot.WireOrder);
                     if (exists)
                         page.Viewport.CopyViewFrom(old.Page.Viewport);
-                    else if (page.GateCount > 0)
+                    else if (!page.IsEmpty)
                         page.Viewport.ZoomToFitWhenShown();
 
                     pages.Add(page);
@@ -607,6 +614,10 @@ namespace SmaHo_C_IDE.Application
             CurrentEditMode = EditMode.AddGate;
         }
 
+        /// <summary>Beginnt das Setzen von Texten oder das Aufziehen von Rahmen.</summary>
+        public void StartPlacing(AnnotationType annotation) =>
+            CurrentEditMode = annotation == AnnotationType.Text ? EditMode.AddText : EditMode.AddFrame;
+
         /// <summary>
         /// Platziert den zuletzt benutzten Gattertyp und blendet dazu die Gatter-Leiste ein. Wurde noch keiner benutzt,
         /// bleibt der Modus unverändert.
@@ -627,15 +638,28 @@ namespace SmaHo_C_IDE.Application
         public void DragGate(GateType gateType, Action runDragDrop)
         {
             StartPlacing(gateType);
+            RunDrop(CurrentPage, runDragDrop);
+        }
+
+        /// <summary>Wie <see cref="DragGate"/> für einen Text; nach dem Ablegen wird sofort nach seinem Inhalt gefragt.</summary>
+        public void DragText(Action runDragDrop)
+        {
+            StartPlacing(AnnotationType.Text);
             var page = CurrentPage;
-            page.AcceptsGateDrop = true;
+            RunDrop(page, runDragDrop);
+            page.PlaceDroppedText();
+        }
+
+        private void RunDrop(EditorPage page, Action runDragDrop)
+        {
+            page.AcceptsDrop = true;
             try
             {
                 runDragDrop();
             }
             finally
             {
-                page.AcceptsGateDrop = false;
+                page.AcceptsDrop = false;
                 CurrentEditMode = EditMode.Select;
             }
         }
@@ -667,7 +691,7 @@ namespace SmaHo_C_IDE.Application
 
         public void SelectAll() => _currentPage?.SelectAll();
 
-        /// <summary>Löscht die ausgewählten Gatter der aktuellen Seite. Gibt false zurück, wenn nichts zu tun war.</summary>
+        /// <summary>Löscht das auf der aktuellen Seite Ausgewählte. Gibt false zurück, wenn nichts zu tun war.</summary>
         public bool DeleteSelection() => _currentPage != null && _currentPage.DeleteSelection();
 
         /// <summary>Zwischenablage für <see cref="Copy"/>, <see cref="Cut"/> und <see cref="Paste"/>. In Tests ersetzbar.</summary>
@@ -680,7 +704,7 @@ namespace SmaHo_C_IDE.Application
         public void Copy()
         {
             if (TryCopy(cutId: null))
-                OnPageStatusChanged($"{CurrentPage.Selection.Gates.Count} Gatter kopiert.", StatusSeverity.Info);
+                OnPageStatusChanged($"{PageElementText.GetCount(CurrentPage.Selection.Elements)} kopiert.", StatusSeverity.Info);
         }
 
         /// <summary>Kopiert die Auswahl und löscht sie danach als einen Undo-Schritt; scheitert das Kopieren, bleibt sie erhalten.</summary>
@@ -703,7 +727,7 @@ namespace SmaHo_C_IDE.Application
 
             if (CurrentPage.Selection.IsEmpty)
             {
-                OnPageStatusChanged("Es ist nichts ausgewählt. Zuerst im Auswahl-Modus Gatter auswählen.", StatusSeverity.Info);
+                OnPageStatusChanged("Es ist nichts ausgewählt. Zuerst im Auswahl-Modus etwas auswählen.", StatusSeverity.Info);
                 return false;
             }
 
@@ -738,7 +762,7 @@ namespace SmaHo_C_IDE.Application
             {
                 if (Clipboard.Read() is not string text)
                 {
-                    OnPageStatusChanged("Die Zwischenablage enthält keine kopierten Gatter.", StatusSeverity.Info);
+                    OnPageStatusChanged("Die Zwischenablage enthält keinen kopierten Teil eines Schaltplans.", StatusSeverity.Info);
                     return;
                 }
 
@@ -764,7 +788,7 @@ namespace SmaHo_C_IDE.Application
 
             int feedbackNets = page.FeedbackNetCount;
             page.Insert(content, RestoreGate);
-            ShowPasteResult(content.Gates.Count, plan, hasNewFeedback: page.FeedbackNetCount > feedbackNets);
+            ShowPasteResult(PageElementText.GetCount(page.Selection.Elements), plan, hasNewFeedback: page.FeedbackNetCount > feedbackNets);
         }
 
         private bool IsBlockedByOperation()
@@ -778,7 +802,7 @@ namespace SmaHo_C_IDE.Application
 
         /// <summary>
         /// Prüft fremden Inhalt wie eine Projektdatei, indem er auf einer eigenen, nie angezeigten Seite aufgebaut wird.
-        /// Gibt den Umfang der Gatter zurück.
+        /// Gibt den Umfang der Gatter, Texte und Rahmen zurück.
         /// </summary>
         /// <exception cref="InvalidDataException">Inhalt fehlerhaft.</exception>
         private Rect CheckFragment(PageDocument content)
@@ -788,21 +812,28 @@ namespace SmaHo_C_IDE.Application
             if (CreateSignalDirectory([page]).FindDuplicateSource() is string duplicate)
                 throw new InvalidDataException($"Das Signal \"{duplicate}\" hat mehr als eine Quelle.");
 
-            return page.GetGateBounds();
+            return page.GetElementBounds();
         }
 
         /// <summary>
-        /// Verschiebt den Inhalt als starre Gruppe mit der Mitte an die gewünschte Stelle; das Gatter links oben rastet ein.
+        /// Verschiebt den Inhalt als starre Gruppe mit der Mitte an die gewünschte Stelle. Das Gatter links oben rastet ein,
+        /// damit Pins auf dem Raster liegen; ohne Gatter der Text oder Rahmen links oben.
         /// </summary>
         private void MoveTo(PageDocument content, Rect bounds, Point center)
         {
-            var anchorGate = content.Gates.OrderBy(g => g.X).ThenBy(g => g.Y).First();
-            var anchor = new Point(anchorGate.X, anchorGate.Y);
+            var origins = content.Gates.Count > 0
+                ? content.Gates.Select(g => new Point(g.X, g.Y))
+                : content.Frames.Select(f => new Point(f.X, f.Y)).Concat(content.Texts.Select(t => new Point(t.X, t.Y)));
+            var anchor = origins.OrderBy(p => p.X).ThenBy(p => p.Y).First();
             var boundsCenter = bounds.TopLeft + new Vector(bounds.Width, bounds.Height) / 2;
             Vector offset = _grid.Snap(anchor + (center - boundsCenter)) - anchor;
 
             foreach (var gate in content.Gates)
                 (gate.X, gate.Y) = Move(gate.X, gate.Y);
+            foreach (var frame in content.Frames)
+                (frame.X, frame.Y) = Move(frame.X, frame.Y);
+            foreach (var text in content.Texts)
+                (text.X, text.Y) = Move(text.X, text.Y);
 
             foreach (var net in content.Nets)
             {
@@ -820,7 +851,7 @@ namespace SmaHo_C_IDE.Application
             }
         }
 
-        private void ShowPasteResult(int gateCount, PastePlan plan, bool hasNewFeedback)
+        private void ShowPasteResult(string countText, PastePlan plan, bool hasNewFeedback)
         {
             var notes = new List<string>();
             if (plan.ChangedPortCount > 0)
@@ -835,7 +866,7 @@ namespace SmaHo_C_IDE.Application
                 notes.Add("Rückkopplung ohne Speicherglied – kann die Logik des Controllers blockieren.");
 
             OnPageStatusChanged(
-                string.Join(" ", notes.Prepend($"{gateCount} Gatter eingefügt.")),
+                string.Join(" ", notes.Prepend($"{countText} eingefügt.")),
                 notes.Count > 0 ? StatusSeverity.Warning : StatusSeverity.Info);
         }
 
@@ -1246,11 +1277,13 @@ namespace SmaHo_C_IDE.Application
             StatusSeverity = StatusSeverity.Info;
             StatusText = _currentMode switch
             {
-                EditMode.Select => "Auswählen: Klick oder Rahmen wählt Gatter aus (Umschalt/Strg erweitert), Ziehen verschiebt, Doppelklick öffnet Gattereinstellungen.",
+                EditMode.Select => "Auswählen: Klick oder Aufziehen wählt aus (Umschalt/Strg erweitert), Ziehen verschiebt, Doppelklick öffnet Einstellungen.",
                 EditMode.AddGate => $"Gatter platzieren ({GateTypeInfo.GetDisplayName(_currentNewGateType)}): Auf Zeichenfläche klicken (Esc/Rechtsklick = Zurück).",
+                EditMode.AddText => "Text setzen: Auf Zeichenfläche klicken und Text eingeben (Esc/Rechtsklick = Zurück).",
+                EditMode.AddFrame => "Rahmen aufziehen: Mit gedrückter Maustaste von Ecke zu Ecke ziehen (Esc/Rechtsklick = Zurück).",
                 EditMode.Connect => "Verbinden: Von Pin, Knotenpunkt oder Leitung zu Pin/Leitung ziehen oder nacheinander anklicken (Rechtsklick/Esc = Abbrechen).",
                 EditMode.SplitWire => "Leitung teilen: Auf ein gerades Leitungsstück klicken, danach lassen sich beide Stücke getrennt verschieben (Esc/Rechtsklick = Zurück).",
-                EditMode.Remove => "Löschen / Trennen: Auf Gatter klicken (löscht Gatter) oder auf Leitung klicken (trennt Segment/Netz).",
+                EditMode.Remove => "Löschen / Trennen: Klick löscht Gatter, Texte und Rahmen (ohne deren Inhalt) oder trennt eine Leitung.",
                 _ => "Bereit."
             };
         }

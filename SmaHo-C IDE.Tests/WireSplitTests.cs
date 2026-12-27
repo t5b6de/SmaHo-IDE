@@ -163,7 +163,7 @@ namespace SmaHo_C_IDE.Tests
         {
             LoadStraight();
             AssertRoutes("80,40 400,40");
-            Assert.AreEqual(4, _editor.ExportProject().FormatVersion);
+            Assert.AreEqual(ProjectDocument.CurrentFormatVersion, _editor.ExportProject().FormatVersion);
         }
 
         [TestMethod]

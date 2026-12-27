@@ -33,8 +33,8 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 - **Rename pages**: done, see `docs/architecture.md` ("Page Names"). Names are not unique, so nothing may use the page title as an identifier (cross-page references included).
 - **Reorder pages**: done (dragging the tabs, or `Nach links` / `Nach rechts` in their context menu), see `docs/architecture.md` ("Reordering Pages").
 - **Delete pages**: done (context menu of the page tab), see `docs/architecture.md` ("Deleting Pages").
-- **TODO – Texts and frames**:
-  - Free text and frame elements on the drawing area for documentation and visual grouping; ignored by the compiler. They must become selectable, movable and deletable like gates (`PageSelection`, `GateMoveSession`).
+- **Texts and frames**: done (group "Beschriftung" in the gate palette), ignored by the compiler, see `docs/architecture.md` ("Texts and Frames").
+- **Line elements (idea, not decided whether to implement)**: lines for drawing, for documentation only and without any technical meaning, like texts and frames (ignored by nets, router and compiler). Same choice of colors as for frames (`FrameColor`, `AnnotationBrushes`).
 - **TODO – Print / PDF export**:
   - Menu entries exist without function. Always use the light color scheme; scale is 4 units = 1 mm.
 - **Gate palette**: done, a tree next to the toolbar replaces the long menu, see `docs/architecture.md` ("Gate Palette"). One toolbar button per group was the rejected alternative.
@@ -108,7 +108,7 @@ Split only where code has a second user or must stay free of WPF:
 
 ## 5. Later Ideas (Not Scheduled)
 Collected so they do not get lost; no design decisions made yet.
-- **Dark mode**: optionally following the system setting. Colors are currently hard-coded in about 20 files and need central resources first. Already central: `Views/SelectionBrushes.cs` and `Views/DrawingAreaBrushes.cs` (background, grid).
+- **Dark mode**: optionally following the system setting. Colors are currently hard-coded in about 20 files and need central resources first. Already central: `Views/SelectionBrushes.cs`, `Views/DrawingAreaBrushes.cs` (background, grid) and `Views/AnnotationBrushes.cs` (texts, frames).
 - **User-defined colors**: let the user adjust the color scheme in the settings dialog. Builds on the same central color resources as dark mode.
 - **Language setting / internationalization**: UI texts from language files (JSON is an option). Texts are currently hard-coded in German in XAML and C#, including status and error messages.
 - **Highlight gate connection points**: optional dashed circles around the pins of gates, switched on and off in the settings dialog.

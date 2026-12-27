@@ -5,18 +5,37 @@ using System.ComponentModel;
 
 namespace SmaHo_C_IDE.ViewModels
 {
-    /// <summary>Gattertyp in der Gatter-Leiste.</summary>
-    public sealed class GatePaletteEntryViewModel(GateType type) : INotifyPropertyChanged
+    /// <summary>Gattertyp oder Beschriftung in der Gatter-Leiste.</summary>
+    public sealed class GatePaletteEntryViewModel : INotifyPropertyChanged
     {
         private bool _isActive;
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
-        public GateType Type { get; } = type;
-        public string Name { get; } = GateTypeInfo.GetDisplayName(type);
-        public string ToolTip { get; } = GateTypeInfo.GetToolTip(type);
+        /// <summary><see cref="GateType.None"/> bei Beschriftungen.</summary>
+        public GateType Type { get; }
 
-        /// <summary>Dieser Typ wird gerade platziert.</summary>
+        /// <summary>Null bei Gattern.</summary>
+        public AnnotationType? Annotation { get; }
+
+        public string Name { get; }
+        public string ToolTip { get; }
+
+        public GatePaletteEntryViewModel(GateType type)
+        {
+            Type = type;
+            Name = GateTypeInfo.GetDisplayName(type);
+            ToolTip = GateTypeInfo.GetToolTip(type);
+        }
+
+        public GatePaletteEntryViewModel(AnnotationType annotation)
+        {
+            Annotation = annotation;
+            Name = AnnotationTypeInfo.GetDisplayName(annotation);
+            ToolTip = AnnotationTypeInfo.GetToolTip(annotation);
+        }
+
+        /// <summary>Dieser Eintrag wird gerade platziert.</summary>
         public bool IsActive
         {
             get => _isActive;
@@ -58,21 +77,23 @@ namespace SmaHo_C_IDE.ViewModels
         {
             Key = group.Key;
             Title = group.Title;
-            Entries = group.Types.Select(t => new GatePaletteEntryViewModel(t)).ToList();
+            Entries = group.Types.Select(t => new GatePaletteEntryViewModel(t))
+                .Concat(group.Annotations.Select(a => new GatePaletteEntryViewModel(a)))
+                .ToList();
             _isExpanded = isExpanded;
         }
 
-        internal void SetActiveType(GateType type)
+        internal void SetActive(GateType type, AnnotationType? annotation)
         {
             foreach (var entry in Entries)
-                entry.IsActive = entry.Type == type;
+                entry.IsActive = entry.Annotation != null ? entry.Annotation == annotation : entry.Type == type;
 
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasActiveEntry)));
         }
     }
 
     /// <summary>
-    /// Gatter-Leiste mit allen Gattertypen in Gruppen (<see cref="GatePalette"/>). Welcher Typ platziert wird,
+    /// Gatter-Leiste mit allen Gattertypen und Beschriftungen in Gruppen (<see cref="GatePalette"/>). Was platziert wird,
     /// bestimmt allein der <c>SchematicEditor</c>.
     /// </summary>
     public sealed class GatePaletteViewModel : INotifyPropertyChanged
@@ -124,11 +145,12 @@ namespace SmaHo_C_IDE.ViewModels
             ExpandedGroups = Groups.Where(g => g.IsExpanded).Aggregate(GatePaletteGroups.None, (keys, g) => keys | g.Key)
         };
 
-        /// <param name="type">Typ, der gerade platziert wird; <see cref="GateType.None"/> = keiner.</param>
-        internal void SetActiveType(GateType type)
+        /// <param name="type">Gattertyp, der gerade platziert wird; <see cref="GateType.None"/> = keiner.</param>
+        /// <param name="annotation">Beschriftung, die gerade platziert wird; null = keine.</param>
+        internal void SetActive(GateType type, AnnotationType? annotation)
         {
             foreach (var group in Groups)
-                group.SetActiveType(type);
+                group.SetActive(type, annotation);
         }
     }
 }

@@ -17,7 +17,7 @@ using System.Windows.Shapes;
 
 namespace SmaHo_C_IDE.Views.Controls
 {
-    public class LogicGateBaseControl : UserControl
+    public class LogicGateBaseControl : UserControl, IPageElement
     {
         public bool IsDragging { get; private set; }
 
@@ -74,7 +74,7 @@ namespace SmaHo_C_IDE.Views.Controls
         public bool IsSelected
         {
             get => _isSelected;
-            internal set
+            set
             {
                 if (_isSelected == value)
                     return;
@@ -83,6 +83,10 @@ namespace SmaHo_C_IDE.Views.Controls
                 InvalidateVisual();
             }
         }
+
+        public Point Position => ViewModel.CurrentPosition;
+
+        public Rect Bounds => new(Position, new Size(Width, Height));
 
         public LogicGateBaseControl(LogicGateBaseViewModel model, int inCount, int outCount)
         {
@@ -128,7 +132,7 @@ namespace SmaHo_C_IDE.Views.Controls
                 e.Handled = true;
             }
 
-            if (EditState.EditMode is Services.EditMode.AddGate or Services.EditMode.SplitWire)
+            if (EditState.EditMode is Services.EditMode.AddGate or Services.EditMode.AddText or Services.EditMode.AddFrame or Services.EditMode.SplitWire)
             {
                 // Klick hier behandeln, damit die Zeichenfläche kein weiteres Gatter auf dieses setzt und keine Leitung daneben teilt.
                 // Nur der erste Klick einer Folge merkt das Gatter: Nach dem Platzieren per Doppelklick trifft

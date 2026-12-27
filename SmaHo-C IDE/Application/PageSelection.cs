@@ -3,13 +3,16 @@ using SmaHo_C_IDE.Views.Controls;
 namespace SmaHo_C_IDE.Application
 {
     /// <summary>
-    /// Ausgewählte Gatter einer Seite und die Leitungen zwischen ihnen. Reine Anzeige- und Bedienhilfe:
-    /// gehört weder zum Projekt noch zum Verlauf und verweist auf Objekte, die nach Undo/Redo ungültig sind.
+    /// Ausgewählte Gatter, Texte und Rahmen einer Seite und die Leitungen zwischen den Gattern. Reine Anzeige- und
+    /// Bedienhilfe: gehört weder zum Projekt noch zum Verlauf und verweist auf Objekte, die nach Undo/Redo ungültig sind.
     /// </summary>
     public sealed class PageSelection
     {
-        private readonly IReadOnlyList<LogicGateBaseControl> _pageGates;
+        private readonly Func<IEnumerable<IPageElement>> _getPageElements;
         private readonly NetGraphManager _nets;
+
+        /// <summary>Alles Ausgewählte außer den Leitungen in der Reihenfolge der Seite.</summary>
+        public IReadOnlyList<IPageElement> Elements { get; private set; } = [];
 
         /// <summary>Ausgewählte Gatter in der Reihenfolge der Seite.</summary>
         public IReadOnlyList<LogicGateBaseControl> Gates { get; private set; } = [];
@@ -17,32 +20,33 @@ namespace SmaHo_C_IDE.Application
         /// <summary>Leitungen zwischen den ausgewählten Gattern; sie gehören automatisch zur Auswahl.</summary>
         public InnerWires Wires { get; private set; } = InnerWires.None;
 
-        public bool IsEmpty => Gates.Count == 0;
+        public bool IsEmpty => Elements.Count == 0;
 
-        /// <param name="pageGates">Laufend aktuelle Liste aller Gatter der Seite.</param>
-        internal PageSelection(IReadOnlyList<LogicGateBaseControl> pageGates, NetGraphManager nets)
+        internal event Action? Changed;
+
+        /// <param name="getPageElements">Liefert alle auswählbaren Elemente der Seite.</param>
+        internal PageSelection(Func<IEnumerable<IPageElement>> getPageElements, NetGraphManager nets)
         {
-            _pageGates = pageGates;
+            _getPageElements = getPageElements;
             _nets = nets;
         }
 
-        public void Set(IEnumerable<LogicGateBaseControl> gates)
+        public void Set(IEnumerable<IPageElement> elements)
         {
-            var selected = gates.ToHashSet();
-            if (selected.SetEquals(Gates))
+            var selected = elements.ToHashSet();
+            if (selected.SetEquals(Elements))
                 return;
 
-            foreach (var gate in _pageGates)
-                gate.IsSelected = selected.Contains(gate);
+            var pageElements = _getPageElements().ToList();
+            foreach (var element in pageElements)
+                element.IsSelected = selected.Contains(element);
 
-            Gates = _pageGates.Where(selected.Contains).ToList();
+            Elements = pageElements.Where(selected.Contains).ToList();
+            Gates = Elements.OfType<LogicGateBaseControl>().ToList();
             Wires = _nets.FindInnerWires(Gates.Select(g => g.ViewModel).ToHashSet());
             _nets.ShowSelection(Wires);
+            Changed?.Invoke();
         }
-
-        public void Add(IEnumerable<LogicGateBaseControl> gates) => Set(Gates.Concat(gates));
-
-        public void Remove(LogicGateBaseControl gate) => Set(Gates.Where(g => !ReferenceEquals(g, gate)));
 
         public void Clear() => Set([]);
     }

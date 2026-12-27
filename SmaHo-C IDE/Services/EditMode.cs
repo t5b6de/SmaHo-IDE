@@ -11,6 +11,8 @@ namespace SmaHo_C_IDE.Services
         None,
         Select,
         AddGate,
+        AddText,
+        AddFrame,
         Connect,
         SplitWire,
         Remove,

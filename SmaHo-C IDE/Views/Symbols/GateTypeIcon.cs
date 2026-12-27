@@ -1,3 +1,4 @@
+using SmaHo_C_IDE.Helper;
 using SmaHo_C_IDE.Models;
 using SmaHo_C_IDE.Views.Controls;
 using System.Windows;
@@ -6,7 +7,8 @@ using System.Windows.Media;
 namespace SmaHo_C_IDE.Views.Symbols
 {
     /// <summary>
-    /// Kleines Bild eines Gattertyps für Listen: das Symbol aus <see cref="GateSymbols"/>, bei Signal-Flaggen deren Umriss.
+    /// Kleines Bild eines Gattertyps für Listen: das Symbol aus <see cref="GateSymbols"/>, bei Signal-Flaggen deren Umriss,
+    /// bei Beschriftungen aus <see cref="AnnotationIcons"/>.
     /// Es wird auf die Größe des Elements verkleinert, aber nie vergrößert. Im Schaltplan gilt das nicht, dort zeichnet
     /// <see cref="GateSymbol"/> unverändert.
     /// </summary>
@@ -22,9 +24,20 @@ namespace SmaHo_C_IDE.Views.Symbols
             set => SetValue(TypeProperty, value);
         }
 
+        public static readonly DependencyProperty AnnotationProperty = DependencyProperty.Register(
+            nameof(Annotation), typeof(AnnotationType?), typeof(GateTypeIcon),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
+        /// <summary>Beschriftung statt eines Gattertyps; hat Vorrang vor <see cref="Type"/>.</summary>
+        public AnnotationType? Annotation
+        {
+            get => (AnnotationType?)GetValue(AnnotationProperty);
+            set => SetValue(AnnotationProperty, value);
+        }
+
         protected override void OnRender(DrawingContext drawingContext)
         {
-            if (GetDrawing(Type) is not { } drawing || ActualWidth <= 0 || ActualHeight <= 0)
+            if ((Annotation is { } annotation ? AnnotationIcons.Get(annotation) : GetDrawing(Type)) is not { } drawing || ActualWidth <= 0 || ActualHeight <= 0)
                 return;
 
             var bounds = drawing.Bounds;

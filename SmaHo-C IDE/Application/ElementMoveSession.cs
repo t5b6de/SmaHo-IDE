@@ -6,22 +6,21 @@ using System.Windows;
 namespace SmaHo_C_IDE.Application
 {
     /// <summary>
-    /// Verschiebt ein oder mehrere Gatter als starre Gruppe. Leitungen zwischen ihnen wandern samt Knicken und
+    /// Verschiebt Gatter, Texte und Rahmen als starre Gruppe. Leitungen zwischen den Gattern wandern samt Knicken und
     /// Verzweigungen unverändert mit; nach außen führende passen sich über ihre Endknoten an.
     /// </summary>
-    internal sealed class GateMoveSession
+    internal sealed class ElementMoveSession
     {
-        private readonly List<(LogicGateBaseControl Gate, Point Start)> _gates;
+        private readonly List<(IPageElement Element, Point Start)> _elements;
         private readonly List<(JunctionNetNode Junction, Point Start)> _junctions;
         private readonly IReadOnlySet<NetSegment> _innerSegments;
 
-        public int GateCount => _gates.Count;
-
-        public GateMoveSession(IEnumerable<LogicGateBaseControl> gates, NetGraphManager nets)
+        /// <param name="elements">Alles, was sich bewegt, einschließlich des Inhalts von Rahmen.</param>
+        public ElementMoveSession(IEnumerable<IPageElement> elements, NetGraphManager nets)
         {
-            _gates = gates.Select(g => (g, g.ViewModel.CurrentPosition)).ToList();
+            _elements = elements.Select(e => (e, e.Position)).ToList();
 
-            var wires = nets.FindInnerWires(_gates.Select(g => g.Gate.ViewModel).ToHashSet());
+            var wires = nets.FindInnerWires(_elements.Select(e => e.Element).OfType<LogicGateBaseControl>().Select(g => g.ViewModel).ToHashSet());
             _junctions = wires.Junctions.Select(j => (j, j.Position)).ToList();
             _innerSegments = wires.Segments;
 
@@ -32,10 +31,10 @@ namespace SmaHo_C_IDE.Application
         /// <param name="offset">Verschiebung gegenüber dem Beginn, nicht gegenüber dem letzten Aufruf.</param>
         public void MoveTo(Vector offset)
         {
-            foreach (var (gate, start) in _gates)
+            foreach (var (element, start) in _elements)
             {
                 Point position = DrawingGrid.Clean(start + offset);
-                gate.SetPosition(position.X, position.Y);
+                element.SetPosition(position.X, position.Y);
             }
 
             foreach (var (junction, start) in _junctions)

@@ -109,7 +109,7 @@
         <TreeView x:Name="Tree" ItemsSource="{Binding Groups}" ItemContainerStyle="{StaticResource GroupStyle}"
                   Background="White" BorderThickness="0" Padding="0,2"
                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                  AutomationProperties.Name="Gattertypen"
+                  AutomationProperties.Name="Gattertypen und Beschriftungen"
                   KeyDown="Tree_KeyDown"
                   MouseMove="Tree_MouseMove"
                   MouseLeftButtonUp="Tree_MouseLeftButtonUp"
@@ -121,7 +121,7 @@
                     <HierarchicalDataTemplate.ItemTemplate>
                         <DataTemplate DataType="{x:Type viewModels:GatePaletteEntryViewModel}">
                             <DockPanel>
-                                <symbols:GateTypeIcon Type="{Binding Type}" Width="34" Height="22" Margin="0,1,8,1" />
+                                <symbols:GateTypeIcon Type="{Binding Type}" Annotation="{Binding Annotation}" Width="34" Height="22" Margin="0,1,8,1" />
                                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                             </DockPanel>
                         </DataTemplate>

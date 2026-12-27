@@ -1,4 +1,3 @@
-using SmaHo_C_IDE.Models;
 using SmaHo_C_IDE.ViewModels;
 using System.Windows;
 using System.Windows.Controls;
@@ -8,7 +7,7 @@ using System.Windows.Input;
 namespace SmaHo_C_IDE.Views.Controls
 {
     /// <summary>
-    /// Gatter-Leiste: Baum aller Gattertypen neben der Werkzeugleiste. DataContext ist ein <see cref="GatePaletteViewModel"/>.
+    /// Gatter-Leiste: Baum aller Gattertypen und Beschriftungen neben der Werkzeugleiste. DataContext ist ein <see cref="GatePaletteViewModel"/>.
     /// Meldet nur, was der Benutzer möchte; das Platzieren übernimmt der Editor.
     /// </summary>
     public partial class GatePalettePanel : UserControl
@@ -19,11 +18,11 @@ namespace SmaHo_C_IDE.Views.Controls
         private GatePaletteEntryViewModel? _pressedEntry;
         private Point _pressedPosition;
 
-        /// <summary>Klick oder Enter auf einem Gattertyp.</summary>
-        public event Action<GateType>? TypeActivated;
+        /// <summary>Klick oder Enter auf einem Eintrag.</summary>
+        public event Action<GatePaletteEntryViewModel>? EntryActivated;
 
-        /// <summary>Ein Gattertyp wird mit gedrückter Maustaste aus dem Baum gezogen.</summary>
-        public event Action<GateType>? TypeDragStarted;
+        /// <summary>Ein Eintrag wird mit gedrückter Maustaste aus dem Baum gezogen.</summary>
+        public event Action<GatePaletteEntryViewModel>? EntryDragStarted;
 
         /// <summary>Die Breite wurde geändert und die Maus losgelassen.</summary>
         public event Action? ResizeCompleted;
@@ -68,7 +67,7 @@ namespace SmaHo_C_IDE.Views.Controls
                 return;
 
             EndPress();
-            TypeDragStarted?.Invoke(entry.Type);
+            EntryDragStarted?.Invoke(entry);
         }
 
         internal void Release()
@@ -77,7 +76,7 @@ namespace SmaHo_C_IDE.Views.Controls
                 return;
 
             EndPress();
-            TypeActivated?.Invoke(entry.Type);
+            EntryActivated?.Invoke(entry);
         }
 
         private void EndPress()
@@ -95,7 +94,7 @@ namespace SmaHo_C_IDE.Views.Controls
             switch (Tree.SelectedItem)
             {
                 case GatePaletteEntryViewModel entry:
-                    TypeActivated?.Invoke(entry.Type);
+                    EntryActivated?.Invoke(entry);
                     e.Handled = true;
                     break;
                 case GatePaletteGroupViewModel group:

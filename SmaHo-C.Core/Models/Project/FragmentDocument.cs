@@ -17,7 +17,7 @@ namespace SmaHo_C_IDE.Models.Project
         public Guid? CutId { get; set; }
 
         /// <summary>
-        /// Gatter mit ihren ursprünglichen IDs, Signalnamen und Positionen sowie die Leitungen dazwischen.
+        /// Gatter mit ihren ursprünglichen IDs, Signalnamen und Positionen, die Leitungen dazwischen sowie Texte und Rahmen.
         /// Titel und Beschreibung der Seite bleiben leer, Portnamen fehlen.
         /// </summary>
         public PageDocument? Content { get; set; }

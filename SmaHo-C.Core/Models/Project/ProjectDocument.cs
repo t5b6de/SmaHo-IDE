@@ -13,8 +13,9 @@
         /// Version 2: Signal-Flaggen (<see cref="GateDocument.Signal"/>, Gatter ohne ID).
         /// Version 3: Namen der Ein-/Ausgänge (<see cref="IoNames"/>).
         /// Version 4: Teilungsstellen von Leitungen als Zwischenpunkte auf einer Geraden (<see cref="SegmentDocument.Points"/>).
+        /// Version 5: Texte und Rahmen (<see cref="PageDocument.Texts"/>, <see cref="PageDocument.Frames"/>).
         /// </summary>
-        public const int CurrentFormatVersion = 4;
+        public const int CurrentFormatVersion = 5;
 
         public int FormatVersion { get; set; } = CurrentFormatVersion;
         public ProjectSettings Settings { get; set; } = new();
@@ -64,6 +65,12 @@
         public string Description { get; set; } = string.Empty;
         public List<GateDocument> Gates { get; set; } = [];
         public List<NetDocument> Nets { get; set; } = [];
+
+        /// <summary>Rahmen in Zeichenreihenfolge, der letzte liegt vorn.</summary>
+        public List<FrameDocument> Frames { get; set; } = [];
+
+        /// <summary>Freie Texte in Zeichenreihenfolge.</summary>
+        public List<TextDocument> Texts { get; set; } = [];
     }
 
     public class GateDocument

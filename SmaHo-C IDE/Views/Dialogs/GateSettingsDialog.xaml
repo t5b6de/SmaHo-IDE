@@ -23,6 +23,12 @@
         <DataTemplate DataType="{x:Type settings:SignalTargetSettingsViewModel}">
             <dialogs:SignalTargetSettingsView />
         </DataTemplate>
+        <DataTemplate DataType="{x:Type settings:TextSettingsViewModel}">
+            <dialogs:TextSettingsView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type settings:FrameSettingsViewModel}">
+            <dialogs:FrameSettingsView />
+        </DataTemplate>
     </Window.Resources>
 
     <DockPanel Margin="12">

@@ -139,7 +139,19 @@ namespace SmaHo_C_IDE.Tests
 
             CollectionAssert.AreEquivalent(expected, types);
             CollectionAssert.AreEqual(types,
-                new GatePaletteViewModel(new GatePaletteSettings()).Groups.SelectMany(g => g.Entries).Select(e => e.Type).ToList());
+                new GatePaletteViewModel(new GatePaletteSettings()).Groups.SelectMany(g => g.Entries)
+                    .Where(e => e.Annotation == null).Select(e => e.Type).ToList());
+        }
+
+        [TestMethod]
+        public void Beschriftungen_haben_eine_eigene_Gruppe()
+        {
+            var group = new GatePaletteViewModel(new GatePaletteSettings()).Groups[^1];
+
+            Assert.AreEqual("Beschriftung", group.Title);
+            CollectionAssert.AreEqual(new[] { "Text", "Rahmen" }, group.Entries.Select(e => e.Name).ToList());
+            Assert.IsTrue(group.Entries.All(e => e.Type == GateType.None && e.ToolTip.Length > 0));
+            Assert.AreEqual(1, GatePalette.Groups.Count(g => g.Annotations.Count > 0));
         }
 
         [TestMethod]
@@ -175,7 +187,7 @@ namespace SmaHo_C_IDE.Tests
             for (int g = 0; g < GatePalette.Groups.Count; g++)
             {
                 Assert.AreSame(Editor(window).Palette.Groups[g], GroupItem(window, g).DataContext);
-                for (int i = 0; i < GatePalette.Groups[g].Types.Count; i++)
+                for (int i = 0; i < Editor(window).Palette.Groups[g].Entries.Count; i++)
                     Assert.IsGreaterThan(0, EntryItem(window, g, i).ActualHeight);
             }
         }
@@ -194,6 +206,73 @@ namespace SmaHo_C_IDE.Tests
             Click(window, GateType.DelayOn);
             CollectionAssert.AreEqual(new[] { GateType.DelayOn }, ActiveTypes(editor));
             Assert.AreEqual(0, editor.CurrentPage.GateCount);
+        }
+
+        [TestMethod]
+        public void Text_und_Rahmen_werden_beim_Platzieren_hervorgehoben()
+        {
+            var window = CreateWindow();
+            var editor = Editor(window);
+            var entries = editor.Palette.Groups[^1].Entries;
+
+            foreach (var (entry, mode) in new[] { (entries[0], EditMode.AddText), (entries[1], EditMode.AddFrame) })
+            {
+                window.PalettePanel.Press(entry, new Point(50, 50));
+                window.PalettePanel.Release();
+
+                Assert.AreEqual(mode, editor.CurrentEditMode);
+                Assert.AreSame(entry, editor.Palette.Groups.SelectMany(g => g.Entries).Single(e => e.IsActive));
+
+                editor.CurrentPage.Viewport.Surface.RaiseEvent(
+                    new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Right) { RoutedEvent = UIElement.MouseRightButtonDownEvent });
+                Assert.AreEqual(EditMode.Select, editor.CurrentEditMode);
+                Assert.IsFalse(editor.Palette.Groups.Any(g => g.HasActiveEntry));
+            }
+        }
+
+        [TestMethod]
+        public void Gezogener_Text_wird_erst_nach_dem_Ablegen_bearbeitet()
+        {
+            var window = CreateWindow();
+            var editor = Editor(window);
+            var surface = editor.CurrentPage.Viewport.Surface;
+            bool isDragging = false;
+            editor.CurrentPage.ShowSettingsDialog = (settings, _) =>
+            {
+                Assert.IsFalse(isDragging);
+                ((SmaHo_C_IDE.ViewModels.Settings.TextSettingsViewModel)settings).Text = "Notiz";
+                return true;
+            };
+            window.RunDragDrop = _ =>
+            {
+                isDragging = true;
+                Assert.AreEqual(DragDropEffects.Copy, RaiseDrag(surface, DragDrop.DragOverEvent, new Point(300, 300)));
+                RaiseDrag(surface, DragDrop.DropEvent, new Point(300, 300));
+                isDragging = false;
+            };
+            window.PalettePanel.Press(editor.Palette.Groups[^1].Entries[0], new Point(50, 50));
+            window.PalettePanel.MovePressed(new Point(80, 50));
+
+            Assert.AreEqual("Notiz", editor.ExportProject().Pages[0].Texts.Single().Text);
+            Assert.AreEqual(EditMode.Select, editor.CurrentEditMode);
+            Assert.IsEmpty(Controls(editor));
+
+            // Neben der Zeichenfläche losgelassen: weder Text noch Dialog
+            window.RunDragDrop = _ => { };
+            window.PalettePanel.Press(editor.Palette.Groups[^1].Entries[0], new Point(50, 50));
+            window.PalettePanel.MovePressed(new Point(80, 50));
+            Assert.HasCount(1, editor.ExportProject().Pages[0].Texts);
+        }
+
+        [TestMethod]
+        public void Ziehen_eines_Rahmens_wechselt_nur_das_Werkzeug()
+        {
+            var window = CreateWindow();
+            window.RunDragDrop = _ => Assert.Fail();
+            window.PalettePanel.Press(Editor(window).Palette.Groups[^1].Entries[1], new Point(50, 50));
+            window.PalettePanel.MovePressed(new Point(80, 50));
+
+            Assert.AreEqual(EditMode.AddFrame, Editor(window).CurrentEditMode);
         }
 
         [TestMethod]
@@ -281,8 +360,9 @@ namespace SmaHo_C_IDE.Tests
             var editor = Editor(window);
             var surface = editor.CurrentPage.Viewport.Surface;
             int dragCount = 0;
-            window.RunDragDrop = type =>
+            window.RunDragDrop = entry =>
             {
+                var type = entry.Type;
                 dragCount++;
                 Assert.AreEqual(GateType.SignalSource, type);
                 CollectionAssert.AreEqual(new[] { type }, ActiveTypes(editor));

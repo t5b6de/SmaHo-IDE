@@ -37,7 +37,10 @@ namespace SmaHo_C_IDE
         internal Func<SettingsDialogViewModel, bool> ShowSettingsDialog { get; set; }
 
         /// <summary>Führt das Ziehen aus der Gatter-Leiste aus und kehrt nach dem Loslassen zurück. In Tests ersetzbar.</summary>
-        internal Action<GateType> RunDragDrop { get; set; }
+        internal Action<GatePaletteEntryViewModel> RunDragDrop { get; set; }
+
+        /// <summary>Stellt eine Ja/Nein-Frage, true = Ja. In Tests ersetzbar.</summary>
+        internal Func<string, bool> Confirm { get; set; }
 
         /// <summary>Fenster mit Standardeinstellungen, das keine Einstellungsdatei liest oder schreibt.</summary>
         public MainWindow()
@@ -51,7 +54,9 @@ namespace SmaHo_C_IDE
             InitializeComponent();
             _settingsStore = settingsStore;
             ShowSettingsDialog = settings => SettingsDialog.ShowFor(settings, this);
-            RunDragDrop = type => DragDrop.DoDragDrop(PalettePanel, new DataObject(cGateDragFormat, type.ToString()), DragDropEffects.Copy);
+            RunDragDrop = entry => DragDrop.DoDragDrop(PalettePanel, new DataObject(cGateDragFormat, entry.Name), DragDropEffects.Copy);
+            Confirm = question =>
+                MessageBox.Show(this, question, "SmaHo IDE", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
 
             bool isDamaged = false;
             _Editor = new SchematicEditor(PagesTabControl, settingsStore?.Load(out isDamaged));
@@ -212,12 +217,9 @@ namespace SmaHo_C_IDE
                 return;
             }
 
-            if (page.GateCount == 0 || Confirm($"Die Seite \"{label}\" enthält {page.GateCount} Gatter. Seite mit Inhalt löschen?"))
+            if (page.IsEmpty || Confirm($"Die Seite \"{label}\" enthält {page.ContentText}. Seite mit Inhalt löschen?"))
                 _Editor.DeletePage(page);
         }
-
-        private bool Confirm(string question) =>
-            MessageBox.Show(this, question, "SmaHo IDE", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
 
         private bool TryFileAction(string errorMessage, Action action)
         {
@@ -288,9 +290,30 @@ namespace SmaHo_C_IDE
             AddGateButton.GetBindingExpression(ToggleButton.IsCheckedProperty)?.UpdateTarget();
         }
 
-        private void PalettePanel_TypeActivated(GateType type) => _Editor.StartPlacing(type);
+        private void PalettePanel_EntryActivated(GatePaletteEntryViewModel entry)
+        {
+            if (entry.Annotation is { } annotation)
+                _Editor.StartPlacing(annotation);
+            else
+                _Editor.StartPlacing(entry.Type);
+        }
 
-        private void PalettePanel_TypeDragStarted(GateType type) => _Editor.DragGate(type, () => RunDragDrop(type));
+        private void PalettePanel_EntryDragStarted(GatePaletteEntryViewModel entry)
+        {
+            switch (entry.Annotation)
+            {
+                case null:
+                    _Editor.DragGate(entry.Type, () => RunDragDrop(entry));
+                    break;
+                case AnnotationType.Text:
+                    _Editor.DragText(() => RunDragDrop(entry));
+                    break;
+                default:
+                    // Ein Rahmen braucht zwei Ecken und wird erst auf der Zeichenfläche aufgezogen
+                    _Editor.StartPlacing(entry.Annotation.Value);
+                    break;
+            }
+        }
 
         /// <summary>Speichert die Anzeige der Gatter-Leiste, sobald sie sich geändert hat.</summary>
         private void SavePaletteSettings()

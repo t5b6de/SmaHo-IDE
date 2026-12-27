@@ -25,7 +25,7 @@ namespace SmaHo_C_IDE.Application
     /// Controller einer einzelnen Zeichenfläche (<see cref="SchematicViewport"/>).
     /// Verwaltet platzierte Gatter, Benutzerinteraktionen und delegiert Netz-/Graph-Operationen an <see cref="NetGraphManager"/>.
     /// </summary>
-    public class EditorPage
+    public partial class EditorPage
     {
         // Fangradien in Bildschirmeinheiten (siehe HitScale)
         private const double cAnchorHitRadius = 10.0;
@@ -59,8 +59,8 @@ namespace SmaHo_C_IDE.Application
         /// <summary>Das Platzieren oder Teilen soll enden und der Auswahl-Modus zurückkehren.</summary>
         public event Action? ToolEndRequested;
 
-        /// <summary>Aus der Gatter-Leiste wird gerade ein Gatter gezogen; nur dann nimmt die Zeichenfläche etwas an.</summary>
-        internal bool AcceptsGateDrop { get; set; }
+        /// <summary>Aus der Gatter-Leiste wird gerade etwas gezogen; nur dann nimmt die Zeichenfläche etwas an.</summary>
+        internal bool AcceptsDrop { get; set; }
 
         /// <summary>Zeigt den Einstellungsdialog an, true = OK. In Tests ersetzbar.</summary>
         internal Func<GateSettingsViewModelBase, Window?, bool> ShowSettingsDialog { get; set; } = GateSettingsDialog.ShowFor;
@@ -73,8 +73,6 @@ namespace SmaHo_C_IDE.Application
 
         private const double cClickTolerance = 4.0;
 
-        private const string cGateMoved = "Gatter verschoben";
-        private const string cSelectionMoved = "Auswahl verschoben";
         private const string cJunctionMoved = "Verzweigungspunkt verschoben";
         private const string cWireMoved = "Leitungsführung angepasst";
         private const string cConnected = "Leitung verbunden";
@@ -95,8 +93,9 @@ namespace SmaHo_C_IDE.Application
 
         private SegmentDragSession? _segmentDrag;
 
-        /// <summary>Läuft, sobald ein gezogenes Gatter wirklich bewegt wurde.</summary>
-        private GateMoveSession? _gateMove;
+        /// <summary>Läuft, sobald ein gezogenes Element wirklich bewegt wurde.</summary>
+        private ElementMoveSession? _elementMove;
+        private string _elementMoveDescription = string.Empty;
 
         /// <summary>Änderung der Auswahl beim Loslassen; entfällt, wenn stattdessen gezogen wird.</summary>
         private Action? _selectionOnClick;
@@ -138,12 +137,13 @@ namespace SmaHo_C_IDE.Application
         private IEnumerable<LogicGateBaseViewModel> GateViewModels => _gates.Select(g => g.ViewModel);
         private LogicGateBaseControl? DraggedGate => _gates.Find(g => g.IsDragging);
 
-        /// <summary>Ausgewählte Gatter samt den Leitungen dazwischen.</summary>
+        /// <summary>Ausgewählte Gatter samt den Leitungen dazwischen sowie Texte und Rahmen.</summary>
         public PageSelection Selection { get; }
 
         /// <summary>Es wird gerade etwas gezogen oder eine Leitung gezeichnet.</summary>
         public bool IsOperationRunning =>
-            _isDraggingWire || _draggingJunction != null || _segmentDrag != null || _isBandActive || DraggedGate != null;
+            _isDraggingWire || _draggingJunction != null || _segmentDrag != null || _isBandActive || DraggedGate != null
+            || IsAnnotationOperationRunning;
 
         public IReadOnlyList<GateConnectionModel> LogicalConnections => _netManager.LogicalConnections;
         public int GateCount => _gates.Count;
@@ -159,7 +159,8 @@ namespace SmaHo_C_IDE.Application
             Id = id;
             EditState = new EditState(grid);
             _netManager = new NetGraphManager(_canvas, grid, getProjectGraph);
-            Selection = new PageSelection(_gates, _netManager);
+            Selection = new PageSelection(() => Elements, _netManager);
+            Selection.Changed += UpdateFrameHandles;
 
             _surface.MouseLeftButtonDown += CanvasOnMouseDown;
             _surface.MouseMove += CanvasOnMouseMove;
@@ -174,8 +175,12 @@ namespace SmaHo_C_IDE.Application
             _surface.LostMouseCapture += (_, e) =>
             {
                 // Maus entzogen (z. B. Fensterwechsel): Das Loslassen käme nie an
-                if (e.OriginalSource == _surface)
-                    EndSelectionBand();
+                if (e.OriginalSource != _surface)
+                    return;
+
+                EndSelectionBand();
+                EndFrameDrawing();
+                CompleteAnnotationDrag();
             };
 
             Title = string.Empty;
@@ -203,6 +208,7 @@ namespace SmaHo_C_IDE.Application
             Panel.SetZIndex(_snapIndicator, 10);
             _canvas.Children.Add(_snapIndicator);
             _canvas.Children.Add(_splitMarks);
+            _canvas.Children.Add(_frameHandles);
 
             _selectionBand = new Rectangle
             {
@@ -240,6 +246,7 @@ namespace SmaHo_C_IDE.Application
         {
             string? completedMove = EndMove();
             EndSelectionBand();
+            EndFrameDrawing();
 
             if (_isDraggingWire)
             {
@@ -268,7 +275,7 @@ namespace SmaHo_C_IDE.Application
         }
 
         /// <summary>
-        /// Beendet das Verschieben von Gatter, Verzweigungspunkt oder Leitung.
+        /// Beendet das Verschieben von Gatter, Text, Rahmen, Verzweigungspunkt oder Leitung.
         /// Gibt die Beschreibung der Änderung zurück; null, wenn nichts bewegt wurde.
         /// </summary>
         private string? EndMove()
@@ -276,8 +283,11 @@ namespace SmaHo_C_IDE.Application
             if (DraggedGate is LogicGateBaseControl gate)
             {
                 gate.EndDrag();
-                return EndGateMove();
+                return EndElementMove();
             }
+
+            if (_pressedAnnotation != null || _frameResize != null)
+                return EndAnnotationDrag();
 
             if (_draggingJunction == null && _segmentDrag == null)
                 return null;
@@ -294,15 +304,15 @@ namespace SmaHo_C_IDE.Application
             return _hasDragMoved ? description : null;
         }
 
-        private string? EndGateMove()
+        private string? EndElementMove()
         {
-            if (_gateMove is not { } move)
+            if (_elementMove is not { } move)
                 return null;
 
-            _gateMove = null;
+            _elementMove = null;
             move.End();
             _netManager.CompleteMove();
-            return move.GateCount > 1 ? cSelectionMoved : cGateMoved;
+            return _elementMoveDescription;
         }
 
         /// <summary>Bricht die laufende Aktion ab und nimmt ein begonnenes Verschieben zurück. False, wenn keine lief.</summary>
@@ -330,11 +340,24 @@ namespace SmaHo_C_IDE.Application
             {
                 case EditMode.AddGate:
                     // Klicks auf vorhandene Gatter behandelt LogicGateBaseControl
-                    EditState.ClickedGate = null;
+                    if (HandleToolClickOnAnnotation(pos, e.ClickCount))
+                        break;
 
                     // Der zweite Klick eines Doppelklicks kann neben dem eingerasteten neuen Gatter landen
                     if (e.ClickCount < 2)
                         HandlePlaceGate(pos);
+                    break;
+
+                case EditMode.AddText:
+                    if (!HandleToolClickOnAnnotation(pos, e.ClickCount) && e.ClickCount < 2)
+                        PlaceText(pos);
+                    break;
+
+                case EditMode.AddFrame:
+                    // Ein neuer Rahmen darf auf einem vorhandenen beginnen, erst der Doppelklick öffnet dessen Dialog
+                    HandleToolClickOnAnnotation(pos, e.ClickCount);
+                    if (e.ClickCount < 2)
+                        StartFrame(pos);
                     break;
 
                 case EditMode.Connect:
@@ -350,12 +373,16 @@ namespace SmaHo_C_IDE.Application
                         HandleStartWireDrag(pos);
 
                         // Beginnt der Klick eine Leitung (Pin), gehört auch der zweite Klick zum Zeichnen
-                        EditState.ClickedGate = _isDraggingWire ? null : gate;
+                        EditState.ClickedGate = _isDraggingWire ? null : (object?)gate ?? FindAnnotation(pos);
                     }
                     else if (gate != null && ReferenceEquals(EditState.ClickedGate, gate) && gate.ViewModel.HasSettings)
                     {
                         e.Handled = true;
                         GateSettingsHandler(gate, gate.ViewModel);
+                    }
+                    else if (gate == null)
+                    {
+                        TryOpenAnnotationSettings(pos);
                     }
                     break;
 
@@ -365,13 +392,16 @@ namespace SmaHo_C_IDE.Application
 
                 case EditMode.SplitWire:
                     // Klicks auf Gatter behandelt LogicGateBaseControl. Ein Doppelklick teilt nur einmal.
+                    if (_netManager.FindSplit(pos, WireHitRadius) == null && HandleToolClickOnAnnotation(pos, e.ClickCount))
+                        break;
+
                     EditState.ClickedGate = null;
                     if (e.ClickCount < 2)
                         HandleSplitAtPoint(pos);
                     break;
 
                 case EditMode.Select:
-                    HandleSelectMouseDown(pos);
+                    HandleSelectMouseDown(pos, e.ClickCount);
                     break;
             }
         }
@@ -385,17 +415,30 @@ namespace SmaHo_C_IDE.Application
 
             if (EditState.EditMode == EditMode.AddGate)
             {
-                // Über einem vorhandenen Gatter würde ein Klick nichts platzieren
-                if (FindGateControl(e.OriginalSource) != null)
+                // Über Vorhandenem würde ein Klick nichts platzieren
+                if (IsOccupied(e.OriginalSource, pos))
                     RemoveGatePreview();
                 else
                     UpdateGatePreview(pos);
                 return;
             }
 
+            if (EditState.EditMode == EditMode.AddText)
+            {
+                _surface.Cursor = IsOccupied(e.OriginalSource, pos) ? null : Cursors.IBeam;
+                return;
+            }
+
+            if (EditState.EditMode == EditMode.AddFrame)
+            {
+                _surface.Cursor = _frameStart == null && FindGateControl(e.OriginalSource) != null ? null : Cursors.Cross;
+                UpdateFramePreview(pos);
+                return;
+            }
+
             if (EditState.EditMode == EditMode.Select)
             {
-                if (_draggingJunction != null || _segmentDrag != null || _isBandActive)
+                if (_draggingJunction != null || _segmentDrag != null || _isBandActive || IsAnnotationOperationRunning)
                 {
                     HandleSelectMouseMove(pos);
                     return;
@@ -438,6 +481,7 @@ namespace SmaHo_C_IDE.Application
             }
 
             _segmentDrag?.Move(pos, GuideSnapDistance);
+            MoveAnnotationOrHandle(pos);
 
             if (_isBandActive)
                 UpdateSelectionBand(pos);
@@ -465,6 +509,21 @@ namespace SmaHo_C_IDE.Application
             if (_isBandActive)
             {
                 CompleteSelectionBand();
+                return;
+            }
+
+            if (_frameStart != null)
+            {
+                CompleteFrame();
+                return;
+            }
+
+            if (_pressedAnnotation != null || _frameResize != null)
+            {
+                bool isClick = _pressedAnnotation != null && !_hasDragMoved;
+                CompleteAnnotationDrag();
+                if (isClick)
+                    CompleteElementClick();
                 return;
             }
 
@@ -534,7 +593,7 @@ namespace SmaHo_C_IDE.Application
             {
                 e.Handled = true;
             }
-            else if (EditState.EditMode is EditMode.AddGate or EditMode.SplitWire)
+            else if (EditState.EditMode is EditMode.AddGate or EditMode.AddText or EditMode.AddFrame or EditMode.SplitWire)
             {
                 ToolEndRequested?.Invoke();
                 e.Handled = true;
@@ -544,10 +603,11 @@ namespace SmaHo_C_IDE.Application
         private void SurfaceOnDragOver(object sender, DragEventArgs e)
         {
             e.Handled = true;
-            if (CanDropGate(e))
+            if (CanDrop(e))
             {
                 e.Effects = DragDropEffects.Copy;
-                UpdateGatePreview(e.GetPosition(_canvas));
+                if (EditState.EditMode == EditMode.AddGate)
+                    UpdateGatePreview(e.GetPosition(_canvas));
             }
             else
             {
@@ -556,31 +616,42 @@ namespace SmaHo_C_IDE.Application
             }
         }
 
-        /// <summary>Setzt das gezogene Gatter wie ein Klick, danach ist wieder der Auswahl-Modus aktiv.</summary>
+        /// <summary>
+        /// Setzt das gezogene Gatter wie ein Klick, danach ist wieder der Auswahl-Modus aktiv. Bei einem Text wird nur die
+        /// Stelle gemerkt, siehe <see cref="PlaceDroppedText"/>.
+        /// </summary>
         private void SurfaceOnDrop(object sender, DragEventArgs e)
         {
             e.Handled = true;
-            if (!CanDropGate(e))
+            if (!CanDrop(e))
             {
                 e.Effects = DragDropEffects.None;
                 return;
             }
 
             // Zuerst den Modus wechseln, damit in der Statuszeile das Ergebnis des Platzierens stehen bleibt
-            AcceptsGateDrop = false;
+            AcceptsDrop = false;
+            bool isText = EditState.EditMode == EditMode.AddText;
             ToolEndRequested?.Invoke();
-            HandlePlaceGate(e.GetPosition(_canvas));
+            if (isText)
+                _droppedTextPos = e.GetPosition(_canvas);
+            else
+                HandlePlaceGate(e.GetPosition(_canvas));
         }
 
-        /// <summary>Wie beim Klicken wird kein Gatter auf ein vorhandenes gesetzt.</summary>
-        private bool CanDropGate(DragEventArgs e) =>
-            AcceptsGateDrop && EditState.IsActivated && FindGateControl(e.OriginalSource) == null;
+        /// <summary>Wie beim Klicken wird nichts auf Vorhandenes gesetzt.</summary>
+        private bool CanDrop(DragEventArgs e) =>
+            AcceptsDrop && EditState.IsActivated && !IsOccupied(e.OriginalSource, e.GetPosition(_canvas));
+
+        /// <summary>An der Stelle liegt ein Gatter, ein Text oder der Rand oder Titel eines Rahmens.</summary>
+        private bool IsOccupied(object? originalSource, Point pos) =>
+            FindGateControl(originalSource) != null || FindAnnotation(pos) != null;
 
         private void CanvasOnMouseLeave(object sender, MouseEventArgs e)
         {
             RemoveGatePreview();
 
-            if (!_isDraggingWire && _draggingJunction == null && _segmentDrag == null)
+            if (!_isDraggingWire && _draggingJunction == null && _segmentDrag == null && !IsAnnotationOperationRunning)
             {
                 _snapIndicator.Visibility = Visibility.Collapsed;
                 _splitMarks.Clear();
@@ -648,18 +719,25 @@ namespace SmaHo_C_IDE.Application
             var page = new PageDocument { Title = Title, Description = Description };
             var gateKeys = DescribeGates(gates, page);
             page.Nets = _netManager.Export(gateKeys);
+            page.Frames = _frames.Select(f => f.Describe()).ToList();
+            page.Texts = _texts.Select(t => t.Describe()).ToList();
             return page;
         }
 
         /// <summary>Alter der Leitungen zum gleichzeitigen <see cref="Describe()"/>, nur für den Undo-Verlauf.</summary>
         public string DescribeWireOrder() => _netManager.DescribeDrawOrder();
 
-        /// <summary>Beschreibt nur die ausgewählten Gatter und die Leitungen dazwischen, ohne Angaben zur Seite.</summary>
+        /// <summary>
+        /// Beschreibt nur das Ausgewählte und die Leitungen dazwischen, ohne Angaben zur Seite. Der Inhalt eines Rahmens
+        /// gehört nur dazu, wenn er selbst ausgewählt ist.
+        /// </summary>
         public PageDocument DescribeSelectedPart()
         {
             var part = new PageDocument();
             var gateKeys = DescribeGates(Selection.Gates.Select(g => g.ViewModel), part);
             part.Nets = _netManager.Export(Selection.Wires, gateKeys);
+            part.Frames = Selection.Elements.OfType<FrameAnnotation>().Select(f => f.Describe()).ToList();
+            part.Texts = Selection.Elements.OfType<TextAnnotation>().Select(t => t.Describe()).ToList();
             return part;
         }
 
@@ -699,17 +777,20 @@ namespace SmaHo_C_IDE.Application
         /// <summary>Fügt bereits geprüften Inhalt als eine Änderung hinzu und wählt ihn aus.</summary>
         public void Insert(PageDocument content, Func<GateDocument, LogicGateBaseControl> restoreGate)
         {
-            int firstNew = _gates.Count;
+            var existing = Elements.ToHashSet();
             AddContent(content, restoreGate);
 
-            Selection.Set(_gates.Skip(firstNew).ToList());
+            Selection.Set(Elements.Where(e => !existing.Contains(e)));
             GraphChanged?.Invoke();
-            ChangeCompleted?.Invoke(content.Gates.Count > 1 ? "Auswahl eingefügt" : "Gatter eingefügt");
+            ChangeCompleted?.Invoke(GetActionText(Selection.Elements, "eingefügt"));
         }
 
-        /// <summary>Umfang aller Gatter ohne Leitungen; <see cref="Rect.Empty"/>, wenn es keine gibt.</summary>
-        public Rect GetGateBounds() => _gates.Aggregate(Rect.Empty, (bounds, gate) =>
-            Rect.Union(bounds, new Rect(gate.ViewModel.CurrentPosition, new Size(gate.Width, gate.Height))));
+        /// <summary>Beschreibung für den Verlauf: "Rahmen gelöscht", bei mehreren Elementen "Auswahl gelöscht".</summary>
+        private static string GetActionText(IReadOnlyList<IPageElement> elements, string action) =>
+            $"{(elements.Count > 1 ? "Auswahl" : PageElementText.GetName(elements[0]))} {action}";
+
+        /// <summary>Umfang aller Gatter, Texte und Rahmen ohne Leitungen; <see cref="Rect.Empty"/>, wenn es keine gibt.</summary>
+        public Rect GetElementBounds() => Elements.Aggregate(Rect.Empty, (bounds, element) => Rect.Union(bounds, element.Bounds));
 
         private void AddContent(PageDocument page, Func<GateDocument, LogicGateBaseControl> restoreGate, string wireOrder = "")
         {
@@ -725,6 +806,11 @@ namespace SmaHo_C_IDE.Application
             }
 
             _netManager.Import(page.Nets, gates, wireOrder);
+
+            foreach (var frame in page.Frames)
+                AddAnnotation(new FrameAnnotation(AnnotationRules.Check(frame)));
+            foreach (var text in page.Texts)
+                AddAnnotation(new TextAnnotation(AnnotationRules.Check(text)));
         }
 
         public void AddConnectionsTo(GateGraph graph) => _netManager.AddConnectionsTo(graph);
@@ -793,6 +879,8 @@ namespace SmaHo_C_IDE.Application
 
         private void OnViewChanged()
         {
+            UpdateFrameHandles();
+
             // Beim Zoomen/Scrollen bleibt die Maus stehen, die Zeichenfläche darunter nicht
             if (_gatePreview != null)
                 UpdateGatePreview(Mouse.GetPosition(_canvas));
@@ -800,6 +888,8 @@ namespace SmaHo_C_IDE.Application
                 UpdateSplitHover(Mouse.GetPosition(_canvas));
             else if (_isBandActive && _hasDragMoved)
                 UpdateSelectionBand(Mouse.GetPosition(_canvas));
+            else if (_framePreview != null)
+                UpdateFramePreview(Mouse.GetPosition(_canvas));
         }
 
         private bool IsSameClickPosition(Point a, Point b)
@@ -836,7 +926,11 @@ namespace SmaHo_C_IDE.Application
         {
             var hit = _netManager.FindNearestSegment(pos, WireHitRadius);
             if (hit == null)
+            {
+                if (FindAnnotation(pos) is { } annotation)
+                    DeleteElements([annotation]);
                 return;
+            }
 
             _netManager.RemoveSegment(hit.Value.Net, hit.Value.Segment);
             GraphChanged?.Invoke();
@@ -881,11 +975,18 @@ namespace SmaHo_C_IDE.Application
             StatusChanged?.Invoke("Leitung geteilt. Beide Stücke lassen sich im Auswahl-Modus getrennt verschieben.", StatusSeverity.Info);
         }
 
-        internal void HandleSelectMouseDown(Point pos)
+        internal void HandleSelectMouseDown(Point pos, int clickCount = 1)
         {
             _selectMouseDownPos = pos;
             _hasDragMoved = false;
             _splitMarks.Clear();
+
+            if (clickCount >= 2 && !EditState.IsExtendingSelection && TryOpenAnnotationSettings(pos))
+                return;
+
+            EditState.ClickedGate = null;
+            if (TryStartResize(pos))
+                return;
 
             var junctionHit = _netManager.FindNearestJunction(pos, AnchorHitRadius);
             if (junctionHit != null)
@@ -914,6 +1015,9 @@ namespace SmaHo_C_IDE.Application
                 _surface.CaptureMouse();
                 return;
             }
+
+            if (TryPressAnnotation(pos))
+                return;
 
             _isBandActive = true;
             _bandExtendsSelection = EditState.IsExtendingSelection;
@@ -944,8 +1048,8 @@ namespace SmaHo_C_IDE.Application
 
             if (wasDragged)
             {
-                var enclosed = _gates.Where(g => area.Contains(new Rect(g.ViewModel.CurrentPosition, new Size(g.Width, g.Height))));
-                Select(extend ? Selection.Gates.Concat(enclosed) : enclosed);
+                var enclosed = Elements.Where(e => area.Contains(e.Bounds));
+                Select(extend ? Selection.Elements.Concat(enclosed) : enclosed);
             }
             else if (!extend)
             {
@@ -965,25 +1069,25 @@ namespace SmaHo_C_IDE.Application
         }
 
         /// <summary>Ändert die Auswahl auf Wunsch des Benutzers und meldet das Ergebnis in der Statuszeile.</summary>
-        private void Select(IEnumerable<LogicGateBaseControl> gates)
+        private void Select(IEnumerable<IPageElement> elements)
         {
             bool wasEmpty = Selection.IsEmpty;
-            Selection.Set(gates);
+            Selection.Set(elements);
             if (Selection.IsEmpty && wasEmpty)
                 return;
 
             StatusChanged?.Invoke(
                 Selection.IsEmpty
                     ? "Auswahl aufgehoben."
-                    : $"{Selection.Gates.Count} Gatter ausgewählt: Ziehen verschiebt, Entf löscht, Esc hebt die Auswahl auf.",
+                    : $"{PageElementText.GetCount(Selection.Elements)} ausgewählt: Ziehen verschiebt, Entf löscht, Esc hebt die Auswahl auf.",
                 StatusSeverity.Info);
         }
 
-        /// <summary>Wählt im Auswahl-Modus alle Gatter der Seite aus; während einer laufenden Aktion ohne Wirkung.</summary>
+        /// <summary>Wählt im Auswahl-Modus alle Gatter, Texte und Rahmen der Seite aus; während einer laufenden Aktion ohne Wirkung.</summary>
         public void SelectAll()
         {
             if (EditState.EditMode == EditMode.Select && !IsOperationRunning)
-                Select(_gates);
+                Select(Elements);
         }
 
         /// <summary>Hebt die Auswahl auf (Esc). False, wenn nichts ausgewählt war.</summary>
@@ -996,49 +1100,71 @@ namespace SmaHo_C_IDE.Application
             return true;
         }
 
-        /// <summary>Löscht die ausgewählten Gatter als einen Schritt. False, wenn nichts ausgewählt ist oder eine Aktion läuft.</summary>
+        /// <summary>Löscht das Ausgewählte als einen Schritt. False, wenn nichts ausgewählt ist oder eine Aktion läuft.</summary>
         public bool DeleteSelection()
         {
             if (Selection.IsEmpty || IsOperationRunning)
                 return false;
 
-            DeleteGates(Selection.Gates);
+            DeleteElements(Selection.Elements);
             return true;
         }
 
         /// <summary>Wie <see cref="DeleteSelection"/>, nachdem die Auswahl in die Zwischenablage kopiert wurde.</summary>
-        public void RemoveCutSelection() => DeleteGates(Selection.Gates, "ausgeschnitten");
+        public void RemoveCutSelection() => DeleteElements(Selection.Elements, "ausgeschnitten");
 
         /// <summary>
-        /// Auswahl als Positionen in der Gatterliste, um sie nach dem Neuaufbau desselben Standes mit
+        /// Auswahl als Positionen in der Liste aller Elemente, um sie nach dem Neuaufbau desselben Standes mit
         /// <see cref="RestoreSelection"/> wiederherzustellen.
         /// </summary>
         internal IReadOnlyList<int> DescribeSelection() =>
-            Enumerable.Range(0, _gates.Count).Where(i => _gates[i].IsSelected).ToList();
+            Elements.Select((e, i) => (e.IsSelected, Index: i)).Where(e => e.IsSelected).Select(e => e.Index).ToList();
 
-        internal void RestoreSelection(IEnumerable<int> indexes) => Selection.Set(indexes.Select(i => _gates[i]));
-
-        private void GatePressedHandler(LogicGateBaseControl sender, bool extend)
+        internal void RestoreSelection(IEnumerable<int> indexes)
         {
-            _selectionOnClick = null;
-            if (!sender.IsSelected)
-                Select(extend ? Selection.Gates.Append(sender) : [sender]);
-            else if (extend)
-                _selectionOnClick = () => Select(Selection.Gates.Where(g => g != sender));
-            else if (Selection.Gates.Count > 1)
-                _selectionOnClick = () => Select([sender]);
+            var elements = Elements.ToList();
+            Selection.Set(indexes.Select(i => elements[i]));
         }
 
-        private void GateClickedHandler(LogicGateBaseControl sender)
+        private void GatePressedHandler(LogicGateBaseControl sender, bool extend) => PressElement(sender, extend);
+
+        private void GateClickedHandler(LogicGateBaseControl sender) => CompleteElementClick();
+
+        private void GateDraggedHandler(LogicGateBaseControl sender, Vector distance) => MoveElement(sender, distance);
+
+        /// <summary>Wählt ein angeklicktes Element aus; was erst beim Loslassen gilt, übernimmt <see cref="CompleteElementClick"/>.</summary>
+        private void PressElement(IPageElement element, bool extend)
+        {
+            _selectionOnClick = null;
+            if (!element.IsSelected)
+                Select(extend ? Selection.Elements.Append(element) : [element]);
+            else if (extend)
+                _selectionOnClick = () => Select(Selection.Elements.Where(e => e != element));
+            else if (Selection.Elements.Count > 1)
+                _selectionOnClick = () => Select([element]);
+        }
+
+        private void CompleteElementClick()
         {
             _selectionOnClick?.Invoke();
             _selectionOnClick = null;
         }
 
-        private void GateDraggedHandler(LogicGateBaseControl sender, Vector distance)
+        /// <param name="distance">Bereits eingerasteter Weg des gezogenen Elements seit dem Beginn.</param>
+        private void MoveElement(IPageElement element, Vector distance)
         {
-            _gateMove ??= new GateMoveSession(sender.IsSelected ? Selection.Gates : [sender], _netManager);
-            _gateMove.MoveTo(distance);
+            if (_elementMove == null)
+            {
+                if (distance == default)
+                    return;
+
+                IReadOnlyList<IPageElement> grabbed = element.IsSelected ? Selection.Elements : [element];
+                _elementMove = new ElementMoveSession(GetMovedElements(grabbed), _netManager);
+                _elementMoveDescription = GetActionText(grabbed, "verschoben");
+            }
+
+            _elementMove.MoveTo(distance);
+            UpdateFrameHandles();
         }
 
         private void UpdateSelectHover(Point pos, object? originalSource)
@@ -1049,6 +1175,14 @@ namespace SmaHo_C_IDE.Application
                 _snapIndicator.Visibility = Visibility.Collapsed;
                 _netManager.ClearSegmentHighlight();
                 _surface.Cursor = null;
+                return;
+            }
+
+            if (GetResizeCursor(_frameHandles.Find(pos)) is { } resizeCursor)
+            {
+                _snapIndicator.Visibility = Visibility.Collapsed;
+                _netManager.ClearSegmentHighlight();
+                _surface.Cursor = resizeCursor;
                 return;
             }
 
@@ -1073,7 +1207,7 @@ namespace SmaHo_C_IDE.Application
             }
 
             _netManager.ClearSegmentHighlight();
-            _surface.Cursor = null;
+            _surface.Cursor = GetAnnotationCursor(pos);
         }
 
         private static LogicGateBaseControl? FindGateControl(object? source)
@@ -1311,17 +1445,26 @@ namespace SmaHo_C_IDE.Application
 
         private void GateMovedHandler()
         {
-            if (EndGateMove() is string description)
+            if (EndElementMove() is string description)
                 ChangeCompleted?.Invoke(description);
         }
 
-        private void GateDeletionHandler(LogicGateBaseControl sender, LogicGateBaseViewModel viewModel) => DeleteGates([sender]);
+        private void GateDeletionHandler(LogicGateBaseControl sender, LogicGateBaseViewModel viewModel) => DeleteElements([sender]);
 
-        /// <summary>Löscht Gatter samt ihren Leitungen als eine gemeinsame Änderung.</summary>
+        /// <summary>
+        /// Löscht Gatter samt ihren Leitungen, Texte und Rahmen als eine gemeinsame Änderung. Der Inhalt eines Rahmens bleibt.
+        /// </summary>
         /// <param name="action">Bezeichnung für Verlauf und Statuszeile.</param>
-        private void DeleteGates(IReadOnlyList<LogicGateBaseControl> controls, string action = "gelöscht")
+        private void DeleteElements(IReadOnlyList<IPageElement> elements, string action = "gelöscht")
         {
             Selection.Clear();
+
+            foreach (var annotation in elements.OfType<AnnotationControl>())
+                _canvas.Children.Remove(annotation);
+            _frames.RemoveAll(f => elements.Contains(f));
+            _texts.RemoveAll(t => elements.Contains(t));
+
+            var controls = elements.OfType<LogicGateBaseControl>().ToList();
 
             var viewModels = controls.Select(c => c.ViewModel).ToHashSet();
 
@@ -1355,9 +1498,9 @@ namespace SmaHo_C_IDE.Application
             }
 
             GraphChanged?.Invoke();
-            ChangeCompleted?.Invoke(controls.Count > 1 ? $"Auswahl {action}" : $"Gatter {action}");
+            ChangeCompleted?.Invoke(GetActionText(elements, action));
 
-            string message = controls.Count > 1 ? $"{controls.Count} Gatter {action}." : $"Gatter {action}.";
+            string message = $"{(elements.Count > 1 ? PageElementText.GetCount(elements) : PageElementText.GetName(elements[0]))} {action}.";
             if (orphanedTargets.Count > 0)
             {
                 var signals = orphanedTargets.Select(l => $"\"{l.Flag.SignalName}\"").Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();

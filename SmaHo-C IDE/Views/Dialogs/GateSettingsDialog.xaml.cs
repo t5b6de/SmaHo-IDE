@@ -4,8 +4,8 @@ using System.Windows;
 namespace SmaHo_C_IDE.Views.Dialogs
 {
     /// <summary>
-    /// Gemeinsamer Dialograhmen (OK/Abbrechen, Fehleranzeige) für alle Gatter-Einstellungen.
-    /// Der gatterspezifische Inhalt wird über ein DataTemplate für das jeweilige
+    /// Gemeinsamer Dialograhmen (OK/Abbrechen, Fehleranzeige) für Gatter, Texte und Rahmen.
+    /// Der jeweilige Inhalt wird über ein DataTemplate für das jeweilige
     /// <see cref="GateSettingsViewModelBase"/> eingesetzt.
     /// </summary>
     public partial class GateSettingsDialog : Window

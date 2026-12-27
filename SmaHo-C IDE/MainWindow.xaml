@@ -119,7 +119,7 @@
 
             <ToggleButton
                     Width="32" Height="32" Margin="2,2,2,1"
-                    ToolTip="Auswählen &amp; Verschieben (Esc): Gatter, Verzweigungspunkte und Leitungen bewegen&#x0a;Umschalt-/Strg-Klick: Auswahl erweitern oder verkleinern&#x0a;Ziehen auf freier Fläche: Auswahlrahmen&#x0a;Strg+A: alles auswählen, Entf: Auswahl löschen"
+                    ToolTip="Auswählen &amp; Verschieben (Esc): Gatter, Texte, Rahmen, Verzweigungspunkte und Leitungen bewegen&#x0a;Rahmen nehmen ihren Inhalt mit, mit Alt nicht&#x0a;Umschalt-/Strg-Klick: Auswahl erweitern oder verkleinern&#x0a;Ziehen auf freier Fläche: Auswahlrahmen&#x0a;Strg+A: alles auswählen, Entf: Auswahl löschen"
                     IsChecked="{Binding CurrentEditMode, 
                     Converter={StaticResource EnumToBoolConverter}, 
                     ConverterParameter={x:Static modes:EditMode.Select}}">
@@ -167,7 +167,7 @@
 
             <ToggleButton
                     Width="32" Height="32" Margin="2,1"
-                    ToolTip="Löschen / Trennen: Auf Gatter klicken (löscht Gatter) oder auf Leitung klicken (trennt Netz)"
+                    ToolTip="Löschen / Trennen: Klick löscht Gatter, Texte und Rahmen (ohne deren Inhalt) oder trennt eine Leitung"
                     IsChecked="{Binding CurrentEditMode, 
                     Converter={StaticResource EnumToBoolConverter}, 
                     ConverterParameter={x:Static modes:EditMode.Remove}}">
@@ -178,8 +178,8 @@
         <!-- Gatter-Leiste -->
         <controls:GatePalettePanel x:Name="PalettePanel" DockPanel.Dock="Left" DataContext="{Binding Palette}"
                                    Visibility="{Binding IsVisible, Converter={StaticResource BoolToVisibility}}"
-                                   TypeActivated="PalettePanel_TypeActivated"
-                                   TypeDragStarted="PalettePanel_TypeDragStarted"
+                                   EntryActivated="PalettePanel_EntryActivated"
+                                   EntryDragStarted="PalettePanel_EntryDragStarted"
                                    ResizeCompleted="SavePaletteSettings" />
 
         <!-- Hauptbereich: Zeichenfläche -->
