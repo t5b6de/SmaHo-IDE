@@ -61,6 +61,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
   - Seitenweite Netze: 1 Ausgang kann bis zu 15 Eingänge treiben; richtungsunabhängiges Verbinden von Pins, Knotenpunkten und bestehenden Leitungen (inkl. T-Abzweigungen mit Lötpunkt).
   - Automatische rechtwinklige Leitungsführung, die Überlappungen mit bestehenden Leitungen und senkrechte Stücke dicht an fremden Pins möglichst vermeidet.
   - Kreuzen sich Leitungen ohne Verbindung, läuft die zuletzt gezeichnete mit einem kleinen Bogen über die andere hinweg. Nach dem Öffnen einer Datei entscheidet die Reihenfolge darin.
+  - Leitungen teilen (Werkzeug in der linken Leiste): Ein Klick teilt ein gerades Leitungsstück in zwei parallele, die sich danach getrennt verschieben lassen. Eine Vorschau zeigt die Stelle vorher; auf eine Linie zusammengeschoben, werden die Stücke wieder eins.
   - Verbinden per Ziehen oder Zeichnen per Klick (KiCad-/Eagle-Stil): Klick setzt eine Ecke, ohne eigene Ecken knickt die Leitung zwischen zwei Pins in der Mitte, Doppelklick auf das Ziel beendet, Rücktaste entfernt die letzte Ecke, `Esc`/Rechtsklick bricht ab.
   - Offene Teilnetze (mehrere verbundene Eingänge ohne Ausgang) werden gestrichelt in Orange dargestellt und lassen sich nachträglich mit einem Ausgang oder weiteren Teilnetzen zusammenführen.
   - Kurzschluss-Schutz (maximal 1 Ausgang pro Netz) mit Live-Vorschau (Blau = gültig, Gold = Rückkopplungshinweis, Rot = ungültig).

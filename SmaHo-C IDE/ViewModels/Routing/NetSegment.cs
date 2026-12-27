@@ -28,8 +28,26 @@ namespace SmaHo_C_IDE.ViewModels.Routing
 
         /// <summary>Linienführung zu Beginn eines starren Verschiebens; null, wenn keines läuft.</summary>
         private List<Point>? _rigidMoveStart;
+        private List<Point> _rigidMoveStartSplits = [];
+
+        /// <summary>
+        /// Teilungsstellen. Als Stützpunkt vorhanden sind nur die, an denen die Leitung gerade weiterläuft; die übrigen
+        /// gelten bis zum Ende eines Verschiebens (<see cref="CompleteMove"/>), falls es an den Ausgangspunkt zurückkehrt.
+        /// </summary>
+        private List<Point> _splits = [];
+
+        private bool _isLegDragged;
+
+        /// <summary>
+        /// Teilungsstellen auf den Nachbarn der gezogenen Teillinie. Schiebt diese sich darüber hinweg, wandern sie mit,
+        /// damit kein Stück der Leitung doppelt liegt.
+        /// </summary>
+        private readonly List<(int Index, Point Original, int FarIndex)> _passableSplits = [];
 
         public IReadOnlyList<Point> Points => _points;
+
+        /// <summary>Stellen, an denen der Benutzer ein gerades Stück geteilt hat.</summary>
+        public IReadOnlyList<Point> Splits => _splits;
 
         /// <summary>Ausrichtung der Teillinie an <see cref="NodeA"/>.</summary>
         public LegOrientation StartOrientation => _startOrientation;
@@ -43,7 +61,8 @@ namespace SmaHo_C_IDE.ViewModels.Routing
         /// Die Ausrichtungen an den Enden werden aus der Linienführung abgeleitet und bei späteren
         /// Knotenbewegungen beibehalten.
         /// </summary>
-        public NetSegment(NetNode nodeA, NetNode nodeB, IReadOnlyList<Point> points, DrawingGrid grid, int drawOrder)
+        /// <param name="splits">Teilungsstellen; es zählen nur die, die als Zwischenpunkte in <paramref name="points"/> stehen.</param>
+        public NetSegment(NetNode nodeA, NetNode nodeB, IReadOnlyList<Point> points, DrawingGrid grid, int drawOrder, IEnumerable<Point>? splits = null)
         {
             _grid = grid;
             DrawOrder = drawOrder;
@@ -53,7 +72,8 @@ namespace SmaHo_C_IDE.ViewModels.Routing
             _points = points.Count >= 2 ? [.. points] : [nodeA.Position, nodeB.Position];
             _points[0] = nodeA.Position;
             _points[^1] = nodeB.Position;
-            OrthogonalRouter.Simplify(_points);
+            _splits = splits?.ToList() ?? [];
+            SimplifyRoute();
             UpdateOrientationsFromPoints();
             _hasCustomRoute = !OrthogonalRouter.AreEqual(_points, BuildOrthogonalPoints(nodeA.Position, nodeB.Position));
 
@@ -133,8 +153,44 @@ namespace SmaHo_C_IDE.ViewModels.Routing
         }
 
         /// <summary>
-        /// Bereitet das Verschieben einer orthogonalen Teillinie vor (fügt bei Randsegmenten ggf. Knickpunkte ein)
-        /// und gibt den aktiven inneren Segment-Index sowie die Bewegungsrichtung zurück.
+        /// Teilt eine Teillinie an einem Punkt darauf in zwei Stücke, die sich danach getrennt verschieben lassen.
+        /// Der sichtbare Verlauf bleibt gleich.
+        /// </summary>
+        public void SplitLeg(int legIndex, Point point)
+        {
+            if (!OrthogonalRouter.IsStrictlyBetween(_points[legIndex], point, _points[legIndex + 1]))
+                throw new ArgumentException("Der Punkt liegt nicht auf der Teillinie.", nameof(point));
+
+            _points.Insert(legIndex + 1, point);
+            _splits.Add(point);
+            _hasCustomRoute = true;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Points)));
+        }
+
+        /// <summary>True, wenn der Stützpunkt eine Teilungsstelle ist, also zwei Stücke derselben Geraden trennt.</summary>
+        public bool IsSplit(int pointIndex) =>
+            pointIndex > 0 && pointIndex < _points.Count - 1
+            && OrthogonalRouter.IsStrictlyBetween(_points[pointIndex - 1], _points[pointIndex], _points[pointIndex + 1])
+            && OrthogonalRouter.ContainsPoint(_splits, _points[pointIndex]);
+
+        /// <summary>Bereinigt die Linienführung und vergisst Teilungsstellen, an denen die Leitung nicht mehr gerade verläuft.</summary>
+        private void SimplifyRoute()
+        {
+            OrthogonalRouter.Simplify(_points, _splits);
+            if (_splits.Count > 0)
+                _splits = Enumerable.Range(0, _points.Count).Where(IsSplit).Select(i => _points[i]).ToList();
+        }
+
+        /// <summary>Schließt das Verschieben angrenzender Knoten ab: Der erreichte Verlauf gilt, wie er auch gespeichert würde.</summary>
+        public void CompleteMove()
+        {
+            if (_splits.Count > 0)
+                NormalizeRoute();
+        }
+
+        /// <summary>
+        /// Bereitet das Verschieben einer orthogonalen Teillinie vor (fügt an den Enden der Leitung und an Teilungsstellen
+        /// Knickpunkte ein) und gibt den aktiven inneren Segment-Index sowie die Bewegungsrichtung zurück.
         /// </summary>
         public (int ActiveIndex, bool IsHorizontal) BeginSubSegmentDrag(int subSegmentIndex)
         {
@@ -142,31 +198,38 @@ namespace SmaHo_C_IDE.ViewModels.Routing
                 throw new ArgumentOutOfRangeException(nameof(subSegmentIndex));
 
             _hasCustomRoute = true;
+            _isLegDragged = true;
 
             Point a = _points[subSegmentIndex];
             Point b = _points[subSegmentIndex + 1];
             bool isHorizontal = Math.Abs(a.Y - b.Y) <= Math.Abs(a.X - b.X);
 
-            if (_points.Count == 2)
-            {
-                _points.Insert(1, _points[0]);
-                _points.Insert(2, _points[2]);
-                return (1, isHorizontal);
-            }
+            // Endpunkte und das Nachbarstück einer Teilungsstelle bleiben liegen, dort entsteht beim Ziehen ein Versatz
+            bool isFixedAtA = subSegmentIndex == 0 || IsSplit(subSegmentIndex);
+            bool isFixedAtB = subSegmentIndex + 1 == _points.Count - 1 || IsSplit(subSegmentIndex + 1);
+            if (isFixedAtB)
+                _points.Insert(subSegmentIndex + 1, b);
+            if (isFixedAtA)
+                _points.Insert(subSegmentIndex + 1, a);
 
-            if (subSegmentIndex == 0)
-            {
-                _points.Insert(1, _points[0]);
-                return (1, isHorizontal);
-            }
+            int activeIndex = isFixedAtA ? subSegmentIndex + 1 : subSegmentIndex;
+            _passableSplits.Clear();
+            if (!isFixedAtA)
+                AddPassableSplits(activeIndex, -1);
+            if (!isFixedAtB)
+                AddPassableSplits(activeIndex + 1, 1);
 
-            if (subSegmentIndex == _points.Count - 2)
-            {
-                _points.Insert(_points.Count - 1, _points[^1]);
-                return (_points.Count - 3, isHorizontal);
-            }
+            return (activeIndex, isHorizontal);
+        }
 
-            return (subSegmentIndex, isHorizontal);
+        private void AddPassableSplits(int cornerIndex, int step)
+        {
+            int far = cornerIndex + step;
+            while (IsSplit(far))
+                far += step;
+
+            for (int i = cornerIndex + step; i != far; i += step)
+                _passableSplits.Add((i, _points[i], far));
         }
 
         /// <summary>
@@ -210,6 +273,12 @@ namespace SmaHo_C_IDE.ViewModels.Routing
                 _points[activeIndex + 1] = new Point(coordinate, pB.Y);
             }
 
+            foreach (var (index, original, farIndex) in _passableSplits)
+            {
+                Point corner = isHorizontal ? new Point(original.X, coordinate) : new Point(coordinate, original.Y);
+                _points[index] = OrthogonalRouter.IsStrictlyBetween(corner, original, _points[farIndex]) ? original : corner;
+            }
+
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Points)));
         }
 
@@ -228,16 +297,19 @@ namespace SmaHo_C_IDE.ViewModels.Routing
         /// </summary>
         public void NormalizeRoute()
         {
-            OrthogonalRouter.Simplify(_points);
+            SimplifyRoute();
             UpdateOrientationsFromPoints();
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Points)));
         }
 
         /// <summary>
-        /// Bereinigt nach dem Verschieben überflüssige kollineare oder deckungsgleiche Stützpunkte.
+        /// Bereinigt nach dem Verschieben überflüssige kollineare oder deckungsgleiche Stützpunkte. Parallele Stücke, die
+        /// jetzt fluchten, werden wieder eins; an der Ausgangsstelle losgelassen, bleibt eine Teilung bestehen.
         /// </summary>
         public void EndSubSegmentDrag()
         {
+            _isLegDragged = false;
+            _passableSplits.Clear();
             NormalizeRoute();
         }
 
@@ -245,7 +317,11 @@ namespace SmaHo_C_IDE.ViewModels.Routing
         /// Beginnt das gemeinsame Verschieben mit beiden Endknoten. Bis <see cref="EndRigidMove"/> folgt die Linienführung
         /// nur <see cref="MoveRigidly"/>, weil die Endknoten nacheinander wandern und sie sonst verformen würden.
         /// </summary>
-        public void BeginRigidMove() => _rigidMoveStart = [.. _points];
+        public void BeginRigidMove()
+        {
+            _rigidMoveStart = [.. _points];
+            _rigidMoveStartSplits = [.. _splits];
+        }
 
         /// <summary>Verschiebt alle Stützpunkte gegenüber dem Beginn; die Endknoten müssen bereits verschoben sein.</summary>
         public void MoveRigidly(Vector offset)
@@ -254,6 +330,7 @@ namespace SmaHo_C_IDE.ViewModels.Routing
                 throw new InvalidOperationException("Es läuft kein gemeinsames Verschieben.");
 
             _points = _rigidMoveStart.Select(p => DrawingGrid.Clean(p + offset)).ToList();
+            _splits = _rigidMoveStartSplits.Select(p => DrawingGrid.Clean(p + offset)).ToList();
             _points[0] = NodeA.Position;
             _points[^1] = NodeB.Position;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Points)));
@@ -297,6 +374,16 @@ namespace SmaHo_C_IDE.ViewModels.Routing
             if (e.PropertyName != nameof(NetNode.Position) || _rigidMoveStart != null)
                 return;
 
+            if (_splits.Count == 0 || _isLegDragged)
+                FollowEndpoints();
+            else
+                FollowEndpointsKeepingSplits(isEndMoved: ReferenceEquals(sender, NodeB));
+
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Points)));
+        }
+
+        private void FollowEndpoints()
+        {
             Point newStart = NodeA.Position;
             Point newEnd = NodeB.Position;
 
@@ -332,8 +419,79 @@ namespace SmaHo_C_IDE.ViewModels.Routing
                     ? new Point(_points[^2].X, newEnd.Y)
                     : new Point(newEnd.X, _points[^2].Y);
             }
+        }
 
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Points)));
+        /// <summary>
+        /// Führt die Leitung wie ohne Teilungsstellen nach und setzt diese wieder ein. Eine durchgehend gerade Leitung
+        /// bekommt den nötigen Versatz an der Teilungsstelle neben dem bewegten Ende.
+        /// </summary>
+        private void FollowEndpointsKeepingSplits(bool isEndMoved)
+        {
+            _points = Enumerable.Range(0, _points.Count).Where(i => !IsSplit(i)).Select(i => _points[i]).ToList();
+            if (_points.Count == 2)
+            {
+                if (!TryOffsetAtSplit(isEndMoved))
+                    FollowEndpoints();
+            }
+            else
+            {
+                Point oldStart = _points[0], oldFirst = _points[1];
+                Point oldLast = _points[^2], oldEnd = _points[^1];
+                FollowEndpoints();
+                ShiftSplits(oldFirst, oldStart, _points[0]);
+                ShiftSplits(oldLast, oldEnd, _points[^1]);
+            }
+
+            var route = new List<Point> { _points[0] };
+            for (int i = 0; i < _points.Count - 1; i++)
+            {
+                Point a = _points[i], b = _points[i + 1];
+                route.AddRange(_splits.Where(p => OrthogonalRouter.IsStrictlyBetween(a, p, b)).OrderBy(p => (p - a).Length));
+                route.Add(b);
+            }
+
+            _points = route;
+        }
+
+        private bool TryOffsetAtSplit(bool isEndMoved)
+        {
+            Point start = NodeA.Position, end = NodeB.Position;
+            bool isHorizontal = _startOrientation == LegOrientation.Horizontal;
+
+            // Das ruhende Ende gibt vor, wo die Leitung bisher verlief
+            Point rest = isEndMoved ? start : end;
+            var candidates = _splits
+                .Where(p => isHorizontal
+                    ? OrthogonalRouter.IsStrictlyBetween(new Point(start.X, rest.Y), p, new Point(end.X, rest.Y))
+                    : OrthogonalRouter.IsStrictlyBetween(new Point(rest.X, start.Y), p, new Point(rest.X, end.Y)))
+                .OrderByDescending(p => (p - rest).Length)
+                .ToList();
+            bool isAligned = isHorizontal ? Math.Abs(start.Y - end.Y) < OrthogonalRouter.Epsilon : Math.Abs(start.X - end.X) < OrthogonalRouter.Epsilon;
+            if (candidates.Count == 0 || isAligned)
+                return false;
+
+            Point split = candidates[0];
+            _points = isHorizontal
+                ? [start, new Point(split.X, start.Y), new Point(split.X, end.Y), end]
+                : [start, new Point(start.X, split.Y), new Point(end.X, split.Y), end];
+            _hasCustomRoute = true;
+            return true;
+        }
+
+        /// <summary>Verschiebt die Teilungsstellen auf der Teillinie an einem Ende quer zu ihr mit.</summary>
+        private void ShiftSplits(Point corner, Point oldEnd, Point newEnd)
+        {
+            bool isHorizontal = Math.Abs(corner.Y - oldEnd.Y) < OrthogonalRouter.Epsilon && Math.Abs(corner.X - oldEnd.X) >= OrthogonalRouter.Epsilon;
+            for (int i = 0; i < _splits.Count; i++)
+            {
+                // Auch solche, über die sich das Ende gerade hinweggeschoben hat
+                Point p = _splits[i];
+                bool isOnLeg = isHorizontal
+                    ? Math.Abs(p.Y - corner.Y) < OrthogonalRouter.Epsilon && (p.X - corner.X) * (oldEnd.X - corner.X) > 0
+                    : Math.Abs(p.X - corner.X) < OrthogonalRouter.Epsilon && (p.Y - corner.Y) * (oldEnd.Y - corner.Y) > 0;
+                if (isOnLeg)
+                    _splits[i] = isHorizontal ? new Point(p.X, newEnd.Y) : new Point(newEnd.X, p.Y);
+            }
         }
 
         public void Dispose()

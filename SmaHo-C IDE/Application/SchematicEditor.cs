@@ -1101,7 +1101,7 @@ namespace SmaHo_C_IDE.Application
             page.GraphChanged += RefreshStatsAndConnections;
             page.StatusChanged += OnPageStatusChanged;
             page.JumpRequested += JumpToSignal;
-            page.PlacingEndRequested += () => CurrentEditMode = EditMode.Select;
+            page.ToolEndRequested += () => CurrentEditMode = EditMode.Select;
             page.ChangeCompleted += description => RecordPageChange(page, description);
             page.RevertRequested += () => RevertPage(page);
             viewport.ZoomChanged += RefreshZoomText;
@@ -1249,6 +1249,7 @@ namespace SmaHo_C_IDE.Application
                 EditMode.Select => "Auswählen: Klick oder Rahmen wählt Gatter aus (Umschalt/Strg erweitert), Ziehen verschiebt, Doppelklick öffnet Gattereinstellungen.",
                 EditMode.AddGate => $"Gatter platzieren ({GateTypeInfo.GetDisplayName(_currentNewGateType)}): Auf Zeichenfläche klicken (Esc/Rechtsklick = Zurück).",
                 EditMode.Connect => "Verbinden: Von Pin, Knotenpunkt oder Leitung zu Pin/Leitung ziehen oder nacheinander anklicken (Rechtsklick/Esc = Abbrechen).",
+                EditMode.SplitWire => "Leitung teilen: Auf ein gerades Leitungsstück klicken, danach lassen sich beide Stücke getrennt verschieben (Esc/Rechtsklick = Zurück).",
                 EditMode.Remove => "Löschen / Trennen: Auf Gatter klicken (löscht Gatter) oder auf Leitung klicken (trennt Segment/Netz).",
                 _ => "Bereit."
             };

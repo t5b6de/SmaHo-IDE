@@ -10,7 +10,7 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/`, which lies in the WPF-fr
   - `WndProc` hook forwards `WM_MOUSEHWHEEL` (second/tilt wheel, no WPF event) to the current page.
   - Left `StackPanel` binds `ToggleButton.IsChecked` to `SchematicEditor.CurrentEditMode` via `Helper/EnumToBoolConverter.cs`.
   - `AddGate` button calls `SchematicEditor.StartPlacingLastType()`: places the type used last and shows the palette if it is hidden; without a last type it only shows the palette. All types are chosen in the palette (see "Gate Palette").
-  - Bottom `StatusBar` displays `StatusText` (colored by `StatusSeverity`: `Info`, `Warning`, `Error`), `PageStatsText` and `ZoomText`. `Esc` cancels the active operation, or else clears the selection, or else returns to `EditMode.Select`; a right click on the drawing area cancels the active operation or ends placing; `Ctrl+A` selects all gates of the page and `Del` deletes the selection (both, like `Ctrl+C`/`X`/`V`, are left to a focused text field or menu); `Backspace` removes the last corner while click drawing.
+  - Bottom `StatusBar` displays `StatusText` (colored by `StatusSeverity`: `Info`, `Warning`, `Error`), `PageStatsText` and `ZoomText`. `Esc` cancels the active operation, or else clears the selection, or else returns to `EditMode.Select`; a right click on the drawing area cancels the active operation or ends placing or splitting; `Ctrl+A` selects all gates of the page and `Del` deletes the selection (both, like `Ctrl+C`/`X`/`V`, are left to a focused text field or menu); `Backspace` removes the last corner while click drawing.
   - `Views/Toolbar/` and `Views/Pages/` exist in `.csproj` as empty folders.
 
 ### Application Layer (`Application/`)
@@ -27,6 +27,7 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/`, which lies in the WPF-fr
     - `EditorPage.ShowSettingsDialog` is the replaceable dialog call for tests.
   - `EditMode.Connect`: magnetic snap ring (`cAnchorHitRadius = 10.0`, `cWireHitRadius = 8.0`; screen units, converted by `HitScale`, at most doubled when zoomed out), live preview of the real route (`Polyline`) colored by `NetGraphManager.CanConnect`, wiring by drag or by click drawing, delegates commit to `NetGraphManager.TryConnect`, which takes the previewed route unchanged. A double-click on a gate opens its settings dialog, unless the first click started a wire or one is being drawn (pins and wires take precedence); `EditorPage.CanvasOnMouseDown` handles this, not the gate control.
   - `EditMode.Remove`: hovering highlights wire segments in `Crimson`; clicking a wire calls `NetGraphManager.RemoveSegment`. Deleting gates (single or selection) runs through `EditorPage.DeleteGates` -> `NetGraphManager.RemoveGates`.
+  - `EditMode.SplitWire`: hovering shows the split position (`UpdateSplitHover`, `SplitMarks`), a click splits the wire leg there (`HandleSplitAtPoint` -> `NetSegment.SplitLeg`, one undo step) or explains in the status bar why not. Gates behave as while placing (double-click opens the dialog), and a right click ends the tool (`ToolEndRequested`). See "Split Points" in [routing-and-nets.md](routing-and-nets.md).
 - `NetGraphManager.cs`:
   - Page-level net & directed graph coordinator (merges, splits, junction pruning, cycle detection via BFS). See [routing-and-nets.md](routing-and-nets.md).
   - Owns the page's `CrossingMarkers` (`Views/Controls/Routing/`), which keeps the arcs at wire crossings up to date; each wire is drawn by a `WireLine`. See "Crossing Arcs" in [routing-and-nets.md](routing-and-nets.md).
@@ -76,12 +77,12 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/`, which lies in the WPF-fr
 
 ### Project Model (`SmaHo-C.Core/Models/Project/`)
 - `ProjectDocument` = settings + I/O names + pages; `PageDocument` = title + gates + nets; a net = junctions + segments with their route. Plain classes without WPF, the exact content of a project file.
-- **Export**: `SchematicEditor.ExportProject` -> `EditorPage.Export` -> `NetGraphManager.Export`. Ends running drags (`ClearTransientVisuals`). Routes are cleaned (base resolution, no redundant points), so export -> load -> export is identical.
+- **Export**: `SchematicEditor.ExportProject` -> `EditorPage.Export` -> `NetGraphManager.Export`. Ends running drags (`ClearTransientVisuals`). Routes are cleaned (base resolution, no redundant points except split points), so export -> load -> export is identical.
 - **Load**: `SchematicEditor.LoadProject` builds new grid, ID pools, pages and tabs completely and swaps them in only if nothing failed; otherwise `InvalidDataException` and the current project stays. Checks: IDs per pool, I/O names (existing port, one name each, length), one source per signal, times, pin indexes, one net per pin, one output per net, connected nets. Route ends that no longer meet their pins are adjusted, empty routes are auto-routed.
 - **References**: gates have a page-local `key`, independent of the controller ID (which the user can change for I/O gates). `pin` is the global anchor index (inputs, then outputs), so the anchor order of existing gate types is part of the file format.
 - **File** (`ProjectSerializer`): indented JSON, enum names as text, routes as `"x,y x,y"`. Files with a higher `formatVersion` are refused. Saving writes `<file>.tmp` first, then replaces the target.
 - **Gate settings**: `LogicGateBaseModel.WriteSettings` / `ReadSettings`, overridden by `DelayGateModel` and `SignalFlagModel`.
-- **Format versions**: 1 = initial; 2 = signal flags (`signal`, gates without `id`). 3 = names of inputs/outputs (`ioNames`). Older files are still read and saved as the current version.
+- **Format versions**: 1 = initial; 2 = signal flags (`signal`, gates without `id`). 3 = names of inputs/outputs (`ioNames`); 4 = split points of wires as points on a straight line. Older files are still read and saved as the current version.
 - **Unsaved changes**: `SchematicEditor.IsModified` compares the current export with the last saved text; no dirty flags needed. File dialogs and prompts live in `MainWindow`.
 - `ProjectSettings` currently holds only the grid step. New projects start with the user's defaults (`AppSettings.NewProject`, passed to `ProjectDocument.CreateEmpty`).
 

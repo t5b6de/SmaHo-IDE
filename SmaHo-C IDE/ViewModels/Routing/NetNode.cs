@@ -69,6 +69,12 @@ namespace SmaHo_C_IDE.ViewModels.Routing
 
         public override Point Position => _position;
 
+        /// <summary>
+        /// Der Punkt wurde gerade genau auf einer Teilungsstelle angelegt. Entfällt er noch im selben Schritt wieder,
+        /// bleibt die Teilung bestehen (<c>MultiPolylineConnector.PruneJunctions</c>).
+        /// </summary>
+        public bool ReplacesSplit { get; set; }
+
         public JunctionNetNode(Point position)
         {
             _position = position;

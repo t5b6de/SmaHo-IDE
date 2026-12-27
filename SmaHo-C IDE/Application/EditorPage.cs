@@ -56,8 +56,8 @@ namespace SmaHo_C_IDE.Application
         /// <summary>Zur Gegenstelle einer Signal-Flagge auf dieser oder einer anderen Seite springen.</summary>
         public event Action<SignalLocation>? JumpRequested;
 
-        /// <summary>Das Platzieren soll enden und der Auswahl-Modus zurückkehren.</summary>
-        public event Action? PlacingEndRequested;
+        /// <summary>Das Platzieren oder Teilen soll enden und der Auswahl-Modus zurückkehren.</summary>
+        public event Action? ToolEndRequested;
 
         /// <summary>Aus der Gatter-Leiste wird gerade ein Gatter gezogen; nur dann nimmt die Zeichenfläche etwas an.</summary>
         internal bool AcceptsGateDrop { get; set; }
@@ -118,6 +118,7 @@ namespace SmaHo_C_IDE.Application
 
         private readonly Polyline _temporaryLine;
         private readonly Ellipse _snapIndicator;
+        private readonly SplitMarks _splitMarks = new();
 
         /// <summary>
         /// Umrechnung von Bildschirm- in Zeichenmaß, damit sich das Fangen bei jedem Zoom gleich anfühlt.
@@ -201,6 +202,7 @@ namespace SmaHo_C_IDE.Application
             };
             Panel.SetZIndex(_snapIndicator, 10);
             _canvas.Children.Add(_snapIndicator);
+            _canvas.Children.Add(_splitMarks);
 
             _selectionBand = new Rectangle
             {
@@ -258,6 +260,7 @@ namespace SmaHo_C_IDE.Application
 
             _surface.Cursor = null;
             _snapIndicator.Visibility = Visibility.Collapsed;
+            _splitMarks.Clear();
             _netManager.ClearSegmentHighlight();
 
             if (completedMove != null)
@@ -280,6 +283,8 @@ namespace SmaHo_C_IDE.Application
                 return null;
 
             string description = _draggingJunction != null ? cJunctionMoved : cWireMoved;
+            if (_draggingJunction != null)
+                _netManager.CompleteMove();
             _draggingJunction = null;
             _segmentDrag?.End();
             _segmentDrag = null;
@@ -296,6 +301,7 @@ namespace SmaHo_C_IDE.Application
 
             _gateMove = null;
             move.End();
+            _netManager.CompleteMove();
             return move.GateCount > 1 ? cSelectionMoved : cGateMoved;
         }
 
@@ -357,6 +363,13 @@ namespace SmaHo_C_IDE.Application
                     HandleRemoveAtPoint(pos);
                     break;
 
+                case EditMode.SplitWire:
+                    // Klicks auf Gatter behandelt LogicGateBaseControl. Ein Doppelklick teilt nur einmal.
+                    EditState.ClickedGate = null;
+                    if (e.ClickCount < 2)
+                        HandleSplitAtPoint(pos);
+                    break;
+
                 case EditMode.Select:
                     HandleSelectMouseDown(pos);
                     break;
@@ -395,6 +408,12 @@ namespace SmaHo_C_IDE.Application
             if (EditState.EditMode == EditMode.Connect)
             {
                 UpdateConnectHoverAndDrag(pos);
+                return;
+            }
+
+            if (EditState.EditMode == EditMode.SplitWire)
+            {
+                UpdateSplitHover(FindGateControl(e.OriginalSource) == null ? pos : null);
                 return;
             }
 
@@ -515,9 +534,9 @@ namespace SmaHo_C_IDE.Application
             {
                 e.Handled = true;
             }
-            else if (EditState.EditMode == EditMode.AddGate)
+            else if (EditState.EditMode is EditMode.AddGate or EditMode.SplitWire)
             {
-                PlacingEndRequested?.Invoke();
+                ToolEndRequested?.Invoke();
                 e.Handled = true;
             }
         }
@@ -549,7 +568,7 @@ namespace SmaHo_C_IDE.Application
 
             // Zuerst den Modus wechseln, damit in der Statuszeile das Ergebnis des Platzierens stehen bleibt
             AcceptsGateDrop = false;
-            PlacingEndRequested?.Invoke();
+            ToolEndRequested?.Invoke();
             HandlePlaceGate(e.GetPosition(_canvas));
         }
 
@@ -564,6 +583,7 @@ namespace SmaHo_C_IDE.Application
             if (!_isDraggingWire && _draggingJunction == null && _segmentDrag == null)
             {
                 _snapIndicator.Visibility = Visibility.Collapsed;
+                _splitMarks.Clear();
                 _netManager.ClearSegmentHighlight();
                 _surface.Cursor = null;
             }
@@ -776,6 +796,8 @@ namespace SmaHo_C_IDE.Application
             // Beim Zoomen/Scrollen bleibt die Maus stehen, die Zeichenfläche darunter nicht
             if (_gatePreview != null)
                 UpdateGatePreview(Mouse.GetPosition(_canvas));
+            else if (_splitMarks.IsActive && EditState.EditMode == EditMode.SplitWire)
+                UpdateSplitHover(Mouse.GetPosition(_canvas));
             else if (_isBandActive && _hasDragMoved)
                 UpdateSelectionBand(Mouse.GetPosition(_canvas));
         }
@@ -822,10 +844,48 @@ namespace SmaHo_C_IDE.Application
             StatusChanged?.Invoke("Leitung getrennt.", StatusSeverity.Info);
         }
 
+        /// <summary>
+        /// Zeigt alle Teilungsstellen der Seite und dazu die, die ein Klick anlegen würde (rot, wenn es dort nicht geht).
+        /// </summary>
+        /// <param name="pos">Mausposition; null, wenn ein Klick dort keine Leitung träfe.</param>
+        internal void UpdateSplitHover(Point? pos)
+        {
+            var split = pos is Point p ? _netManager.FindSplit(p, WireHitRadius) : null;
+            _splitMarks.Show(
+                _netManager.Nets.SelectMany(n => n.Segments),
+                HitScale,
+                split == null ? null : new SplitPreview(split.Point, split.IsHorizontal, split.Refusal == null));
+
+            bool isPossible = split is { Refusal: null };
+            _netManager.SetSegmentHighlight(split?.Net, split?.Segment, isPossible ? Brushes.DodgerBlue : null);
+            _surface.Cursor = split == null ? null : isPossible ? Cursors.Cross : Cursors.No;
+        }
+
+        internal void HandleSplitAtPoint(Point pos)
+        {
+            if (_netManager.FindSplit(pos, WireHitRadius) is not { } split)
+            {
+                StatusChanged?.Invoke("Zum Teilen auf ein gerades Leitungsstück klicken.", StatusSeverity.Info);
+                return;
+            }
+
+            if (split.Refusal != null)
+            {
+                StatusChanged?.Invoke(split.Refusal, StatusSeverity.Warning);
+                return;
+            }
+
+            split.Segment.SplitLeg(split.LegIndex, split.Point);
+            UpdateSplitHover(pos);
+            ChangeCompleted?.Invoke("Leitung geteilt");
+            StatusChanged?.Invoke("Leitung geteilt. Beide Stücke lassen sich im Auswahl-Modus getrennt verschieben.", StatusSeverity.Info);
+        }
+
         internal void HandleSelectMouseDown(Point pos)
         {
             _selectMouseDownPos = pos;
             _hasDragMoved = false;
+            _splitMarks.Clear();
 
             var junctionHit = _netManager.FindNearestJunction(pos, AnchorHitRadius);
             if (junctionHit != null)
@@ -983,6 +1043,7 @@ namespace SmaHo_C_IDE.Application
 
         private void UpdateSelectHover(Point pos, object? originalSource)
         {
+            _splitMarks.Clear();
             if (FindGateControl(originalSource) != null)
             {
                 _snapIndicator.Visibility = Visibility.Collapsed;
@@ -1006,6 +1067,7 @@ namespace SmaHo_C_IDE.Application
             if (segHit != null)
             {
                 _netManager.SetSegmentHighlight(segHit.Value.Net, segHit.Value.Segment, Brushes.DodgerBlue);
+                _splitMarks.Show([segHit.Value.Segment], HitScale);
                 _surface.Cursor = segHit.Value.IsHorizontal ? Cursors.SizeNS : Cursors.SizeWE;
                 return;
             }

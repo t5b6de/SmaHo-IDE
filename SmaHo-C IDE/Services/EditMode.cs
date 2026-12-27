@@ -12,6 +12,7 @@ namespace SmaHo_C_IDE.Services
         Select,
         AddGate,
         Connect,
+        SplitWire,
         Remove,
     }
 }

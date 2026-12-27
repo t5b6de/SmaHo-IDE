@@ -27,8 +27,7 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 - **MDS behaviour**: done in the firmware repo (commit `6c1075c`, 2026-12-25; EEPROM format unchanged). `Mode +` steps AUTO -> ON -> OFF -> AUTO, `Mode −` backwards. AUTO: `Out` follows `In`; ON: `Out` = 1; OFF: `Out` = 0, as the gate symbol shows. Earlier builds kept the last AUTO value at `Out`.
 - **Application settings dialog**: done (`Werkzeuge > Einstellungen...`), see `docs/architecture.md` ("Application and Project Settings"). Prepared for colors, language and pin circles (§5), which are not implemented.
 - **Background grid**: done (dots or lines, can be switched off), see `docs/architecture.md` ("Visible Grid").
-- **TODO – Wire split tool**:
-  - Own tool/edit mode that divides a straight wire leg at the clicked point into two parallel, separately draggable legs (counterpart to the leg snapping in `SegmentDragSession`, which merges them again). Note: `OrthogonalRouter.Simplify` removes collinear points, so a split must create an offset right away or keep the split point explicitly.
+- **Wire split tool**: done (`EditMode.SplitWire`). The split point is kept explicitly in the route instead of forcing an offset right away. See `docs/routing-and-nets.md` ("Split Points").
 - **Break wires in the middle**: done, also for click drawing without own corners; vertical legs avoid foreign pins in both drawing modes. See `docs/routing-and-nets.md` §1 (router, wiring interaction).
 - **Cross-page signals**: done (signal flags), see `docs/architecture.md` ("Cross-Page Signals"). They are pure IDE net aliases; the compiler has to resolve them (§3).
 - **Rename pages**: done, see `docs/architecture.md` ("Page Names"). Names are not unique, so nothing may use the page title as an identifier (cross-page references included).

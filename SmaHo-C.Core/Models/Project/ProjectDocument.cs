@@ -12,8 +12,9 @@
         /// statt unbekannte Angaben beim Speichern stillschweigend zu verlieren.
         /// Version 2: Signal-Flaggen (<see cref="GateDocument.Signal"/>, Gatter ohne ID).
         /// Version 3: Namen der Ein-/Ausgänge (<see cref="IoNames"/>).
+        /// Version 4: Teilungsstellen von Leitungen als Zwischenpunkte auf einer Geraden (<see cref="SegmentDocument.Points"/>).
         /// </summary>
-        public const int CurrentFormatVersion = 3;
+        public const int CurrentFormatVersion = 4;
 
         public int FormatVersion { get; set; } = CurrentFormatVersion;
         public ProjectSettings Settings { get; set; } = new();
@@ -111,7 +112,10 @@
         public EndpointDocument From { get; set; } = new();
         public EndpointDocument To { get; set; } = new();
 
-        /// <summary>Linienführung einschließlich Endpunkten; leer = automatisch verlegen.</summary>
+        /// <summary>
+        /// Linienführung einschließlich Endpunkten; leer = automatisch verlegen. Ein Zwischenpunkt, an dem es gerade
+        /// weitergeht, teilt das Stück in zwei getrennt verschiebbare.
+        /// </summary>
         public List<PointDocument> Points { get; set; } = [];
     }
 

@@ -128,7 +128,8 @@ namespace SmaHo_C_IDE.Application
 
                 foreach (var other in others)
                 {
-                    var pts = other.GetPointsFrom(junction);
+                    // Eine Teilungsstelle begrenzt den Weg nicht, dahinter geht es gerade weiter
+                    var pts = WireCrossings.MergeStraightLegs(other.GetPointsFrom(junction));
                     int farIndex = -1;
                     for (int i = 1; i < pts.Count; i++)
                     {

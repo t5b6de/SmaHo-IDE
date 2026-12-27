@@ -443,7 +443,8 @@ namespace SmaHo_C_IDE.ViewModels.Routing
         /// <summary>
         /// Entfernt deckungsgleiche und kollineare Zwischenpunkte (Endpunkte bleiben erhalten).
         /// </summary>
-        public static void Simplify(List<Point> points)
+        /// <param name="splits">Vom Benutzer gesetzte Teilungsstellen; sie bleiben, solange die Leitung dort gerade weiterläuft.</param>
+        public static void Simplify(List<Point> points, IReadOnlyCollection<Point>? splits = null)
         {
             if (points.Count <= 2)
                 return;
@@ -467,7 +468,8 @@ namespace SmaHo_C_IDE.ViewModels.Routing
                     bool sameX = Math.Abs(prev.X - curr.X) < Epsilon && Math.Abs(curr.X - next.X) < Epsilon;
                     bool sameY = Math.Abs(prev.Y - curr.Y) < Epsilon && Math.Abs(curr.Y - next.Y) < Epsilon;
 
-                    if (sameX || sameY)
+                    bool isKept = splits != null && ContainsPoint(splits, curr) && IsStrictlyBetween(prev, curr, next);
+                    if ((sameX || sameY) && !isKept)
                     {
                         points.RemoveAt(i);
                         removed = true;
@@ -476,6 +478,28 @@ namespace SmaHo_C_IDE.ViewModels.Routing
                 }
             } while (removed && points.Count > 2);
         }
+
+        /// <summary>True, wenn der Punkt mit merklichem Abstand zu beiden Enden auf der waagerechten oder senkrechten Strecke liegt.</summary>
+        public static bool IsStrictlyBetween(Point a, Point point, Point b)
+        {
+            return (Math.Abs(a.Y - b.Y) < Epsilon && Math.Abs(a.Y - point.Y) < Epsilon && IsInside(a.X, point.X, b.X))
+                || (Math.Abs(a.X - b.X) < Epsilon && Math.Abs(a.X - point.X) < Epsilon && IsInside(a.Y, point.Y, b.Y));
+
+            static bool IsInside(double a, double value, double b) =>
+                value >= Math.Min(a, b) + Epsilon && value <= Math.Max(a, b) - Epsilon;
+        }
+
+        public static bool ContainsPoint(IEnumerable<Point> points, Point point) => points.Any(p => (p - point).Length < Epsilon);
+
+        /// <summary>
+        /// Zwischenpunkte, an denen die Leitung gerade weiterläuft. In einer gespeicherten Linienführung sind das
+        /// die Teilungsstellen, andere überflüssige Punkte werden nie gespeichert.
+        /// </summary>
+        public static List<Point> FindStraightPoints(IReadOnlyList<Point> points) =>
+            Enumerable.Range(1, Math.Max(0, points.Count - 2))
+                .Where(i => IsStrictlyBetween(points[i - 1], points[i], points[i + 1]))
+                .Select(i => points[i])
+                .ToList();
 
         /// <summary>
         /// Ausrichtung der ersten nicht-degenerierten Teillinie (vom Anfang oder vom Ende her betrachtet).

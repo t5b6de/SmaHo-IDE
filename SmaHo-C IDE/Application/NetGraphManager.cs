@@ -19,6 +19,10 @@ namespace SmaHo_C_IDE.Application
         Error
     }
 
+    /// <summary>Mögliche Teilungsstelle eines geraden Leitungsstücks.</summary>
+    /// <param name="Refusal">Grund, warum hier nicht geteilt werden kann; null, wenn es möglich ist.</param>
+    public sealed record WireSplit(MultiPolylineConnector Net, NetSegment Segment, int LegIndex, Point Point, bool IsHorizontal, string? Refusal);
+
     /// <summary>
     /// Verwaltet alle elektrischen Netze einer Zeichenseite (<see cref="EditorPage"/>).
     /// Unterstützt das Zusammenführen und Trennen von Teilnetzen, Verzweigungen sowie die Zyklus-Prüfung
@@ -28,6 +32,12 @@ namespace SmaHo_C_IDE.Application
     {
         /// <summary>Näher an einem Verzweigungspunkt beginnt kein neuer Abzweig, er schließt am vorhandenen an.</summary>
         private const double cMinJunctionDistance = 6.0;
+
+        /// <summary>
+        /// Mindestlänge jedes Stücks nach dem Teilen (2,5 mm). Kürzere ließen sich kaum noch einzeln greifen und lägen
+        /// zu dicht an Pins und Verbindungspunkten.
+        /// </summary>
+        public const double MinSplitLength = 10.0;
 
         private readonly Canvas _canvas;
         private readonly DrawingGrid _grid;
@@ -278,7 +288,7 @@ namespace SmaHo_C_IDE.Application
         public List<NetDocument> Export(IReadOnlyDictionary<LogicGateBaseViewModel, int> gateKeys)
         {
             return _nets
-                .Select(net => DescribeNet(net.Nodes.OfType<JunctionNetNode>().ToList(), net.Segments.Select(s => new Wire(s.NodeA, s.NodeB, s.Points)), gateKeys))
+                .Select(net => DescribeNet(net.Nodes.OfType<JunctionNetNode>().ToList(), net.Segments.Select(Wire.From), gateKeys))
                 .ToList();
         }
 
@@ -293,7 +303,7 @@ namespace SmaHo_C_IDE.Application
             {
                 var remaining = net.Segments
                     .Where(wires.Segments.Contains)
-                    .Select(s => new Wire(s.NodeA, s.NodeB, s.Points))
+                    .Select(Wire.From)
                     .ToList();
                 JoinAtPassedJunctions(remaining);
 
@@ -315,8 +325,10 @@ namespace SmaHo_C_IDE.Application
             return result;
         }
 
-        private sealed record Wire(NetNode NodeA, NetNode NodeB, IReadOnlyList<Point> Points)
+        private sealed record Wire(NetNode NodeA, NetNode NodeB, IReadOnlyList<Point> Points, IReadOnlyList<Point> Splits)
         {
+            public static Wire From(NetSegment segment) => new(segment.NodeA, segment.NodeB, segment.Points, segment.Splits);
+
             public bool Touches(IReadOnlySet<NetNode> nodes) => nodes.Contains(NodeA) || nodes.Contains(NodeB);
 
             public NetNode GetOther(NetNode node) => ReferenceEquals(NodeA, node) ? NodeB : NodeA;
@@ -341,7 +353,8 @@ namespace SmaHo_C_IDE.Application
                     continue;
 
                 wires[wires.IndexOf(ends[0])] = new Wire(start, end,
-                    [.. ends[0].GetPointsFrom(start), .. ends[1].GetPointsFrom(junction).Skip(1)]);
+                    [.. ends[0].GetPointsFrom(start), .. ends[1].GetPointsFrom(junction).Skip(1)],
+                    [.. ends[0].Splits, .. ends[1].Splits]);
                 wires.Remove(ends[1]);
             }
         }
@@ -365,20 +378,23 @@ namespace SmaHo_C_IDE.Application
                     {
                         From = Describe(w.NodeA),
                         To = Describe(w.NodeB),
-                        Points = DescribeRoute(w.Points)
+                        Points = DescribeRoute(w.Points, w.Splits)
                     })
                     .ToList()
             };
         }
 
-        /// <summary>Linienführung ohne Rundungsreste und ohne überflüssige Zwischenpunkte, wie sie beim Verschieben entstehen.</summary>
-        private static List<PointDocument> DescribeRoute(IReadOnlyList<Point> points)
+        /// <summary>
+        /// Linienführung ohne Rundungsreste und ohne überflüssige Zwischenpunkte, wie sie beim Verschieben entstehen.
+        /// Teilungsstellen bleiben als Punkte auf der Geraden stehen und werden beim Import daran erkannt.
+        /// </summary>
+        private static List<PointDocument> DescribeRoute(IReadOnlyList<Point> points, IReadOnlyList<Point> splits)
         {
-            var route = points
-                .Select(p => new Point(DrawingGrid.SnapToResolution(p.X), DrawingGrid.SnapToResolution(p.Y)))
-                .ToList();
-            OrthogonalRouter.Simplify(route);
+            var route = points.Select(Round).ToList();
+            OrthogonalRouter.Simplify(route, splits.Select(Round).ToList());
             return route.Select(p => new PointDocument(p.X, p.Y)).ToList();
+
+            static Point Round(Point p) => new(DrawingGrid.SnapToResolution(p.X), DrawingGrid.SnapToResolution(p.Y));
         }
 
         /// <summary>
@@ -438,7 +454,8 @@ namespace SmaHo_C_IDE.Application
 
                 int drawOrder = drawOrders.TryDequeue(out int known) ? known : _lastDrawOrder + 1;
                 _lastDrawOrder = Math.Max(_lastDrawOrder, drawOrder);
-                net.AddSegment(new NetSegment(from, to, RestoreRoute(segment.Points, from, to), _grid, drawOrder));
+                var splits = OrthogonalRouter.FindStraightPoints(segment.Points.Select(p => new Point(p.X, p.Y)).ToList());
+                net.AddSegment(new NetSegment(from, to, RestoreRoute(segment.Points, splits, from, to), _grid, drawOrder, splits));
             }
 
             if (net.OutputPins.Count > 1)
@@ -481,11 +498,11 @@ namespace SmaHo_C_IDE.Application
         /// Übernimmt die gespeicherte Linienführung. Passt sie nicht mehr zu den Anschlüssen (z. B. geänderte
         /// Gattergeometrie), werden die Enden angepasst; eine unbrauchbare Führung wird neu verlegt.
         /// </summary>
-        private List<Point> RestoreRoute(List<PointDocument> points, NetNode from, NetNode to)
+        private List<Point> RestoreRoute(List<PointDocument> points, IReadOnlyCollection<Point> splits, NetNode from, NetNode to)
         {
             if (points.Count >= 2)
             {
-                var route = FitRouteToNodes(points.Select(p => new Point(p.X, p.Y)).ToList(), from.Position, to.Position);
+                var route = FitRouteToNodes(points.Select(p => new Point(p.X, p.Y)).ToList(), from.Position, to.Position, splits);
                 bool isOrthogonal = route.Zip(route.Skip(1)).All(leg =>
                     Math.Abs(leg.First.X - leg.Second.X) < OrthogonalRouter.Epsilon
                     || Math.Abs(leg.First.Y - leg.Second.Y) < OrthogonalRouter.Epsilon);
@@ -589,6 +606,53 @@ namespace SmaHo_C_IDE.Application
                 snapped = Math.Clamp(DrawingGrid.SnapToResolution(raw), min, max);
 
             return PointAt(snapped);
+        }
+
+        /// <summary>
+        /// Sucht die Stelle, an der ein Klick das gerade Leitungsstück unter der Maus teilen würde; null, wenn dort keines liegt.
+        /// Sie rastet auf dem Raster ein, sofern dort beide Stücke lang genug bleiben.
+        /// </summary>
+        public WireSplit? FindSplit(Point pos, double radius)
+        {
+            if (FindNearestSegment(pos, radius) is not { } hit)
+                return null;
+
+            var (net, segment, closest, legIndex, isHorizontal) = hit;
+            Point a = segment.Points[legIndex];
+            Point b = segment.Points[legIndex + 1];
+            double raw = isHorizontal ? closest.X : closest.Y;
+            double min = (isHorizontal ? Math.Min(a.X, b.X) : Math.Min(a.Y, b.Y)) + MinSplitLength - OrthogonalRouter.Epsilon;
+            double max = (isHorizontal ? Math.Max(a.X, b.X) : Math.Max(a.Y, b.Y)) - MinSplitLength + OrthogonalRouter.Epsilon;
+
+            foreach (double at in new[] { _grid.Snap(raw), DrawingGrid.SnapToResolution(raw) })
+            {
+                if (at >= min && at <= max)
+                    return new WireSplit(net, segment, legIndex, isHorizontal ? new Point(at, a.Y) : new Point(a.X, at), isHorizontal, null);
+            }
+
+            bool isAtStart = (closest - a).Length <= (closest - b).Length;
+            string refusal = min > max
+                ? $"Das Leitungsstück ist zu kurz zum Teilen (mindestens {2 * MinSplitLength / DrawingGrid.UnitsPerMillimeter:0.#} mm)."
+                : $"Hier lässt sich die Leitung nicht teilen: zu dicht an {DescribePoint(segment, isAtStart ? legIndex : legIndex + 1)}.";
+            return new WireSplit(net, segment, legIndex, closest, isHorizontal, refusal);
+        }
+
+        private static string DescribePoint(NetSegment segment, int pointIndex)
+        {
+            NetNode? node = pointIndex == 0 ? segment.NodeA : pointIndex == segment.Points.Count - 1 ? segment.NodeB : null;
+            return node switch
+            {
+                PinNetNode => "einem Pin",
+                JunctionNetNode => "einem Verbindungspunkt",
+                _ => segment.IsSplit(pointIndex) ? "einer vorhandenen Teilung" : "einer Ecke"
+            };
+        }
+
+        /// <summary>Schließt das Verschieben von Gattern oder Verzweigungspunkten für alle Leitungen ab.</summary>
+        public void CompleteMove()
+        {
+            foreach (var segment in _nets.SelectMany(n => n.Segments))
+                segment.CompleteMove();
         }
 
         private static bool IsAtPin(NetSegment segment, Point point)
@@ -798,17 +862,17 @@ namespace SmaHo_C_IDE.Application
         /// Setzt Start/Ende einer vorgegebenen Route auf die tatsächlichen Knotenpositionen
         /// (z. B. nach geänderter Gattergeometrie) und hält die Führung dabei orthogonal.
         /// </summary>
-        private static List<Point> FitRouteToNodes(IReadOnlyList<Point> plannedRoute, Point start, Point end)
+        private static List<Point> FitRouteToNodes(IReadOnlyList<Point> plannedRoute, Point start, Point end, IReadOnlyCollection<Point>? splits = null)
         {
             var route = new List<Point>(plannedRoute);
-            OrthogonalRouter.Simplify(route);
+            OrthogonalRouter.Simplify(route, splits);
 
             ReplaceEndpointOrthogonally(route, start);
             route.Reverse();
             ReplaceEndpointOrthogonally(route, end);
             route.Reverse();
 
-            OrthogonalRouter.Simplify(route);
+            OrthogonalRouter.Simplify(route, splits);
             return route;
         }
 

@@ -1,6 +1,6 @@
 # Routing, Nets & Graph Model
 
-> **Context**: Graph-backed net routing is implemented in `ViewModels/Routing/NetNode.cs`, `ViewModels/Routing/NetSegment.cs`, `ViewModels/Routing/OrthogonalRouter.cs`, `ViewModels/Routing/WireCrossings.cs`, `Views/Controls/Routing/` (`MultiPolylineConnector.cs`, `WireLine.cs`, `CrossingMarkers.cs`), `Application/NetGraphManager.cs`, and `Application/SegmentDragSession.cs`.
+> **Context**: Graph-backed net routing is implemented in `ViewModels/Routing/NetNode.cs`, `ViewModels/Routing/NetSegment.cs`, `ViewModels/Routing/OrthogonalRouter.cs`, `ViewModels/Routing/WireCrossings.cs`, `Views/Controls/Routing/` (`MultiPolylineConnector.cs`, `WireLine.cs`, `CrossingMarkers.cs`, `SplitMarks.cs`), `Application/NetGraphManager.cs`, and `Application/SegmentDragSession.cs`.
 
 ## 1. Implemented Graph & Net Architecture
 
@@ -12,7 +12,7 @@
    - Undirected edge between two `NetNode`s (`NodeA <-> NodeB`), rendered as an orthogonal line (`WireLine`) including its crossing arcs.
    - Supports dragging individual horizontal/vertical sub-lines in `EditMode.Select` (`BeginSubSegmentDrag` / `SetSubSegmentCoordinate` / `EndSubSegmentDrag` with collinear simplification) while preserving orthogonal attachment when endpoints move, and provides exact point-to-segment `HitTest(Point)` for branching, hovering, and deletion.
    - Stores `StartOrientation` / `EndOrientation` (`LegOrientation.Horizontal|Vertical`) of the legs at `NodeA` / `NodeB`. Auto re-routing on endpoint moves keeps these (`H-H` = default `H-V-H` Z-route, `V-V` = `V-H-V`, `H-V` / `V-H` = L-shapes), so a T-branch stays perpendicular to its wire.
-   - Ctor `NetSegment(a, b, points, grid, drawOrder)` takes an explicit route (router result, split halves, merged halves); `SplitPointsAt(Point)` and `GetPointsFrom(node)` keep the visible geometry when splitting (`MultiPolylineConnector.SplitSegment`) or merging degree-2 junctions (`PruneJunctions`).
+   - Ctor `NetSegment(a, b, points, grid, drawOrder, splits)` takes an explicit route (router result, split halves, merged halves) and the split points on it (see "Split Points"); `SplitPointsAt(Point)` and `GetPointsFrom(node)` keep the visible geometry when splitting (`MultiPolylineConnector.SplitSegment`) or merging degree-2 junctions (`PruneJunctions`).
 3. **Router (`OrthogonalRouter` in `ViewModels/Routing/OrthogonalRouter.cs`)**:
    - Scores the 4 orthogonal variants and picks the cheapest: *hard* collinear overlap with any wire on the page (looks like a false connection) >> pin left vertically (`200`) > *soft* overlap = shared stub with a wire starting at the same node (`100`, later turned into a real junction) > vertical leg close to a foreign pin (`50`-`150`) > wrong pin side (`50`) > bends (`5`) > length.
    - **Foreign pins**: pins that are neither an end of the new wire nor already in one of its nets. If the middle leg of the H-V-H route comes closer than `PinClearance = 10` to one, `Route` also tries positions beside the pins in between, always on the side facing away from the gate and up to three steps further out in case another wire is already there. The clean position closest to the middle wins. Without room (10 units to both ends) the middle stays; the penalty is below that for leaving the own pin vertically. The router still ignores gate bodies.
@@ -35,6 +35,18 @@
      - **Undriven** (`OutputPins.Count == 0`): `DarkOrange` dashed line (`[5, 3]`) — indicates inputs wired together before an output driver is attached.
      - **Driven + Feedback** (`IsDriven && HasFeedbackCycle`): `DarkGoldenrod` solid line + warning tooltip.
      - **Driven Normal** (`IsDriven && !HasFeedbackCycle`): `Black` solid line.
+
+### Split Points (`EditMode.SplitWire`)
+The split tool divides a straight leg into two parallel legs that can be dragged separately. Not to be confused with `SplitSegment`, which divides a segment at a new junction.
+- **Representation**: a split is a point of the route at which the wire simply continues straight, listed in `NetSegment.Splits`. The wire looks the same until one of the legs is dragged. `OrthogonalRouter.Simplify(points, splits)` keeps these collinear points and removes all others, so **every call that handles a route of the user must pass the splits**.
+- **Project file**: no field of its own. Exported routes contain no other straight-through points, so on import each one is a split (`FindStraightPoints`). Format version 4, because older versions would drop them silently.
+- **Lifetime**: a split ends as soon as the wire no longer runs straight through it. Dragging one leg turns it into a normal offset; aligning the legs again merges them (`SimplifyRoute`). A drag that ends where it started keeps it. Splits that are temporarily covered stay in the list until the operation is finished (`EndSubSegmentDrag`, or `NetGraphManager.CompleteMove` after moving gates and junctions), so moving back within the same drag restores them.
+- **Dragging** (`BeginSubSegmentDrag`): ends of the wire and split points stay in place, there an offset appears. Splits on the neighbour legs are pushed along while the dragged leg passes them.
+- **Moving nodes** (`FollowEndpointsKeepingSplits`): splits on the leg at the moved end shift with it. A completely straight wire gets its offset at the split nearest to the moved end instead of being auto-routed.
+- **Junctions**: the halves keep their splits when a branch is added, and pruning combines them again. A split exactly under a new junction is absorbed by it (`JunctionNetNode.ReplacesSplit` restores it only if the junction vanishes in the same operation).
+- **Where** (`NetGraphManager.FindSplit`): the grid point on the leg, else the exact position, if both pieces keep at least `MinSplitLength = 10` units (2.5 mm). Otherwise the result carries the reason for the status bar (leg too short, too close to a pin, junction, corner or existing split).
+- **Display**: `SplitMarks` draws short cross lines, on all splits of the page and at the preview position while the tool is active, and on the hovered wire in `EditMode.Select`. Display only.
+- Crossing arcs ignore splits (`WireCrossings.MergeStraightLegs`), as does the range of sliding junctions.
 
 ### Crossing Arcs (`WireCrossings`, `CrossingMarkers`, `WireLine`)
 Where wires of different nets cross without connection, the wire drawn last gets a small semicircle (radius 4). Horizontal legs bulge upwards, vertical ones to the right.

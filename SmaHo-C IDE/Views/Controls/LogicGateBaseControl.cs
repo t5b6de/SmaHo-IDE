@@ -47,7 +47,7 @@ namespace SmaHo_C_IDE.Views.Controls
         public event GateDeletionRequestedEventHandler? DeletionRequested;
 
         /// <summary>
-        /// Wird bei Doppelklick im Auswahl- oder Platzieren-Modus ausgelöst, sofern das Gatter Einstellungen besitzt.
+        /// Wird bei Doppelklick beim Auswählen, Platzieren und Teilen ausgelöst, sofern das Gatter Einstellungen besitzt.
         /// Im Verdrahten-Modus erkennt <c>EditorPage</c> den Doppelklick, weil dort Pins und Leitungen Vorrang haben.
         /// Das Öffnen des Dialogs übernimmt der Besitzer (<c>EditorPage</c>).
         /// </summary>
@@ -128,9 +128,9 @@ namespace SmaHo_C_IDE.Views.Controls
                 e.Handled = true;
             }
 
-            if (EditState.EditMode == Services.EditMode.AddGate)
+            if (EditState.EditMode is Services.EditMode.AddGate or Services.EditMode.SplitWire)
             {
-                // Klick hier behandeln, damit die Zeichenfläche kein weiteres Gatter auf dieses setzt.
+                // Klick hier behandeln, damit die Zeichenfläche kein weiteres Gatter auf dieses setzt und keine Leitung daneben teilt.
                 // Nur der erste Klick einer Folge merkt das Gatter: Nach dem Platzieren per Doppelklick trifft
                 // der zweite Klick das neue Gatter und darf dessen Dialog nicht öffnen.
                 e.Handled = true;

@@ -105,13 +105,16 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
 
             // Linienführung exakt am Trennpunkt aufteilen, damit die bestehende Leitung ihre Form behält
             var (firstPoints, secondPoints) = segment.SplitPointsAt(position);
-            var junction = new JunctionNetNode(firstPoints[^1]);
+            var junction = new JunctionNetNode(firstPoints[^1])
+            {
+                ReplacesSplit = OrthogonalRouter.ContainsPoint(segment.Splits, firstPoints[^1])
+            };
 
             RemoveSegment(segment);
 
             AddNode(junction);
-            AddSegment(new NetSegment(nodeA, junction, firstPoints, _grid, segment.DrawOrder));
-            AddSegment(new NetSegment(junction, nodeB, secondPoints, _grid, segment.DrawOrder));
+            AddSegment(new NetSegment(nodeA, junction, firstPoints, _grid, segment.DrawOrder, segment.Splits));
+            AddSegment(new NetSegment(junction, nodeB, secondPoints, _grid, segment.DrawOrder, segment.Splits));
 
             return junction;
         }
@@ -153,19 +156,26 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
                         var mergedPoints = seg1.GetPointsFrom(neighborA);
                         mergedPoints.AddRange(seg2.GetPointsFrom(junction).Skip(1));
 
+                        var splits = seg1.Splits.Concat(seg2.Splits);
+                        if (junction.ReplacesSplit)
+                            splits = splits.Append(junction.Position);
+
                         RemoveSegment(seg1);
                         RemoveSegment(seg2);
                         RemoveNodeInternal(junction, dispose: true);
 
                         if (!ReferenceEquals(neighborA, neighborB) && !HasDirectSegment(neighborA, neighborB))
                         {
-                            AddSegment(new NetSegment(neighborA, neighborB, mergedPoints, _grid, Math.Max(seg1.DrawOrder, seg2.DrawOrder)));
+                            AddSegment(new NetSegment(neighborA, neighborB, mergedPoints, _grid, Math.Max(seg1.DrawOrder, seg2.DrawOrder), splits));
                         }
 
                         changed = true;
                     }
                 }
             } while (changed);
+
+            foreach (var junction in _nodes.OfType<JunctionNetNode>())
+                junction.ReplacesSplit = false;
 
             UpdateJunctionVisibility();
         }

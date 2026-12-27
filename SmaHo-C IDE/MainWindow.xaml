@@ -150,6 +150,18 @@
                 </Viewbox>
             </ToggleButton>
 
+            <ToggleButton
+                    x:Name="SplitWireButton"
+                    Width="32" Height="32" Margin="2,1" Padding="1"
+                    ToolTip="Leitung teilen: Klick auf ein gerades Leitungsstück teilt es dort in zwei getrennt verschiebbare Stücke&#x0a;Zusammengeschoben werden sie wieder eins"
+                    IsChecked="{Binding CurrentEditMode, 
+                    Converter={StaticResource EnumToBoolConverter}, 
+                    ConverterParameter={x:Static modes:EditMode.SplitWire}}">
+                <Viewbox Stretch="Uniform">
+                    <icons:SplitWireIcon Width="105" Height="105"/>
+                </Viewbox>
+            </ToggleButton>
+
             <!-- Trenner -->
             <Separator Margin="3"/>
 

@@ -1,0 +1,16 @@
+<UserControl x:Class="SmaHo_C_IDE.Views.Controls.Icons.SplitWireIcon"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             mc:Ignorable="d" 
+             d:DesignHeight="105" d:DesignWidth="105">
+    <Canvas>
+        <!-- Zwei versetzte Stücke derselben Leitung -->
+        <Line X1="4" Y1="38" X2="46" Y2="38" Stroke="Green" StrokeThickness="7"/>
+        <Line X1="59" Y1="67" X2="101" Y2="67" Stroke="Green" StrokeThickness="7"/>
+
+        <!-- Teilungsstelle -->
+        <Line X1="52.5" Y1="12" X2="52.5" Y2="93" Stroke="Black" StrokeThickness="5" StrokeDashArray="2.4,1.4"/>
+    </Canvas>
+</UserControl>
