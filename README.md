@@ -21,7 +21,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 
 ### Bereits implementiert
 - **Hauptfenster & Navigation** (`MainWindow.xaml`)
-  - Menüleiste mit Projektdateien, Drucken und PDF-Export (`Datei`), Undo/Redo, Ausschneiden/Kopieren/Einfügen und Namen der Ein-/Ausgänge (`Bearbeiten`), Schaltplanprüfung und Einstellungen (`Werkzeuge`) sowie Zoom, Raster und Gatter-Leiste (`Ansicht`). `Zeichnung hinzufügen`, die übrigen Einträge in `Werkzeuge` und `Hilfe` sind noch ohne Funktion.
+  - Menüleiste mit Projektdateien, Drucken und PDF-Export (`Datei`), Undo/Redo, Ausschneiden/Kopieren/Einfügen, Namen der Ein-/Ausgänge und neuen Zeichnungen (`Bearbeiten`), Zoom, Raster und Gatter-Leiste (`Ansicht`), Schaltplanprüfung und Einstellungen (`Werkzeuge`) sowie Bedienungshilfe und Versionsangaben (`Hilfe`). Die Einträge für Controller und Debugfunktion sind bis zu ihrer Umsetzung ausgegraut.
   - Linke Werkzeugleiste mit Modus-Umschaltung (`Select`, `AddGate`, `Connect`, `Remove`) inkl. Tooltips, `Esc`-Abbruch und Statusleiste mit Live-Diagnose & Zählern der aktuellen Zeichnung.
   - Gatter-Leiste neben der Werkzeugleiste: alle Gattertypen mit Symbol und Namen in aufklappbaren Gruppen. Klick oder `Enter` startet das Platzieren, Ziehen auf die Zeichenfläche setzt genau ein Gatter. Die Gruppe `Beschriftung` enthält Texte und Rahmen. Der Button `Gatter hinzufügen` nimmt den zuletzt benutzten Typ; `Esc` oder Rechtsklick beendet das Platzieren. Breite, Sichtbarkeit (`Ansicht` > `Gatter-Leiste`) und aufgeklappte Gruppen bleiben gespeichert.
   - Mehrere Zeichnungen über Tabs (`+`-Tab für neue Zeichnungen), jede mit praktisch unbegrenzter Zeichenfläche.

@@ -7,6 +7,9 @@ namespace SmaHo_C_IDE.Compiler
     /// </summary>
     public static class EepromLayout
     {
+        /// <summary>Älteste Firmware, zu der das Abbild passt.</summary>
+        public const string MinFirmwareVersion = "2.2";
+
         public const int Size = 0x10000;
 
         /// <summary>Kleinste Einheit beim Übertragen.</summary>

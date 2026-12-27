@@ -1,0 +1,197 @@
+<Window x:Class="SmaHo_C_IDE.Views.Dialogs.HelpWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Bedienungshilfe – SmaHo IDE"
+        Width="680" Height="720" MinWidth="420" MinHeight="300"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        KeyDown="Window_KeyDown">
+    <FlowDocumentScrollViewer VerticalScrollBarVisibility="Auto">
+        <FlowDocument x:Name="Document" FontFamily="Segoe UI" FontSize="13" PagePadding="20" TextAlignment="Left">
+            <FlowDocument.Resources>
+                <Style TargetType="Paragraph">
+                    <Setter Property="Margin" Value="0,3,8,3" />
+                </Style>
+                <Style TargetType="Table">
+                    <Setter Property="Margin" Value="0" />
+                </Style>
+                <Style x:Key="Heading" TargetType="Paragraph">
+                    <Setter Property="FontSize" Value="18" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                    <Setter Property="Margin" Value="0,16,0,6" />
+                </Style>
+            </FlowDocument.Resources>
+
+            <Paragraph Style="{StaticResource Heading}">Werkzeuge</Paragraph>
+            <Paragraph>Die Werkzeuge stehen in der linken Leiste. Esc führt zurück zum Auswählen.</Paragraph>
+            <Table CellSpacing="0">
+                <Table.Columns>
+                    <TableColumn Width="3*" />
+                    <TableColumn Width="7*" />
+                </Table.Columns>
+                <TableRowGroup>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Auswählen und Verschieben</Paragraph></TableCell>
+                        <TableCell><Paragraph>Gatter, Texte, Rahmen, Verzweigungspunkte und Leitungen auswählen und bewegen.</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Gatter hinzufügen</Paragraph></TableCell>
+                        <TableCell><Paragraph>Den zuletzt benutzten Gattertyp platzieren. Alle Typen sowie Texte und Rahmen stehen in der Gatter-Leiste: anklicken und auf die Zeichenfläche klicken oder dorthin ziehen. Einen Rahmen nach dem Anklicken von Ecke zu Ecke aufziehen.</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Verbinden</Paragraph></TableCell>
+                        <TableCell><Paragraph>Von einem Pin oder einer Leitung zu einem anderen Pin oder einer Leitung ziehen. Oder nacheinander anklicken: Jeder Klick auf freie Fläche setzt eine Ecke, ein Doppelklick auf das Ziel beendet.</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Leitung teilen</Paragraph></TableCell>
+                        <TableCell><Paragraph>Ein Klick teilt ein gerades Leitungsstück in zwei, die sich danach getrennt verschieben lassen.</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Löschen / Trennen</Paragraph></TableCell>
+                        <TableCell><Paragraph>Ein Klick löscht ein Gatter, einen Text oder einen Rahmen oder trennt eine Leitung.</Paragraph></TableCell>
+                    </TableRow>
+                </TableRowGroup>
+            </Table>
+
+            <Paragraph Style="{StaticResource Heading}">Maus</Paragraph>
+            <Table CellSpacing="0">
+                <Table.Columns>
+                    <TableColumn Width="3*" />
+                    <TableColumn Width="7*" />
+                </Table.Columns>
+                <TableRowGroup>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Klick</Paragraph></TableCell>
+                        <TableCell><Paragraph>Auswählen; mit Umschalt oder Strg die Auswahl erweitern oder verkleinern.</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Ziehen auf freier Fläche</Paragraph></TableCell>
+                        <TableCell><Paragraph>Auswahlrahmen aufziehen. Ausgewählt wird, was ganz darin liegt.</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Ziehen eines Elements</Paragraph></TableCell>
+                        <TableCell><Paragraph>Auswahl verschieben. Ein Rahmen nimmt seinen Inhalt mit, mit Alt nicht.</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Doppelklick</Paragraph></TableCell>
+                        <TableCell><Paragraph>Einstellungen eines Gatters, Textes oder Rahmens öffnen; auf einem Reiter die Zeichnung umbenennen.</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Rechtsklick</Paragraph></TableCell>
+                        <TableCell><Paragraph>Laufende Aktion abbrechen oder Platzieren beenden; auf einem Reiter das Menü der Zeichnung.</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Reiter ziehen</Paragraph></TableCell>
+                        <TableCell><Paragraph>Zeichnungen umsortieren. Der Reiter + fügt eine hinzu.</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Mausrad</Paragraph></TableCell>
+                        <TableCell><Paragraph>Zoomen an der Mausposition.</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Umschalt + Mausrad</Paragraph></TableCell>
+                        <TableCell><Paragraph>Senkrecht scrollen.</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Strg + Umschalt + Mausrad</Paragraph></TableCell>
+                        <TableCell><Paragraph>Waagerecht scrollen, ebenso mit einem zweiten Mausrad.</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Mausrad gedrückt ziehen</Paragraph></TableCell>
+                        <TableCell><Paragraph>Ausschnitt verschieben.</Paragraph></TableCell>
+                    </TableRow>
+                </TableRowGroup>
+            </Table>
+
+            <Paragraph Style="{StaticResource Heading}">Tastenkürzel</Paragraph>
+            <Table CellSpacing="0">
+                <Table.Columns>
+                    <TableColumn Width="3*" />
+                    <TableColumn Width="7*" />
+                </Table.Columns>
+                <TableRowGroup>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Strg+N</Paragraph></TableCell>
+                        <TableCell><Paragraph>Neues Projekt</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Strg+O</Paragraph></TableCell>
+                        <TableCell><Paragraph>Projekt öffnen</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Strg+S</Paragraph></TableCell>
+                        <TableCell><Paragraph>Projekt speichern</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Strg+Umschalt+S</Paragraph></TableCell>
+                        <TableCell><Paragraph>Projekt speichern unter</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Strg+P</Paragraph></TableCell>
+                        <TableCell><Paragraph>Drucken</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Alt+F4</Paragraph></TableCell>
+                        <TableCell><Paragraph>Beenden</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Strg+Z</Paragraph></TableCell>
+                        <TableCell><Paragraph>Rückgängig</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Strg+Y</Paragraph></TableCell>
+                        <TableCell><Paragraph>Wiederholen, auch Strg+Umschalt+Z</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Strg+X</Paragraph></TableCell>
+                        <TableCell><Paragraph>Ausschneiden</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Strg+C</Paragraph></TableCell>
+                        <TableCell><Paragraph>Kopieren</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Strg+V</Paragraph></TableCell>
+                        <TableCell><Paragraph>An der Mausposition einfügen</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Strg+A</Paragraph></TableCell>
+                        <TableCell><Paragraph>Alles auf der Zeichnung auswählen</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Entf</Paragraph></TableCell>
+                        <TableCell><Paragraph>Auswahl löschen</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Esc</Paragraph></TableCell>
+                        <TableCell><Paragraph>Laufende Aktion abbrechen, sonst Auswahl aufheben, sonst zurück zum Auswählen</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Rücktaste</Paragraph></TableCell>
+                        <TableCell><Paragraph>Letzte Ecke der begonnenen Leitung entfernen</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Pos1</Paragraph></TableCell>
+                        <TableCell><Paragraph>Alles anzeigen</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">Strg+0</Paragraph></TableCell>
+                        <TableCell><Paragraph>Zoom 100 %</Paragraph></TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell><Paragraph FontWeight="SemiBold">F7</Paragraph></TableCell>
+                        <TableCell><Paragraph>Schaltplan prüfen</Paragraph></TableCell>
+                    </TableRow>
+                </TableRowGroup>
+            </Table>
+
+            <Paragraph Style="{StaticResource Heading}">Automatische Sicherungen</Paragraph>
+            <Paragraph>Das Projekt wird in festen Abständen gesichert, wenn es sich geändert hat. Der Abstand lässt sich unter Werkzeuge &gt; Einstellungen... ändern, dort lässt sich die Sicherung auch abschalten.</Paragraph>
+            <Paragraph>Die Sicherungen liegen neben der Projektdatei: Zu Hauptsteuerung.smaho gehören Hauptsteuerung.shc0 (neueste) bis Hauptsteuerung.shc9 (älteste). Jede ist ein vollständiges Projekt. Speichern und Beenden löschen sie nicht.</Paragraph>
+            <Paragraph>Ein noch nie gespeichertes Projekt wird in einem Unterordner des folgenden Ordners gesichert, bis es gespeichert oder verworfen ist. Der Pfad lässt sich in die Adresszeile des Explorers kopieren:</Paragraph>
+            <Paragraph FontFamily="Consolas">%LOCALAPPDATA%\SmaHo-C IDE\Backups</Paragraph>
+            <Paragraph>Sicherung öffnen: Datei &gt; Projekt öffnen... wählen, rechts unten den Dateityp „Automatische Sicherungen“ einstellen und die Datei auswählen. Sie gilt als ungespeichert; Speichern fragt nach dem Ziel und schlägt das ursprüngliche Projekt vor.</Paragraph>
+            <Paragraph>Nach einem Absturz bietet das Programm die neueste Sicherung beim nächsten Start von selbst an.</Paragraph>
+        </FlowDocument>
+    </FlowDocumentScrollViewer>
+</Window>

@@ -43,7 +43,7 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 - **Crossing markers**: done, the wire drawn last gets a small arc, see `docs/routing-and-nets.md` ("Crossing Arcs").
 - **Undo / Redo (`Ctrl+Z` / `Ctrl+Y`)**: done, see `docs/architecture.md` ("Undo / Redo").
 - **Automatic backups**: done, see `docs/architecture.md` ("Automatic Backups"). As in EAGLE, they lie next to the project file (`Hauptsteuerung.shc0` = newest to `.shc9` = oldest) and also serve as a short history, so saving never deletes them (concept decided 2026-12-27).
-- **TODO – Menu entries without function**: `Zeichnung hinzufügen`, `Dokumentation öffnen`, `Über...`. The controller and debug entries stay, but disabled until step E (§3).
+- **Menu entries**: done (`Zeichnung hinzufügen`, `Dokumentation öffnen`, `Über...`), see `docs/architecture.md` ("Entry & Shell"). The controller and debug entries stay, but are disabled until step E (§3).
 - **Stable gate keys in project files (idea)**: `key` is renumbered on every export, so deleting a gate changes all following references and inflates Git diffs.
 - **Menu entry `Beenden`**: done, closes via `MainWindow.OnClosing` including the prompt for unsaved changes.
 - **Clicking existing gates while placing** (`EditMode.AddGate`): done, see `docs/architecture.md` (`EditorPage.cs`). There is deliberately no general overlap check.

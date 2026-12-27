@@ -963,8 +963,13 @@ namespace SmaHo_C_IDE.Application
             return _currentPage != null && _currentPage.CancelActiveOperation();
         }
 
-        private void AddNewPage()
+        /// <summary>Fügt am Ende eine leere Seite als einen Undo-Schritt hinzu und zeigt sie an.</summary>
+        public void AddPage()
         {
+            // Laufende Eingaben abschließen, damit der Verlauf den aktuellen Stand enthält
+            _editedHeader?.FinishEdit();
+            _currentPage?.ClearTransientVisuals();
+
             var page = CreatePage(_pageCounter++, _grid);
             page.Title = ProjectDocument.GetNewPageTitle(_pages.Count);
             var tab = CreateTab(page);
@@ -1335,7 +1340,7 @@ namespace SmaHo_C_IDE.Application
 
             int index = _tabControl.SelectedIndex;
             if (ReferenceEquals(_tabControl.SelectedItem, _addPageTab))
-                AddNewPage();
+                AddPage();
             else if (index >= 0 && index < _pages.Count)
                 ActivatePage(_pages[index]);
         }

@@ -42,7 +42,7 @@
                 <Separator/>
                 <MenuItem Header="_Namen der Ein-/Ausgänge..." Click="IoOverview_Click" />
                 <Separator/>
-                <MenuItem Header="Zeichnung hinzufügen" />
+                <MenuItem x:Name="AddPageMenuItem" Header="_Zeichnung hinzufügen" Click="AddPage_Click" />
             </MenuItem>
 
             <MenuItem Header="_Ansicht">
@@ -58,17 +58,17 @@
             <MenuItem Header="_Werkzeuge">
                 <MenuItem x:Name="CheckSchematicMenuItem" Header="Schaltplan _prüfen" InputGestureText="F7" Click="CheckSchematic_Click" />
                 <Separator/>
-                <MenuItem Header="Schaltplan an Controller übertragen" />
-                <MenuItem Header="Schaltplan von Controller lesen" />
+                <MenuItem x:Name="UploadMenuItem" Header="Schaltplan an Controller übertragen" IsEnabled="False" ToolTip="Noch nicht verfügbar" ToolTipService.ShowOnDisabled="True" />
+                <MenuItem x:Name="DownloadMenuItem" Header="Schaltplan von Controller lesen" IsEnabled="False" ToolTip="Noch nicht verfügbar" ToolTipService.ShowOnDisabled="True" />
                 <Separator/>
-                <MenuItem Header="Debugfunktion einschalten" />
+                <MenuItem x:Name="DebugMenuItem" Header="Debugfunktion einschalten" IsEnabled="False" ToolTip="Noch nicht verfügbar" ToolTipService.ShowOnDisabled="True" />
                 <Separator/>
                 <MenuItem x:Name="SettingsMenuItem" Header="_Einstellungen..." Click="Settings_Click" />
             </MenuItem>
 
             <MenuItem Header="_Hilfe">
-                <MenuItem Header="Dokumentation öffnen" />
-                <MenuItem Header="Über..." />
+                <MenuItem x:Name="HelpMenuItem" Header="_Dokumentation öffnen" Click="Help_Click" />
+                <MenuItem x:Name="AboutMenuItem" Header="_Über..." Click="About_Click" />
             </MenuItem>
         </Menu>
 

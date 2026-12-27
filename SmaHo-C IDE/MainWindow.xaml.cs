@@ -55,6 +55,14 @@ namespace SmaHo_C_IDE
         /// <summary>Zeigt eine Fehlermeldung. In Tests ersetzbar.</summary>
         internal Action<string> ShowError { get; set; }
 
+        /// <summary>Zeigt Name und Version. In Tests ersetzbar.</summary>
+        internal Action ShowAbout { get; set; }
+
+        /// <summary>Zeigt das Fenster mit der Bedienungshilfe. In Tests ersetzbar.</summary>
+        internal Action<HelpWindow> ShowHelp { get; set; }
+
+        private HelpWindow? _help;
+
         /// <summary>Zeigt den Druckdialog bis zum Schließen. In Tests ersetzbar.</summary>
         internal Action<PrintViewModel> ShowPrintDialog { get; set; }
 
@@ -83,6 +91,12 @@ namespace SmaHo_C_IDE
             _settingsStore = settingsStore;
             _printOutput = printOutput;
             ShowPrintDialog = print => PrintPreviewDialog.ShowFor(print, this);
+            ShowAbout = () => new AboutDialog { Owner = this }.ShowDialog();
+            ShowHelp = help =>
+            {
+                help.Owner = this;
+                help.Show();
+            };
             ShowSettingsDialog = settings => SettingsDialog.ShowFor(settings, this);
             RunDragDrop = entry => DragDrop.DoDragDrop(PalettePanel, new DataObject(cGateDragFormat, entry.Name), DragDropEffects.Copy);
             Confirm = question =>
@@ -394,6 +408,26 @@ namespace SmaHo_C_IDE
             var overview = _Editor.CreateIoOverview();
             if (IoOverviewDialog.ShowFor(overview, this))
                 _Editor.ApplyIoOverview(overview);
+        }
+
+        private void AddPage_Click(object sender, RoutedEventArgs e) => _Editor.AddPage();
+
+        private void About_Click(object sender, RoutedEventArgs e) => ShowAbout();
+
+        /// <summary>Die Hilfe bleibt neben der Arbeit offen; ein weiterer Aufruf holt sie nur nach vorn.</summary>
+        private void Help_Click(object sender, RoutedEventArgs e)
+        {
+            if (_help != null)
+            {
+                if (_help.WindowState == WindowState.Minimized)
+                    _help.WindowState = WindowState.Normal;
+                _help.Activate();
+                return;
+            }
+
+            _help = new HelpWindow();
+            _help.Closed += (_, _) => _help = null;
+            ShowHelp(_help);
         }
 
         private void CheckSchematic_Click(object sender, RoutedEventArgs e) => _Editor.CheckSchematic();
