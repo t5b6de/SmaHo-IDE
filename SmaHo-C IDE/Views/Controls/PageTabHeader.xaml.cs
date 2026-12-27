@@ -8,7 +8,7 @@ namespace SmaHo_C_IDE.Views.Controls
     /// <summary>
     /// Beschriftung eines Seiten-Reiters, per Doppelklick umbenennbar. Enter übernimmt, Esc bricht ab;
     /// beim Verlassen des Feldes wird ein gültiger Name übernommen, ein leerer verworfen.
-    /// Das Kontextmenü bietet das Löschen der Seite an.
+    /// Das Kontextmenü bietet Verschieben und Löschen der Seite an.
     /// </summary>
     public partial class PageTabHeader : UserControl
     {
@@ -25,6 +25,15 @@ namespace SmaHo_C_IDE.Views.Controls
 
         /// <summary>"Seite löschen" wurde im Kontextmenü gewählt.</summary>
         public event Action? DeleteRequested;
+
+        /// <summary>"Nach links" (-1) oder "Nach rechts" (+1) wurde im Kontextmenü gewählt.</summary>
+        public event Action<int>? MoveRequested;
+
+        /// <summary>Einfacher Klick auf den Reiter, aus dem ein Verschieben werden kann; nicht während der Eingabe.</summary>
+        internal event Action<MouseButtonEventArgs>? Pressed;
+
+        /// <summary>Prüft beim Öffnen des Kontextmenüs, ob die Seite um -1 oder +1 verschoben werden kann.</summary>
+        internal Func<int, bool> CanMove { get; set; } = _ => false;
 
         public bool IsEditing { get; private set; }
 
@@ -101,6 +110,7 @@ namespace SmaHo_C_IDE.Views.Controls
             if (e.ClickCount == 1)
             {
                 _wasClicked = true;
+                Pressed?.Invoke(e);
             }
             else if (e.ClickCount == 2 && _wasClicked)
             {
@@ -108,6 +118,16 @@ namespace SmaHo_C_IDE.Views.Controls
                 e.Handled = true;
             }
         }
+
+        private void ContextMenu_Opened(object sender, RoutedEventArgs e)
+        {
+            MoveLeftItem.IsEnabled = CanMove(-1);
+            MoveRightItem.IsEnabled = CanMove(1);
+        }
+
+        private void MoveLeftItem_Click(object sender, RoutedEventArgs e) => MoveRequested?.Invoke(-1);
+
+        private void MoveRightItem_Click(object sender, RoutedEventArgs e) => MoveRequested?.Invoke(1);
 
         private void DeleteItem_Click(object sender, RoutedEventArgs e) => DeleteRequested?.Invoke();
 

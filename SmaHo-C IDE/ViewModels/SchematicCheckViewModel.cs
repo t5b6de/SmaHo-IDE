@@ -7,7 +7,8 @@ namespace SmaHo_C_IDE.ViewModels
 {
     /// <summary>
     /// Fundstelle einer Meldung, aufgelöst zum Zeitpunkt der Prüfung. Seite und Gatter können inzwischen gelöscht oder
-    /// durch Undo ersetzt sein; Beschriftungen zeigen den geprüften Stand.
+    /// durch Undo ersetzt sein; die Bezeichnung des Gatters zeigt den geprüften Stand, die der Seite den aktuellen
+    /// (<see cref="SchematicCheckViewModel.UpdatePageLabels"/>).
     /// </summary>
     /// <param name="PageId">Nur zur Laufzeit gültig (<c>EditorPage.Id</c>).</param>
     /// <param name="Gate">Null, wenn kein Gatter beteiligt ist.</param>
@@ -115,6 +116,30 @@ namespace SmaHo_C_IDE.ViewModels
 
             IsOutdated = true;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsOutdated)));
+        }
+
+        /// <summary>
+        /// Führt Nummern und Namen der Seiten nach, wenn sie verschoben, umbenannt oder gelöscht wurden.
+        /// Fundstellen auf gelöschten Seiten behalten ihre Beschriftung.
+        /// </summary>
+        /// <param name="labels">Beschriftung je Seiten-ID.</param>
+        public void UpdatePageLabels(IReadOnlyDictionary<int, string> labels)
+        {
+            bool IsStale(CheckLocation location) => labels.TryGetValue(location.PageId, out var label) && label != location.PageLabel;
+            if (!Messages.Any(m => m.Locations.Any(IsStale)))
+                return;
+
+            var messages = Messages
+                .Select(m => m.Locations.Any(IsStale)
+                    ? m with { Locations = m.Locations.Select(l => IsStale(l) ? l with { PageLabel = labels[l.PageId] } : l).ToList() }
+                    : m)
+                .ToList();
+
+            // Weiterspringen soll dort fortsetzen, wo es war
+            int last = Messages.ToList().FindIndex(m => ReferenceEquals(m, _lastMessage));
+            _lastMessage = last >= 0 ? messages[last] : null;
+            Messages = messages;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Messages)));
         }
 
         /// <summary>

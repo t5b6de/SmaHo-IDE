@@ -32,8 +32,7 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 - **Break wires in the middle**: done, also for click drawing without own corners; vertical legs avoid foreign pins in both drawing modes. See `docs/routing-and-nets.md` §1 (router, wiring interaction).
 - **Cross-page signals**: done (signal flags), see `docs/architecture.md` ("Cross-Page Signals"). They are pure IDE net aliases; the compiler has to resolve them (§3).
 - **Rename pages**: done, see `docs/architecture.md` ("Page Names"). Names are not unique, so nothing may use the page title as an identifier (cross-page references included).
-- **TODO – Reorder pages**:
-  - Drag and drop of the tabs; the `+` tab always stays last. The order is that of `ProjectDocument.Pages`; reordering must be an undo step.
+- **Reorder pages**: done (dragging the tabs, or `Nach links` / `Nach rechts` in their context menu), see `docs/architecture.md` ("Reordering Pages").
 - **Delete pages**: done (context menu of the page tab), see `docs/architecture.md` ("Deleting Pages").
 - **TODO – Texts and frames**:
   - Free text and frame elements on the drawing area for documentation and visual grouping; ignored by the compiler. They must become selectable, movable and deletable like gates (`PageSelection`, `GateMoveSession`).

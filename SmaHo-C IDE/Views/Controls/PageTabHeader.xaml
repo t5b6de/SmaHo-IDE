@@ -3,7 +3,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Focusable="False">
     <UserControl.ContextMenu>
-        <ContextMenu>
+        <ContextMenu Opened="ContextMenu_Opened">
+            <MenuItem x:Name="MoveLeftItem" Header="Nach links" Click="MoveLeftItem_Click" />
+            <MenuItem x:Name="MoveRightItem" Header="Nach rechts" Click="MoveRightItem_Click" />
+            <Separator />
             <MenuItem x:Name="DeleteItem" Header="Seite löschen" Click="DeleteItem_Click" />
         </ContextMenu>
     </UserControl.ContextMenu>

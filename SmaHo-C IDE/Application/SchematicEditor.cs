@@ -29,6 +29,10 @@ namespace SmaHo_C_IDE.Application
         private DrawingGrid _grid = new();
         private bool _isUpdatingTabs;
         private PageTabHeader? _editedHeader;
+
+        /// <summary>Verschieben der Reiter mit der Maus.</summary>
+        internal PageTabDrag TabDrag { get; }
+
         private readonly UndoHistory _history = new();
         private SignalDirectory _signals = new([]);
         private IoNameTable _ioNames = new();
@@ -195,6 +199,12 @@ namespace SmaHo_C_IDE.Application
 
             _tabControl.SelectionChanged += PageTabSelectChanged;
 
+            TabDrag = new PageTabDrag(tabControl);
+            TabDrag.Started += () =>
+                OnPageStatusChanged("Seite verschieben: Loslassen setzt sie an der Markierung ein, Esc bricht ab.", StatusSeverity.Info);
+            TabDrag.Discarded += UpdateDefaultModeStatus;
+            TabDrag.Dropped += (tab, index) => MovePage(_pages[_tabControl.Items.IndexOf(tab)], index);
+
             NewProject();
         }
 
@@ -359,6 +369,7 @@ namespace SmaHo_C_IDE.Application
 
             // Ab hier wird der neue Stand übernommen
             _editedHeader?.CancelEdit();
+            TabDrag.Cancel();
             _currentPage?.ClearTransientVisuals();
             _pendingCutId = null;
             _grid = grid;
@@ -530,18 +541,13 @@ namespace SmaHo_C_IDE.Application
 
             UpdateTabs(() =>
             {
-                // Vorhandene Reiter behalten, damit Tastaturfokus und Anzeige nicht springen
                 for (int i = 0; i < tabs.Count; i++)
                 {
                     tabs[i].Content = pages[i].Viewport;
                     ((PageTabHeader)tabs[i].Header).Title = pages[i].Title;
-                    if (!_tabControl.Items.Contains(tabs[i]))
-                        _tabControl.Items.Insert(i, tabs[i]);
                 }
 
-                _tabControl.SelectedItem = tabs[pages.IndexOf(activePage)];
-                foreach (var removed in existing.Values.Select(p => p.Tab).Except(tabs))
-                    _tabControl.Items.Remove(removed);
+                ArrangeTabs(tabs, tabs[pages.IndexOf(activePage)]);
             });
 
             ActivatePage(activePage);
@@ -549,6 +555,36 @@ namespace SmaHo_C_IDE.Application
             // Auch wenn der Inhalt gleich bleibt (abgebrochenes Verschieben), sind die Gatter der Seite neue Objekte
             Check.MarkOutdated();
             return true;
+        }
+
+        /// <summary>
+        /// Ordnet die Reiter wie angegeben vor "+" an und entfernt übrige. Der ausgewählte wird dabei nie herausgenommen,
+        /// damit Anzeige und Tastaturfokus nicht springen: Landete der Fokus auf "+", entstünde eine neue Seite.
+        /// </summary>
+        private void ArrangeTabs(IReadOnlyList<TabItem> tabs, TabItem selected)
+        {
+            var items = _tabControl.Items;
+            if (!items.Contains(selected))
+                items.Insert(0, selected);
+            _tabControl.SelectedItem = selected;
+
+            foreach (var removed in items.Cast<TabItem>().Where(t => t != _addPageTab).Except(tabs).ToList())
+                items.Remove(removed);
+
+            for (int i = 0; i < tabs.Count; i++)
+            {
+                if (tabs[i] == selected)
+                {
+                    // Was noch davor steht, gehört dahinter und wird danach wieder eingefügt
+                    while (items[i] != selected)
+                        items.RemoveAt(i);
+                }
+                else if (items[i] != tabs[i])
+                {
+                    items.Remove(tabs[i]);
+                    items.Insert(i, tabs[i]);
+                }
+            }
         }
 
         public void AddGateType(GateType gateType)
@@ -813,9 +849,15 @@ namespace SmaHo_C_IDE.Application
         /// <summary>Solange ein Seitenname eingegeben wird, gehören Tasten wie Esc, Pos1 oder Strg+Z dem Eingabefeld.</summary>
         public bool IsRenamingPage => _editedHeader != null;
 
-        /// <summary>Bricht das Umbenennen oder die laufende Aktion der Seite ab. Gibt false zurück, wenn nichts zu tun war.</summary>
+        /// <summary>
+        /// Bricht das Verschieben eines Reiters, das Umbenennen oder die laufende Aktion der Seite ab.
+        /// Gibt false zurück, wenn nichts zu tun war.
+        /// </summary>
         private bool CancelActiveOperation()
         {
+            if (TabDrag.Cancel())
+                return true;
+
             if (_editedHeader != null)
             {
                 _editedHeader.CancelEdit();
@@ -886,6 +928,47 @@ namespace SmaHo_C_IDE.Application
             OnPageStatusChanged($"Seite \"{page.Title}\" gelöscht.", StatusSeverity.Info);
         }
 
+        /// <summary>
+        /// Verschiebt eine Seite als einen Undo-Schritt und zeigt sie an. An der bisherigen Stelle ändert sich nichts,
+        /// auch kein Verlauf. Alle Seiten behalten Inhalt, Zoom und Ausschnitt.
+        /// </summary>
+        /// <param name="newIndex">Position nach dem Verschieben.</param>
+        public void MovePage(EditorPage page, int newIndex)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(newIndex);
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(newIndex, _pages.Count);
+            int oldIndex = _pages.IndexOf(page);
+            if (oldIndex < 0)
+                throw new ArgumentException("Die Seite gehört nicht zum Projekt.", nameof(page));
+            if (newIndex == oldIndex)
+                return;
+
+            // Laufende Eingaben abschließen, damit der Verlauf den aktuellen Stand enthält
+            _editedHeader?.FinishEdit();
+            _currentPage?.ClearTransientVisuals();
+
+            var tabs = _tabControl.Items.Cast<TabItem>().Take(_pages.Count).ToList();
+            var tab = tabs[oldIndex];
+            tabs.RemoveAt(oldIndex);
+            tabs.Insert(newIndex, tab);
+            _pages.RemoveAt(oldIndex);
+            _pages.Insert(newIndex, page);
+            UpdateTabs(() => ArrangeTabs(tabs, tab));
+
+            // Beim Schließen des Kontextmenüs ginge der Fokus sonst an den Reiter zurück, der ihn vorher hatte,
+            // und WPF wählte diesen aus
+            tab.Focus();
+
+            if (page == _currentPage)
+                RefreshStatsAndConnections();
+            else
+                ActivatePage(page);
+
+            var snapshots = _history.Current.Pages.ToDictionary(s => s.PageId);
+            RecordState("Seite verschoben", _pages.Select(p => snapshots[p.Id]).ToList());
+            OnPageStatusChanged($"Seite \"{page.Title}\" an Position {newIndex + 1} verschoben.", StatusSeverity.Info);
+        }
+
         private TabItem CreateTab(EditorPage page)
         {
             var header = new PageTabHeader(page.Title);
@@ -898,6 +981,14 @@ namespace SmaHo_C_IDE.Application
             };
             header.EmptyTitleRejected += () =>
                 OnPageStatusChanged("Der Seitenname darf nicht leer sein.", StatusSeverity.Warning);
+            TabDrag.Attach(tab, header);
+            header.CanMove = offset => IsPageIndex(_tabControl.Items.IndexOf(tab) + offset);
+            header.MoveRequested += offset =>
+            {
+                int index = _tabControl.Items.IndexOf(tab);
+                if (IsPageIndex(index + offset))
+                    MovePage(_pages[index], index + offset);
+            };
             header.DeleteRequested += () => PageDeletionRequested?.Invoke(_pages[_tabControl.Items.IndexOf(tab)]);
             header.EditEnded += title =>
             {
@@ -910,6 +1001,8 @@ namespace SmaHo_C_IDE.Application
             };
 
             return tab;
+
+            bool IsPageIndex(int index) => index >= 0 && index < _pages.Count;
         }
 
         private void RenamePage(int index, string title)
@@ -1084,6 +1177,8 @@ namespace SmaHo_C_IDE.Application
             var ports = CreateIoPortDirectory();
             foreach (var location in ports.All)
                 location.Gate.Update(ports);
+
+            Check.UpdatePageLabels(_pages.ToDictionary(p => p.Id, GetPageLabel));
 
             var graph = BuildGateGraph();
             foreach (var page in _pages)

@@ -48,6 +48,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
     | Modus-Schalter | MDS (Hand/Auto) mit 3 Eingängen und 3 Ausgängen | `M` |
     | Signal-Flaggen | Signal-Ausgang (Quelle) und Signal-Eingang (beliebig viele Ziele) | Seite der Gegenstelle |
   - Seiten per Doppelklick auf den Reiter umbenennen und über dessen Kontextmenü löschen (nicht möglich, solange Signale sie mit anderen Seiten verbinden).
+  - Seiten umsortieren: Reiter mit der Maus ziehen, eine Markierung zeigt die Einfügestelle; oder `Nach links` / `Nach rechts` im Kontextmenü.
   - Seitenübergreifende Signale über benannte Signal-Flaggen: Doppelklick benennt die Quelle bzw. wählt das Signal, Klick auf die Seitenangabe springt zur Gegenstelle. Ziele ohne Quelle und Rückkopplungen über mehrere Seiten werden als Warnung angezeigt.
   - Einstellungsdialog für Zeitfunktionen per Doppelklick in jedem Modus außer Löschen (0–5400 s, Auflösung 0,1 s); die eingestellte Zeit steht im Gatter.
   - Portnummer und Name (höchstens 32 Byte in UTF-8) aller physischen und virtuellen Ein-/Ausgänge per Doppelklick. Der Name gehört zum Port; belegte Ports lassen sich tauschen, auch über Seiten hinweg. Im Gatter steht der Name gekürzt, vollständig im Tooltip.
