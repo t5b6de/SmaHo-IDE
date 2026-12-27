@@ -22,6 +22,12 @@ namespace SmaHo_C_IDE.ViewModels.Routing
     }
 
     /// <summary>
+    /// Anschluss, der nicht zur verlegten Leitung gehört. Läuft ein senkrechtes Stück dicht daran vorbei, wirkt er verbunden.
+    /// </summary>
+    /// <param name="OutwardX">Richtung vom Gatter weg: -1 bei Eingängen (links), +1 bei Ausgängen (rechts).</param>
+    public readonly record struct ForeignPin(Point Position, double OutwardX);
+
+    /// <summary>
     /// Einfacher orthogonaler Router: wählt zwischen den Varianten H-V-H, V-H-V, H-V (L) und V-H (L)
     /// diejenige, die keine bestehenden Leitungen überdeckt (kollineare Überlappung) und Pins horizontal verlässt.
     /// Dadurch treffen Abzweige rechtwinklig (T-förmig) auf bestehende Leitungen und Verbindungspunkte bleiben sichtbar.
@@ -33,6 +39,16 @@ namespace SmaHo_C_IDE.ViewModels.Routing
 
         /// <summary>Parallele Leitungen unterhalb dieses Abstands sehen wie eine einzige aus.</summary>
         private const double ParallelOverlapDistance = 0.5;
+
+        /// <summary>Abstand, den senkrechte Teillinien von fremden Pins halten sollen (halber Pinabstand).</summary>
+        public const double PinClearance = 10.0;
+
+        // Zusammen kleiner als PinVerticalPenalty: Der eigene Pin wird dafür nicht senkrecht verlassen
+        private const double PinProximityBasePenalty = 50.0;
+        private const double PinProximityPenalty = 100.0;
+
+        private const int MaxShiftSteps = 3;
+        private const int MaxShiftedRoutes = 16;
 
         private const double OverlapBasePenalty = 1000.0;
         private const double OverlapLengthPenalty = 10.0;
@@ -93,31 +109,112 @@ namespace SmaHo_C_IDE.ViewModels.Routing
 
         /// <summary>
         /// Ermittelt die beste orthogonale Route zwischen zwei Punkten unter Berücksichtigung vorhandener Leitungen.
+        /// Läge das senkrechte Mittelstück dicht an einem fremden Pin, rückt es zur nächsten freien Stelle daneben.
         /// </summary>
+        /// <param name="foreignPins">Pins, zu denen senkrechte Teillinien möglichst Abstand halten; null = nicht beachten.</param>
         public static List<Point> Route(
             Point start,
             RouteEndHint startHint,
             Point end,
             RouteEndHint endHint,
             IEnumerable<IReadOnlyList<Point>> existingWires,
-            DrawingGrid grid)
+            DrawingGrid grid,
+            IReadOnlyCollection<ForeignPin>? foreignPins = null)
         {
             var wires = existingWires.ToList();
+            var pins = foreignPins ?? [];
             List<Point>? best = null;
             double bestScore = double.MaxValue;
 
             foreach (var (so, eo) in Variants)
+                Consider(Build(start, end, so, eo, grid), 0);
+
+            var direct = Build(start, end, LegOrientation.Horizontal, LegOrientation.Horizontal, grid);
+            if (direct.Count == 4 && IsNearForeignPin(direct, pins))
             {
-                var candidate = Build(start, end, so, eo, grid);
-                double score = Score(candidate, startHint, endHint, wires);
+                double middle = direct[1].X;
+                foreach (double x in GetShiftedMiddles(start, end, middle, pins, grid))
+                    Consider([start, new Point(x, start.Y), new Point(x, end.Y), end], Math.Abs(x - middle) * LengthPenalty);
+            }
+
+            return best ?? [start, end];
+
+            void Consider(List<Point> candidate, double extraPenalty)
+            {
+                double score = Score(candidate, startHint, endHint, wires) + GetPinProximityPenalty(candidate, pins) + extraPenalty;
                 if (score < bestScore - 1e-6)
                 {
                     bestScore = score;
                     best = candidate;
                 }
             }
+        }
 
-            return best ?? [start, end];
+        /// <summary>True, wenn eine senkrechte Teillinie einem fremden Pin näher kommt als <see cref="PinClearance"/>.</summary>
+        public static bool IsNearForeignPin(IReadOnlyList<Point> route, IReadOnlyCollection<ForeignPin> foreignPins) =>
+            GetPinProximityPenalty(route, foreignPins) > 0;
+
+        /// <summary>
+        /// Ausweichstellen für das senkrechte Mittelstück, die nächstgelegenen zuerst: an den Pins dazwischen jeweils auf der
+        /// dem Gatter abgewandten Seite, dazu weitere Schritte nach außen, falls dort schon Leitungen verlaufen.
+        /// </summary>
+        private static IEnumerable<double> GetShiftedMiddles(Point start, Point end, double middle, IReadOnlyCollection<ForeignPin> pins, DrawingGrid grid)
+        {
+            double min = Math.Min(start.X, end.X) + PinClearance - Epsilon;
+            double max = Math.Max(start.X, end.X) - PinClearance + Epsilon;
+            double top = Math.Min(start.Y, end.Y) - PinClearance;
+            double bottom = Math.Max(start.Y, end.Y) + PinClearance;
+            double step = Math.Max(grid.Step, PinClearance);
+
+            var result = new HashSet<double>();
+            foreach (var (pin, outward) in pins)
+            {
+                if (pin.Y <= top || pin.Y >= bottom)
+                    continue;
+
+                double edge = pin.X + outward * PinClearance;
+                double first = outward < 0 ? grid.SnapDown(edge) : grid.SnapUp(edge);
+                if (first < min || first > max)
+                    first = DrawingGrid.SnapToResolution(edge);
+
+                for (int i = 0; i <= MaxShiftSteps; i++)
+                {
+                    double x = DrawingGrid.SnapToResolution(first + outward * i * step);
+                    if (x >= min && x <= max)
+                        result.Add(x);
+                }
+            }
+
+            return result.OrderBy(x => Math.Abs(x - middle)).ThenBy(x => x).Take(MaxShiftedRoutes);
+        }
+
+        /// <summary>Bewertet nur den kleinsten Abstand, damit viele Pins nicht schwerer wiegen als eine Überdeckung.</summary>
+        private static double GetPinProximityPenalty(IReadOnlyList<Point> route, IReadOnlyCollection<ForeignPin> pins)
+        {
+            double nearest = PinClearance;
+            for (int i = 0; i < route.Count - 1; i++)
+            {
+                Point a = route[i];
+                Point b = route[i + 1];
+                if (Math.Abs(a.X - b.X) >= Epsilon || Math.Abs(a.Y - b.Y) < Epsilon)
+                    continue;
+
+                double top = Math.Min(a.Y, b.Y);
+                double bottom = Math.Max(a.Y, b.Y);
+                foreach (var pin in pins)
+                {
+                    double dx = pin.Position.X - a.X;
+                    if (Math.Abs(dx) >= nearest)
+                        continue;
+
+                    double dy = Math.Max(0, Math.Max(top - pin.Position.Y, pin.Position.Y - bottom));
+                    nearest = Math.Min(nearest, Math.Sqrt(dx * dx + dy * dy));
+                }
+            }
+
+            return nearest < PinClearance - Epsilon
+                ? PinProximityBasePenalty + PinProximityPenalty * (1 - nearest / PinClearance)
+                : 0;
         }
 
         /// <summary>

@@ -1,6 +1,6 @@
 # Routing, Nets & Graph Model
 
-> **Context**: Graph-backed net routing is implemented in `ViewModels/Routing/NetNode.cs`, `ViewModels/Routing/NetSegment.cs`, `ViewModels/Routing/OrthogonalRouter.cs`, `Views/Controls/Routing/MultiPolylineConnector.cs`, `Application/NetGraphManager.cs`, and `Application/SegmentDragSession.cs`.
+> **Context**: Graph-backed net routing is implemented in `ViewModels/Routing/NetNode.cs`, `ViewModels/Routing/NetSegment.cs`, `ViewModels/Routing/OrthogonalRouter.cs`, `ViewModels/Routing/WireCrossings.cs`, `Views/Controls/Routing/` (`MultiPolylineConnector.cs`, `WireLine.cs`, `CrossingMarkers.cs`), `Application/NetGraphManager.cs`, and `Application/SegmentDragSession.cs`.
 
 ## 1. Implemented Graph & Net Architecture
 
@@ -9,17 +9,20 @@
    - `PinNetNode`: Bound to `(LogicGateBaseViewModel Gate, int AnchorIndex, bool IsOutput)`. Automatically tracks `Gate.CurrentPosition`.
    - `JunctionNetNode`: Free `(X, Y)` branch point on the canvas; renders a solder dot (`Ellipse`, visible when degree >= 3) and can be dragged in `EditMode.Select`.
 2. **Segments (`NetSegment` in `ViewModels/Routing/NetSegment.cs`)**:
-   - Undirected edge between two `NetNode`s (`NodeA <-> NodeB`), rendered as an orthogonal `Polyline`.
+   - Undirected edge between two `NetNode`s (`NodeA <-> NodeB`), rendered as an orthogonal line (`WireLine`) including its crossing arcs.
    - Supports dragging individual horizontal/vertical sub-lines in `EditMode.Select` (`BeginSubSegmentDrag` / `SetSubSegmentCoordinate` / `EndSubSegmentDrag` with collinear simplification) while preserving orthogonal attachment when endpoints move, and provides exact point-to-segment `HitTest(Point)` for branching, hovering, and deletion.
    - Stores `StartOrientation` / `EndOrientation` (`LegOrientation.Horizontal|Vertical`) of the legs at `NodeA` / `NodeB`. Auto re-routing on endpoint moves keeps these (`H-H` = default `H-V-H` Z-route, `V-V` = `V-H-V`, `H-V` / `V-H` = L-shapes), so a T-branch stays perpendicular to its wire.
-   - Ctor `NetSegment(a, b, points)` takes an explicit route (router result, split halves, merged halves); `SplitPointsAt(Point)` and `GetPointsFrom(node)` keep the visible geometry when splitting (`MultiPolylineConnector.SplitSegment`) or merging degree-2 junctions (`PruneJunctions`).
+   - Ctor `NetSegment(a, b, points, grid, drawOrder)` takes an explicit route (router result, split halves, merged halves); `SplitPointsAt(Point)` and `GetPointsFrom(node)` keep the visible geometry when splitting (`MultiPolylineConnector.SplitSegment`) or merging degree-2 junctions (`PruneJunctions`).
 3. **Router (`OrthogonalRouter` in `ViewModels/Routing/OrthogonalRouter.cs`)**:
-   - Scores the 4 orthogonal variants and picks the cheapest: *hard* collinear overlap with any wire on the page (looks like a false connection) >> pin left vertically (`200`) > *soft* overlap = shared stub with a wire starting at the same node (`100`, later turned into a real junction) > wrong pin side (`50`) > bends (`5`) > length.
+   - Scores the 4 orthogonal variants and picks the cheapest: *hard* collinear overlap with any wire on the page (looks like a false connection) >> pin left vertically (`200`) > *soft* overlap = shared stub with a wire starting at the same node (`100`, later turned into a real junction) > vertical leg close to a foreign pin (`50`-`150`) > wrong pin side (`50`) > bends (`5`) > length.
+   - **Foreign pins**: pins that are neither an end of the new wire nor already in one of its nets. If the middle leg of the H-V-H route comes closer than `PinClearance = 10` to one, `Route` also tries positions beside the pins in between, always on the side facing away from the gate and up to three steps further out in case another wire is already there. The clean position closest to the middle wins. Without room (10 units to both ends) the middle stays; the penalty is below that for leaving the own pin vertically. The router still ignores gate bodies.
+   - Only new connections avoid foreign pins. Existing and loaded wires keep their route (`RestoreRoute` passes no pins).
    - `RouteElbow` (max. one corner, preferred first-leg orientation) is used for click drawing.
-   - `NetGraphManager.AddRoutedSegment` routes every new connection (or takes the user's `manualRoute` from click drawing, endpoints fitted via `FitRouteToNodes`), then `ReattachAtDivergence` moves the branch to the point where the new wire actually leaves an existing one (splits that wire there -> visible solder dot), then prunes pass-through junctions. `PreviewRoute` feeds the live drag preview (`EditorPage._temporaryLine` is a `Polyline`).
+   - `NetGraphManager.TryConnect` always takes a finished route, the one last shown as preview, and never routes again; so the preview is exactly what is created. `AddRoutedSegment` fits its endpoints (`FitRouteToNodes`), then `ReattachAtDivergence` moves the branch to the point where the new wire actually leaves an existing one (splits that wire there -> visible solder dot), then prunes pass-through junctions. `EditorPage.BuildPendingRoute` supplies preview and result (`_temporaryLine` is a `Polyline`).
 4. **Wiring interaction (`EditorPage`, `EditMode.Connect`)**:
-   - *Drag*: press on pin/junction/wire, drag, release on target -> auto-routed (unchanged).
-   - *Click drawing (KiCad/Eagle style)*: press + release without moving (< 4 px) starts click mode; `HandleRoutingClick` then decides per click: a valid pin/junction/wire connects at once (`TryConnect(..., manualRoute)`), empty space adds an orthogonal corner (`_wirePoints`), an invalid target only reports the reason. A double click or a second click on the same spot (`_lastWireClickPos`, < 4 px) that yields no connection cancels, as do `Esc` / right click. `Backspace` removes the last corner.
+   - *Drag*: press on pin/junction/wire, drag, release on target -> auto-routed (`PreviewRoute`).
+   - *Click drawing (KiCad/Eagle style)*: press + release without moving (< 4 px) starts click mode; `HandleRoutingClick` then decides per click: a valid pin/junction/wire connects at once (`TryConnect(..., route)`), empty space adds an orthogonal corner (`_wirePoints`), an invalid target only reports the reason. A double click or a second click on the same spot (`_lastWireClickPos`, < 4 px) that yields no connection cancels, as do `Esc` / right click. `Backspace` removes the last corner.
+   - *Without own corners*, a pin-to-pin connection by click is routed like a dragged one and breaks in the middle (H-V-H). Connections to or from wires and junctions keep the elbow, unless it runs close to a foreign pin; then `PreviewRoute` is used too. As soon as the user has set a corner, only the elbow applies. Over empty space the preview shows the elbow, because that is the corner a click would set.
 5. **Leg dragging with sliding junctions (`Application/SegmentDragSession.cs`)**:
    - `EditMode.Select` sub-line drags run through `SegmentDragSession`. If the dragged leg is the first/last leg of its segment and ends at a `JunctionNetNode`, a `JunctionSlider` moves the junction along with it (e.g. stem of a T slides along the bar, or a bar moves and the stem stretches).
    - Range = extent of the other incident legs that lie along the movement axis (last grid point at least 2 units before a node); legs across the axis simply move along. Beyond the range the junction stops and the normal connector stub appears. Incident segments are frozen (`FreezeRoute`) during the drag and cleaned up afterwards (`NormalizeRoute`).
@@ -32,6 +35,18 @@
      - **Undriven** (`OutputPins.Count == 0`): `DarkOrange` dashed line (`[5, 3]`) — indicates inputs wired together before an output driver is attached.
      - **Driven + Feedback** (`IsDriven && HasFeedbackCycle`): `DarkGoldenrod` solid line + warning tooltip.
      - **Driven Normal** (`IsDriven && !HasFeedbackCycle`): `Black` solid line.
+
+### Crossing Arcs (`WireCrossings`, `CrossingMarkers`, `WireLine`)
+Where wires of different nets cross without connection, the wire drawn last gets a small semicircle (radius 4). Horizontal legs bulge upwards, vertical ones to the right.
+- **Display only**: not in the project file, no effect on `NetSegment.Points`, hit-testing, snapping, selection or routing. `WireLine` draws route and arcs as one shape, so color, thickness, dashes and highlighting apply to both; its `HitTestCore` only knows the straight route.
+- **No arc** within a net or where one of the two wires has a corner, an end or a junction at the crossing.
+- **Rules for tight spots** (`WireCrossings.FindHops`, WPF-free logic, tested on its own):
+  - Crossings less than 10 units apart on the same leg share one flat arc; at 10 units (default grid) each has its own.
+  - An arc keeps 2 units distance (line center to line center) to corners, junctions, wires it does not cross, and other arcs. If there is no room, the radius shrinks to 3, then the arc is dropped. A shared arc without room is first split at its widest gap, so only the affected crossings lose theirs.
+  - Older wires are placed first.
+- **Who was drawn last**: `NetSegment.DrawOrder`, assigned by `NetGraphManager`. Split halves inherit it, merged wires take the higher value, moving or dragging does not change it. Undo/Redo keeps it via `PageSnapshot.WireOrder`. Pasted wires count as newer than all existing ones.
+  - The project file does not contain it. After loading, the order of the file applies (nets, then their segments). So the arc may move to the other wire if a branch was added to an older net after the crossing wire was drawn.
+- **Performance**: every change of a wire calls `CrossingMarkers.Invalidate`; all changes of one input event lead to a single calculation at `DispatcherPriority.DataBind`, i.e. before the next frame. It is always done for the whole page (legs sorted by position, about 5 ms with 800 wires in a debug build), but only wires whose arcs changed are redrawn. Tests must pump the dispatcher before reading `WireLine.Hops`.
 
 ### Page-Wide Coordinator (`NetGraphManager` in `Application/NetGraphManager.cs`)
 - **Hit-Testing (`FindConnectTarget`)**: Priority order `Pin` (`10 px`) -> `JunctionNetNode` (`10 px`) -> `NetSegment` (`8 px`). Branch points on wires snap along the leg (`SnapAlongLeg`: grid, or the axis of the wire being drawn). Radii are screen pixels; `EditorPage` converts them to drawing units for the current zoom.
@@ -56,5 +71,4 @@
 ---
 
 ## 2. Open Future Extensions (Not Yet Implemented)
-- **Line collision avoidance / A* routing**: `OrthogonalRouter` only avoids overlapping other wires; it does not route around gate bodies. Re-routing after gate moves can still produce overlaps (no global re-check).
-- **Crossing markers (planned)**: Draw a small semicircle ("hop") where wires of different nets cross, so crossings are not mistaken for connections. Hook point: after any `NetSegment.Points` change, compute perpendicular leg intersections against other nets' legs (excluding endpoints/junctions) and render the hop on one of the two wires (e.g. the horizontal one).
+- **Line collision avoidance / A* routing**: `OrthogonalRouter` only avoids overlapping other wires and vertical legs close to foreign pins; it does not route around gate bodies. Re-routing after gate moves can still produce overlaps (no global re-check).

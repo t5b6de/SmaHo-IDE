@@ -3,7 +3,8 @@ using SmaHo_C_IDE.Models.Project;
 namespace SmaHo_C_IDE.Application
 {
     /// <summary>Serialisierter Inhalt einer Seite. <paramref name="PageId"/> gilt nur zur Laufzeit (<see cref="EditorPage.Id"/>).</summary>
-    public sealed record PageSnapshot(int PageId, string Content);
+    /// <param name="WireOrder">Alter der Leitungen (<see cref="NetGraphManager.DescribeDrawOrder"/>); steht nicht in der Projektdatei.</param>
+    public sealed record PageSnapshot(int PageId, string Content, string WireOrder = "");
 
     /// <summary>Ein Stand des Projekts: alle Seiten in ihrer Reihenfolge und die projektweiten Namen der Ein-/Ausgänge.</summary>
     public sealed record ProjectSnapshot(IReadOnlyList<PageSnapshot> Pages, IReadOnlyList<IoNameDocument> IoNames)

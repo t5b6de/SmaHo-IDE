@@ -374,14 +374,14 @@ namespace SmaHo_C_IDE.Application
             NotifyHistoryChanged();
         }
 
-        private static void ImportPage(EditorPage page, PageDocument document, GateFactory gateFactory, List<LogicGateBaseModel> logicGates)
+        private static void ImportPage(EditorPage page, PageDocument document, GateFactory gateFactory, List<LogicGateBaseModel> logicGates, string wireOrder = "")
         {
             page.Import(document, gateDocument =>
             {
                 var (model, control) = gateFactory.RestoreGate(gateDocument);
                 logicGates.Add(model);
                 return control;
-            });
+            }, wireOrder);
         }
 
         public bool CanUndo => _history.CanUndo;
@@ -417,7 +417,8 @@ namespace SmaHo_C_IDE.Application
             OnPageStatusChanged($"{doneMessage}.", StatusSeverity.Info);
         }
 
-        private static PageSnapshot Capture(EditorPage page) => new(page.Id, ProjectSerializer.SerializePage(page.Describe()));
+        private static PageSnapshot Capture(EditorPage page) =>
+            new(page.Id, ProjectSerializer.SerializePage(page.Describe()), page.DescribeWireOrder());
 
         private void RecordPageChange(EditorPage page, string description)
         {
@@ -487,7 +488,7 @@ namespace SmaHo_C_IDE.Application
                     }
 
                     var page = CreatePage(snapshot.PageId, _grid);
-                    ImportPage(page, ProjectSerializer.DeserializePage(snapshot.Content), gateFactory, logicGates);
+                    ImportPage(page, ProjectSerializer.DeserializePage(snapshot.Content), gateFactory, logicGates, snapshot.WireOrder);
                     if (exists)
                         page.Viewport.CopyViewFrom(old.Page.Viewport);
                     else if (page.GateCount > 0)

@@ -15,6 +15,11 @@ namespace SmaHo_C_IDE.ViewModels.Routing
         public NetNode NodeA { get; }
         public NetNode NodeB { get; }
 
+        /// <summary>
+        /// Alter der Leitung: Je größer, desto später gezeichnet. Bestimmt nur, welche an einer Kreuzung den Bogen bekommt.
+        /// </summary>
+        public int DrawOrder { get; }
+
         private readonly DrawingGrid _grid;
         private List<Point> _points;
         private bool _hasCustomRoute;
@@ -32,26 +37,16 @@ namespace SmaHo_C_IDE.ViewModels.Routing
         /// <summary>Ausrichtung der Teillinie an <see cref="NodeB"/>.</summary>
         public LegOrientation EndOrientation => _endOrientation;
 
-        public NetSegment(NetNode nodeA, NetNode nodeB, DrawingGrid grid)
-        {
-            _grid = grid;
-            NodeA = nodeA;
-            NodeB = nodeB;
-            _points = BuildOrthogonalPoints(NodeA.Position, NodeB.Position);
-
-            NodeA.PropertyChanged += OnEndpointChanged;
-            NodeB.PropertyChanged += OnEndpointChanged;
-        }
-
         /// <summary>
         /// Erstellt ein Segment mit vorgegebener Linienführung (z. B. vom Router oder beim Teilen/Zusammenfügen
         /// bestehender Leitungen, damit die sichtbare Geometrie erhalten bleibt).
         /// Die Ausrichtungen an den Enden werden aus der Linienführung abgeleitet und bei späteren
         /// Knotenbewegungen beibehalten.
         /// </summary>
-        public NetSegment(NetNode nodeA, NetNode nodeB, IReadOnlyList<Point> points, DrawingGrid grid)
+        public NetSegment(NetNode nodeA, NetNode nodeB, IReadOnlyList<Point> points, DrawingGrid grid, int drawOrder)
         {
             _grid = grid;
+            DrawOrder = drawOrder;
             NodeA = nodeA;
             NodeB = nodeB;
 

@@ -57,8 +57,9 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
   - Verschieben von Gattern, Verzweigungspunkten (Lötpunkten mit Fang-Ring) und einzelnen orthogonalen Leitungsteilstücken auf der Zeichenfläche (`Select`-Modus) sowie Löschen von Gattern oder einzelnen Leitungen (`Remove`-Modus mit hervorgehobener Oberlayer-Linie).
 - **Netz- & Graph-Verdrahtung (`NetGraphManager`, `MultiPolylineConnector`)**
   - Seitenweite Netze: 1 Ausgang kann bis zu 15 Eingänge treiben; richtungsunabhängiges Verbinden von Pins, Knotenpunkten und bestehenden Leitungen (inkl. T-Abzweigungen mit Lötpunkt).
-  - Automatische rechtwinklige Leitungsführung, die Überlappungen mit bestehenden Leitungen möglichst vermeidet.
-  - Verbinden per Ziehen oder Zeichnen per Klick (KiCad-/Eagle-Stil): Klick setzt eine Ecke, Doppelklick auf das Ziel beendet, Rücktaste entfernt die letzte Ecke, `Esc`/Rechtsklick bricht ab.
+  - Automatische rechtwinklige Leitungsführung, die Überlappungen mit bestehenden Leitungen und senkrechte Stücke dicht an fremden Pins möglichst vermeidet.
+  - Kreuzen sich Leitungen ohne Verbindung, läuft die zuletzt gezeichnete mit einem kleinen Bogen über die andere hinweg. Nach dem Öffnen einer Datei entscheidet die Reihenfolge darin.
+  - Verbinden per Ziehen oder Zeichnen per Klick (KiCad-/Eagle-Stil): Klick setzt eine Ecke, ohne eigene Ecken knickt die Leitung zwischen zwei Pins in der Mitte, Doppelklick auf das Ziel beendet, Rücktaste entfernt die letzte Ecke, `Esc`/Rechtsklick bricht ab.
   - Offene Teilnetze (mehrere verbundene Eingänge ohne Ausgang) werden gestrichelt in Orange dargestellt und lassen sich nachträglich mit einem Ausgang oder weiteren Teilnetzen zusammenführen.
   - Kurzschluss-Schutz (maximal 1 Ausgang pro Netz) mit Live-Vorschau (Blau = gültig, Gold = Rückkopplungshinweis, Rot = ungültig).
   - Trennen einzelner Leitungssegmente (`Remove`-Modus) inkl. Bereinigung überflüssiger Verzweigungspunkte und automatischer Aufspaltung in unabhängige Teilnetze per BFS.
@@ -66,7 +67,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 
 ### Noch unvollständig / offene Baustellen
 1. **Controller-Anbindung**: Übertragen zum und Lesen vom Controller stehen noch aus.
-2. **Leitungsführung**: Leitungen weichen Gattern nicht aus, und Kreuzungen werden noch nicht besonders gekennzeichnet.
+2. **Leitungsführung**: Leitungen weichen Gattern nicht aus.
 3. **Weitere Funktionen**: Drucken/PDF-Export fehlt noch.
 
 ---

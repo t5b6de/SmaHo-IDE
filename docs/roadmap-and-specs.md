@@ -29,10 +29,7 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 - **Background grid**: done (dots or lines, can be switched off), see `docs/architecture.md` ("Visible Grid").
 - **TODO – Wire split tool**:
   - Own tool/edit mode that divides a straight wire leg at the clicked point into two parallel, separately draggable legs (counterpart to the leg snapping in `SegmentDragSession`, which merges them again). Note: `OrthogonalRouter.Simplify` removes collinear points, so a split must create an offset right away or keep the split point explicitly.
-- **TODO – Break wires in the middle (polish)**:
-  - A wire finished by click drawing without own corners gets its vertical leg directly at the pin where drawing started (e.g. from the 2nd pin of an `Or` gate to input `I1`). There it runs along the neighbouring pins and looks connected to them. It should break about halfway between the pins (H-V-H), like wires created by dragging.
-  - Cause: `EditorPage.BuildPendingRoute` always uses `OrthogonalRouter.RouteElbow` (max. one corner) in click mode; `Route` (drag mode) already yields the middle break. Idea: use `Route` for pin-to-pin connections as long as the user has set no corner.
-  - Also worth adding: a router penalty for vertical legs close to foreign pins, which would help in both modes.
+- **Break wires in the middle**: done, also for click drawing without own corners; vertical legs avoid foreign pins in both drawing modes. See `docs/routing-and-nets.md` §1 (router, wiring interaction).
 - **Cross-page signals**: done (signal flags), see `docs/architecture.md` ("Cross-Page Signals"). They are pure IDE net aliases; the compiler has to resolve them (§3).
 - **Rename pages**: done, see `docs/architecture.md` ("Page Names"). Names are not unique, so nothing may use the page title as an identifier (cross-page references included).
 - **TODO – Reorder pages**:
@@ -44,7 +41,7 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
   - Menu entries exist without function. Always use the light color scheme; scale is 4 units = 1 mm.
 - **TODO – Application icons**:
   - Own icons for `SmaHo-C IDE` and `SmaHo-C Debugger`, shown in title bar, taskbar and Explorer; both still use the Windows default. One `.ico` per application with several sizes (about 16 to 256 px), set as `ApplicationIcon` in the `.csproj`. The two should look related but be easy to tell apart. The design is still open.
-- **TODO – Crossing markers**: draw unconnected wire crossings as a small arc, see `docs/routing-and-nets.md` §2.
+- **Crossing markers**: done, the wire drawn last gets a small arc, see `docs/routing-and-nets.md` ("Crossing Arcs").
 - **Undo / Redo (`Ctrl+Z` / `Ctrl+Y`)**: done, see `docs/architecture.md` ("Undo / Redo").
 - **Crash recovery (idea)**: periodic autosave to a separate file; not covered by the undo history.
 - **Stable gate keys in project files (idea)**: `key` is renumbered on every export, so deleting a gate changes all following references and inflates Git diffs.

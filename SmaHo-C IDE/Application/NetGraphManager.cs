@@ -4,6 +4,7 @@ using SmaHo_C_IDE.Models.Routing;
 using SmaHo_C_IDE.ViewModels;
 using SmaHo_C_IDE.ViewModels.Routing;
 using SmaHo_C_IDE.Views.Controls.Routing;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -25,6 +26,9 @@ namespace SmaHo_C_IDE.Application
     /// </summary>
     public class NetGraphManager
     {
+        /// <summary>Näher an einem Verzweigungspunkt beginnt kein neuer Abzweig, er schließt am vorhandenen an.</summary>
+        private const double cMinJunctionDistance = 6.0;
+
         private readonly Canvas _canvas;
         private readonly DrawingGrid _grid;
         private readonly Func<GateGraph> _getProjectGraph;
@@ -49,6 +53,10 @@ namespace SmaHo_C_IDE.Application
 
         private (MultiPolylineConnector Net, NetSegment Segment)? _highlightedSegment;
         private readonly WireSelectionHighlight _selectionHighlight = new();
+        private readonly CrossingMarkers _crossings;
+
+        /// <summary>Höchstes vergebenes <see cref="NetSegment.DrawOrder"/>.</summary>
+        private int _lastDrawOrder;
 
         public NetGraphManager(Canvas canvas, DrawingGrid grid, Func<GateGraph> getProjectGraph)
         {
@@ -56,6 +64,7 @@ namespace SmaHo_C_IDE.Application
             _grid = grid;
             _getProjectGraph = getProjectGraph;
             _canvas.Children.Add(_selectionHighlight);
+            _crossings = new CrossingMarkers(_nets);
         }
 
         public bool CanConnect(
@@ -108,23 +117,14 @@ namespace SmaHo_C_IDE.Application
             return true;
         }
 
-        public bool TryConnect(
-            PreConnectedEndpoint start,
-            PreConnectedEndpoint end,
-            out string statusMessage,
-            out StatusSeverity severity)
-        {
-            return TryConnect(start, end, null, out statusMessage, out severity);
-        }
-
         /// <summary>
-        /// Verbindet zwei Anschlusspunkte. Mit <paramref name="manualRoute"/> wird die vom Benutzer per Klick
-        /// gezeichnete Linienführung (Start, Ecken, Ziel) übernommen, sonst automatisch geroutet.
+        /// Verbindet zwei Anschlusspunkte mit genau der Linienführung, die zuvor als Vorschau zu sehen war
+        /// (<see cref="PreviewRoute"/> oder selbst gezeichnet).
         /// </summary>
         public bool TryConnect(
             PreConnectedEndpoint start,
             PreConnectedEndpoint end,
-            IReadOnlyList<Point>? manualRoute,
+            IReadOnlyList<Point> route,
             out string statusMessage,
             out StatusSeverity severity)
         {
@@ -161,13 +161,13 @@ namespace SmaHo_C_IDE.Application
             }
             else
             {
-                targetNet = new MultiPolylineConnector(_canvas, _grid);
+                targetNet = new MultiPolylineConnector(_canvas, _grid, _crossings);
                 _nets.Add(targetNet);
                 targetNet.AddNode(nodeA);
                 targetNet.AddNode(nodeB);
             }
 
-            AddRoutedSegment(targetNet, nodeA, nodeB, manualRoute);
+            AddRoutedSegment(targetNet, nodeA, nodeB, route);
             RebuildOwnership();
 
             if (hasFeedbackWarning)
@@ -381,13 +381,32 @@ namespace SmaHo_C_IDE.Application
             return route.Select(p => new PointDocument(p.X, p.Y)).ToList();
         }
 
-        /// <summary>Baut Netze aus dem Projektmodell auf, zusätzlich zu vorhandenen anderer Gatter.</summary>
-        /// <exception cref="InvalidDataException">Die Beschreibung ergibt kein gültiges Netz.</exception>
-        public void Import(IEnumerable<NetDocument> documents, IReadOnlyDictionary<int, LogicGateBaseViewModel> gates)
+        /// <summary>
+        /// Rang jeder Leitung nach ihrem Alter, in der Reihenfolge von
+        /// <see cref="Export(IReadOnlyDictionary{LogicGateBaseViewModel, int})"/>. Gleiche Stände ergeben denselben Text.
+        /// </summary>
+        public string DescribeDrawOrder()
         {
+            var orders = _nets.SelectMany(n => n.Segments).Select(s => s.DrawOrder).ToList();
+            var ranks = orders.Distinct().Order().Select((order, index) => (order, index)).ToDictionary(o => o.order, o => o.index + 1);
+            return string.Join(' ', orders.Select(o => ranks[o].ToString(CultureInfo.InvariantCulture)));
+        }
+
+        /// <summary>
+        /// Baut Netze aus dem Projektmodell auf, zusätzlich zu vorhandenen anderer Gatter. Ihre Leitungen gelten als
+        /// später gezeichnet als die vorhandenen, untereinander nach <paramref name="drawOrder"/>.
+        /// </summary>
+        /// <param name="drawOrder">Aus <see cref="DescribeDrawOrder"/>; leer = in der Reihenfolge der Beschreibung.</param>
+        /// <exception cref="InvalidDataException">Die Beschreibung ergibt kein gültiges Netz.</exception>
+        public void Import(IEnumerable<NetDocument> documents, IReadOnlyDictionary<int, LogicGateBaseViewModel> gates, string drawOrder = "")
+        {
+            int newest = _lastDrawOrder;
+            var orders = new Queue<int>(drawOrder
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Select(rank => newest + int.Parse(rank, CultureInfo.InvariantCulture)));
             var usedPins = new HashSet<(LogicGateBaseViewModel, int)>();
             foreach (var document in documents)
-                _nets.Add(ImportNet(document, gates, usedPins));
+                _nets.Add(ImportNet(document, gates, usedPins, orders));
 
             RebuildOwnership();
         }
@@ -395,9 +414,10 @@ namespace SmaHo_C_IDE.Application
         private MultiPolylineConnector ImportNet(
             NetDocument document,
             IReadOnlyDictionary<int, LogicGateBaseViewModel> gates,
-            HashSet<(LogicGateBaseViewModel, int)> usedPins)
+            HashSet<(LogicGateBaseViewModel, int)> usedPins,
+            Queue<int> drawOrders)
         {
-            var net = new MultiPolylineConnector(_canvas, _grid);
+            var net = new MultiPolylineConnector(_canvas, _grid, _crossings);
             var pins = new Dictionary<(int Gate, int Pin), PinNetNode>();
             var junctions = new Dictionary<int, JunctionNetNode>();
             foreach (var junction in document.Junctions)
@@ -416,7 +436,9 @@ namespace SmaHo_C_IDE.Application
                 if (ReferenceEquals(from, to) || net.HasDirectSegment(from, to))
                     throw new InvalidDataException("Leitung verbindet einen Punkt mit sich selbst oder ist doppelt vorhanden.");
 
-                net.AddSegment(new NetSegment(from, to, RestoreRoute(segment.Points, from, to), _grid));
+                int drawOrder = drawOrders.TryDequeue(out int known) ? known : _lastDrawOrder + 1;
+                _lastDrawOrder = Math.Max(_lastDrawOrder, drawOrder);
+                net.AddSegment(new NetSegment(from, to, RestoreRoute(segment.Points, from, to), _grid, drawOrder));
             }
 
             if (net.OutputPins.Count > 1)
@@ -527,12 +549,21 @@ namespace SmaHo_C_IDE.Application
             var segHit = FindNearestSegment(pos, wireRadius);
             if (segHit != null)
             {
+                var segment = segHit.Value.Segment;
+                Point snapPoint = SnapAlongLeg(segment, segHit.Value.SubSegmentIndex, segHit.Value.ClosestPoint, alignWith, wireRadius);
+
+                // Stark vergrößert reicht der Fangbereich nicht bis zum Verzweigungspunkt; ein zweiter direkt daneben wäre unbrauchbar
+                var nearJunction = new[] { segment.NodeA, segment.NodeB }
+                    .OfType<JunctionNetNode>()
+                    .FirstOrDefault(j => IsWithinDistance(snapPoint, j.Position, cMinJunctionDistance));
+
                 return new PreConnectedEndpoint
                 {
-                    Kind = EndpointKind.Segment,
-                    SnapPoint = SnapAlongLeg(segHit.Value.Segment, segHit.Value.SubSegmentIndex, segHit.Value.ClosestPoint, alignWith, wireRadius),
+                    Kind = nearJunction != null ? EndpointKind.Junction : EndpointKind.Segment,
+                    SnapPoint = nearJunction?.Position ?? snapPoint,
                     Net = segHit.Value.Net,
-                    Segment = segHit.Value.Segment
+                    Junction = nearJunction,
+                    Segment = nearJunction == null ? segment : null
                 };
             }
 
@@ -634,9 +665,10 @@ namespace SmaHo_C_IDE.Application
         }
 
         /// <summary>
-        /// Berechnet die Vorschau-Linienführung für eine Verbindung, die gerade gezogen wird.
+        /// Legt die Linienführung für eine Verbindung ohne eigene Ecken automatisch fest.
         /// </summary>
-        public List<Point> PreviewRoute(PreConnectedEndpoint start, Point endPoint, PreConnectedEndpoint? endTarget)
+        /// <param name="gates">Alle Gatter der Seite; ihre unbeteiligten Pins werden gemieden.</param>
+        public List<Point> PreviewRoute(PreConnectedEndpoint start, Point endPoint, PreConnectedEndpoint? endTarget, IEnumerable<LogicGateBaseViewModel> gates)
         {
             return OrthogonalRouter.Route(
                 start.SnapPoint,
@@ -644,7 +676,40 @@ namespace SmaHo_C_IDE.Application
                 endTarget?.SnapPoint ?? endPoint,
                 endTarget != null ? GetRouteHint(endTarget) : RouteEndHint.Free,
                 AllWirePoints(),
-                _grid);
+                _grid,
+                FindForeignPins(start, endTarget, gates));
+        }
+
+        /// <summary>True, wenn ein senkrechtes Stück der Linienführung dicht an einem unbeteiligten Pin verläuft.</summary>
+        public bool IsNearForeignPin(IReadOnlyList<Point> route, PreConnectedEndpoint start, PreConnectedEndpoint? end, IEnumerable<LogicGateBaseViewModel> gates) =>
+            OrthogonalRouter.IsNearForeignPin(route, FindForeignPins(start, end, gates));
+
+        /// <summary>Alle Pins außer den beiden Enden und denen, die mit der Leitung ohnehin verbunden sind.</summary>
+        private List<ForeignPin> FindForeignPins(PreConnectedEndpoint start, PreConnectedEndpoint? end, IEnumerable<LogicGateBaseViewModel> gates)
+        {
+            var startNet = ResolveNet(start);
+            var endNet = end != null ? ResolveNet(end) : null;
+            var result = new List<ForeignPin>();
+            foreach (var gate in gates)
+            {
+                var anchors = gate.Anchors;
+                for (int i = 0; i < anchors.Length; i++)
+                {
+                    if (IsPin(start, gate, i) || (end != null && IsPin(end, gate, i)))
+                        continue;
+
+                    if (_pinOwnership.TryGetValue((gate, i), out var net) && (ReferenceEquals(net, startNet) || ReferenceEquals(net, endNet)))
+                        continue;
+
+                    var hint = RouteEndHint.ForPin(!gate.GetSpecificAnchorFromIndex(i).isInput);
+                    result.Add(new ForeignPin(gate.CurrentPosition + (Vector)anchors[i], hint.PreferredDirectionX));
+                }
+            }
+
+            return result;
+
+            static bool IsPin(PreConnectedEndpoint endpoint, LogicGateBaseViewModel gate, int index) =>
+                endpoint.Kind == EndpointKind.Pin && ReferenceEquals(endpoint.ViewModel, gate) && endpoint.Index == index;
         }
 
         /// <summary>
@@ -662,22 +727,14 @@ namespace SmaHo_C_IDE.Application
         }
 
         /// <summary>
-        /// Fügt ein neues, überlappungsfrei geroutetes Segment zwischen zwei Knoten ein.
+        /// Fügt ein neues Segment mit der angegebenen Linienführung zwischen zwei Knoten ein.
         /// Lässt sich eine Überdeckung mit einer bereits am Knoten angeschlossenen Leitung nicht vermeiden
         /// (z. B. zweite Leitung vom selben Pin), wird der Abzweig an den tatsächlichen Trennpunkt verlegt,
         /// sodass dort ein sichtbarer Verbindungspunkt entsteht.
         /// </summary>
-        private void AddRoutedSegment(MultiPolylineConnector net, NetNode nodeA, NetNode nodeB, IReadOnlyList<Point>? manualRoute)
+        private void AddRoutedSegment(MultiPolylineConnector net, NetNode nodeA, NetNode nodeB, IReadOnlyList<Point> plannedRoute)
         {
-            var route = manualRoute is { Count: >= 2 }
-                ? FitRouteToNodes(manualRoute, nodeA.Position, nodeB.Position)
-                : OrthogonalRouter.Route(
-                    nodeA.Position,
-                    GetRouteHint(nodeA),
-                    nodeB.Position,
-                    GetRouteHint(nodeB),
-                    AllWirePoints(),
-                _grid);
+            var route = FitRouteToNodes(plannedRoute, nodeA.Position, nodeB.Position);
 
             (nodeA, route) = ReattachAtDivergence(net, nodeA, route);
             route.Reverse();
@@ -686,7 +743,7 @@ namespace SmaHo_C_IDE.Application
 
             if (!ReferenceEquals(nodeA, nodeB) && !net.HasDirectSegment(nodeA, nodeB))
             {
-                net.AddSegment(new NetSegment(nodeA, nodeB, route, _grid));
+                net.AddSegment(new NetSegment(nodeA, nodeB, route, _grid, ++_lastDrawOrder));
             }
 
             // Ggf. überflüssig gewordene Durchgangs-Knoten (Grad 2) wieder entfernen
@@ -738,12 +795,12 @@ namespace SmaHo_C_IDE.Application
         }
 
         /// <summary>
-        /// Setzt Start/Ende einer manuell gezeichneten Route auf die tatsächlichen Knotenpositionen
-        /// (z. B. nach Einrasten auf einen nahen Verbindungspunkt) und hält die Führung dabei orthogonal.
+        /// Setzt Start/Ende einer vorgegebenen Route auf die tatsächlichen Knotenpositionen
+        /// (z. B. nach geänderter Gattergeometrie) und hält die Führung dabei orthogonal.
         /// </summary>
-        private static List<Point> FitRouteToNodes(IReadOnlyList<Point> manualRoute, Point start, Point end)
+        private static List<Point> FitRouteToNodes(IReadOnlyList<Point> plannedRoute, Point start, Point end)
         {
-            var route = new List<Point>(manualRoute);
+            var route = new List<Point>(plannedRoute);
             OrthogonalRouter.Simplify(route);
 
             ReplaceEndpointOrthogonally(route, start);
@@ -810,14 +867,6 @@ namespace SmaHo_C_IDE.Application
                 {
                     var net = ep.Net!;
                     var seg = ep.Segment!;
-                    const double snapToExistingJunctionRadius = 6.0;
-
-                    if (seg.NodeA is JunctionNetNode jA && IsWithinDistance(ep.SnapPoint, jA.Position, snapToExistingJunctionRadius))
-                        return (net, jA);
-
-                    if (seg.NodeB is JunctionNetNode jB && IsWithinDistance(ep.SnapPoint, jB.Position, snapToExistingJunctionRadius))
-                        return (net, jB);
-
                     var junction = net.SplitSegment(seg, ep.SnapPoint);
                     return (net, junction);
                 }
@@ -860,7 +909,7 @@ namespace SmaHo_C_IDE.Application
 
             foreach (var (compNodes, compSegments) in components)
             {
-                var splitNet = new MultiPolylineConnector(_canvas, _grid);
+                var splitNet = new MultiPolylineConnector(_canvas, _grid, _crossings);
                 foreach (var n in compNodes)
                     splitNet.AddNode(n);
                 foreach (var s in compSegments)

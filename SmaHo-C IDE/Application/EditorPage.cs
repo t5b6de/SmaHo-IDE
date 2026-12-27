@@ -449,8 +449,11 @@ namespace SmaHo_C_IDE.Application
             if (!_isDraggingWire || _isClickRouting)
                 return;
 
-            var endPos = e.GetPosition(_canvas);
+            HandleWireMouseUp(e.GetPosition(_canvas));
+        }
 
+        internal void HandleWireMouseUp(Point endPos)
+        {
             // Nur geklickt (nicht gezogen) -> Zeichnen per Klick beginnen
             if (IsSameClickPosition(endPos, _wireMouseDownPos))
             {
@@ -466,6 +469,7 @@ namespace SmaHo_C_IDE.Application
 
             var endTarget = FindConnectTarget(endPos);
             var startTarget = _dragStartTarget;
+            var route = endTarget != null ? BuildPendingRoute(endPos, endTarget) : null;
 
             _canvas.Children.Remove(_temporaryLine);
             _isDraggingWire = false;
@@ -476,13 +480,13 @@ namespace SmaHo_C_IDE.Application
             if (_surface.IsMouseCaptured)
                 _surface.ReleaseMouseCapture();
 
-            if (startTarget == null || endTarget == null)
+            if (startTarget == null || endTarget == null || route == null)
             {
                 StatusChanged?.Invoke("Verbindung verworfen (kein gültiges Ziel gefunden).", StatusSeverity.Info);
                 return;
             }
 
-            if (_netManager.TryConnect(startTarget, endTarget, out string msg, out StatusSeverity severity))
+            if (_netManager.TryConnect(startTarget, endTarget, route, out string msg, out StatusSeverity severity))
             {
                 GraphChanged?.Invoke();
                 ChangeCompleted?.Invoke(cConnected);
@@ -576,6 +580,9 @@ namespace SmaHo_C_IDE.Application
             return page;
         }
 
+        /// <summary>Alter der Leitungen zum gleichzeitigen <see cref="Describe()"/>, nur für den Undo-Verlauf.</summary>
+        public string DescribeWireOrder() => _netManager.DescribeDrawOrder();
+
         /// <summary>Beschreibt nur die ausgewählten Gatter und die Leitungen dazwischen, ohne Angaben zur Seite.</summary>
         public PageDocument DescribeSelectedPart()
         {
@@ -609,12 +616,13 @@ namespace SmaHo_C_IDE.Application
         }
 
         /// <summary>Baut den Inhalt einer neuen, leeren Seite aus dem Projektmodell auf.</summary>
+        /// <param name="wireOrder">Aus <see cref="DescribeWireOrder"/>; leer, wenn unbekannt.</param>
         /// <exception cref="InvalidDataException">Die Beschreibung ist fehlerhaft; die Seite ist dann zu verwerfen.</exception>
-        public void Import(PageDocument page, Func<GateDocument, LogicGateBaseControl> restoreGate)
+        public void Import(PageDocument page, Func<GateDocument, LogicGateBaseControl> restoreGate, string wireOrder = "")
         {
             Title = page.Title;
             Description = page.Description;
-            AddContent(page, restoreGate);
+            AddContent(page, restoreGate, wireOrder);
         }
 
         /// <summary>Fügt bereits geprüften Inhalt als eine Änderung hinzu und wählt ihn aus.</summary>
@@ -632,7 +640,7 @@ namespace SmaHo_C_IDE.Application
         public Rect GetGateBounds() => _gates.Aggregate(Rect.Empty, (bounds, gate) =>
             Rect.Union(bounds, new Rect(gate.ViewModel.CurrentPosition, new Size(gate.Width, gate.Height))));
 
-        private void AddContent(PageDocument page, Func<GateDocument, LogicGateBaseControl> restoreGate)
+        private void AddContent(PageDocument page, Func<GateDocument, LogicGateBaseControl> restoreGate, string wireOrder = "")
         {
             var gates = new Dictionary<int, LogicGateBaseViewModel>();
             foreach (var document in page.Gates)
@@ -645,7 +653,7 @@ namespace SmaHo_C_IDE.Application
                 control.SetPosition(document.X, document.Y);
             }
 
-            _netManager.Import(page.Nets, gates);
+            _netManager.Import(page.Nets, gates, wireOrder);
         }
 
         public void AddConnectionsTo(GateGraph graph) => _netManager.AddConnectionsTo(graph);
@@ -726,7 +734,7 @@ namespace SmaHo_C_IDE.Application
             return (a - b).Length * _viewport.Zoom < cClickTolerance;
         }
 
-        private void HandleStartWireDrag(Point pos)
+        internal void HandleStartWireDrag(Point pos)
         {
             var startTarget = FindConnectTarget(pos);
             if (startTarget == null)
@@ -969,7 +977,7 @@ namespace SmaHo_C_IDE.Application
             return null;
         }
 
-        private void UpdateConnectHoverAndDrag(Point pos)
+        internal void UpdateConnectHoverAndDrag(Point pos)
         {
             var target = FindConnectTarget(pos);
 
@@ -1013,8 +1021,8 @@ namespace SmaHo_C_IDE.Application
         }
 
         /// <summary>
-        /// Vorschau-/Endroute: im Ziehen-Modus automatisch geroutet, im Klick-Modus die gesetzten Ecken
-        /// plus ein rechtwinkliges Teilstück zur aktuellen Mausposition bzw. zum Ziel.
+        /// Vorschau-/Endroute. Automatisch geroutet beim Ziehen sowie im Klick-Modus ohne eigene Ecken von Pin zu Pin;
+        /// sonst im Klick-Modus die gesetzten Ecken plus ein rechtwinkliges Teilstück zur Mausposition bzw. zum Ziel.
         /// </summary>
         private List<Point> BuildPendingRoute(Point pos, PreConnectedEndpoint? target)
         {
@@ -1022,10 +1030,14 @@ namespace SmaHo_C_IDE.Application
                 pos = SnapToGridOrGuides(pos, [_wirePoints[^1]]);
 
             if (!_isClickRouting || _dragStartTarget == null || _wirePoints.Count == 0)
-                return _netManager.PreviewRoute(_dragStartTarget!, pos, target);
+                return _netManager.PreviewRoute(_dragStartTarget!, pos, target, GateViewModels);
+
+            bool hasOwnCorners = _wirePoints.Count > 1;
+            if (!hasOwnCorners && target?.Kind == EndpointKind.Pin && _dragStartTarget.Kind == EndpointKind.Pin)
+                return _netManager.PreviewRoute(_dragStartTarget, pos, target, GateViewModels);
 
             LegOrientation? preferredFirst;
-            if (_wirePoints.Count == 1)
+            if (!hasOwnCorners)
             {
                 // Pins werden waagerecht verlassen; an Leitungen/Knoten entscheidet der Router
                 preferredFirst = _dragStartTarget.Kind == EndpointKind.Pin ? LegOrientation.Horizontal : null;
@@ -1045,6 +1057,11 @@ namespace SmaHo_C_IDE.Application
             var elbow = _netManager.PreviewElbow(_wirePoints[^1], preferredFirst, pos, target);
             var route = new List<Point>(_wirePoints);
             route.AddRange(elbow.Skip(1));
+
+            // Ohne Ziel setzt ein Klick genau die angezeigte Ecke, dort weicht die Leitung daher nicht aus
+            if (!hasOwnCorners && target != null && _netManager.IsNearForeignPin(route, _dragStartTarget, target, GateViewModels))
+                return _netManager.PreviewRoute(_dragStartTarget, pos, target, GateViewModels);
+
             return route;
         }
 
@@ -1052,7 +1069,7 @@ namespace SmaHo_C_IDE.Application
         /// Klick beim Zeichnen: gültiges Ziel verbindet sofort, freie Fläche setzt eine Ecke. Kommt auch beim
         /// zweiten Klick auf dieselbe Stelle keine Verbindung zustande, wird der Vorgang abgebrochen.
         /// </summary>
-        private void HandleRoutingClick(Point pos, int clickCount)
+        internal void HandleRoutingClick(Point pos, int clickCount)
         {
             var target = FindConnectTarget(pos);
             string? rejectReason = null;

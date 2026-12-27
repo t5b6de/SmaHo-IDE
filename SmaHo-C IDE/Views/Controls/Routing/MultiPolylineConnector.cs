@@ -1,9 +1,7 @@
 ﻿using SmaHo_C_IDE.Helper;
-using SmaHo_C_IDE.ViewModels;
 using SmaHo_C_IDE.ViewModels.Routing;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
@@ -24,14 +22,18 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
 
         private readonly Canvas _canvas;
         private readonly DrawingGrid _grid;
+        private readonly CrossingMarkers _crossings;
         private readonly HashSet<NetNode> _nodes = [];
         private readonly List<NetSegment> _segments = [];
-        private readonly Dictionary<NetSegment, Polyline> _segmentLines = [];
+        private readonly Dictionary<NetSegment, WireLine> _segmentLines = [];
         private readonly Dictionary<JunctionNetNode, Ellipse> _junctionDots = [];
         private readonly Dictionary<JunctionNetNode, System.ComponentModel.PropertyChangedEventHandler> _junctionHandlers = [];
 
         public IReadOnlyCollection<NetNode> Nodes => _nodes;
         public IReadOnlyList<NetSegment> Segments => _segments;
+
+        /// <summary>Gezeichnete Leitungen in der Reihenfolge von <see cref="Segments"/>.</summary>
+        public IEnumerable<WireLine> Lines => _segments.Select(s => _segmentLines[s]);
 
         public IReadOnlyList<PinNetNode> OutputPins => _nodes.OfType<PinNetNode>().Where(p => p.IsOutput).ToList();
         public IReadOnlyList<PinNetNode> InputPins => _nodes.OfType<PinNetNode>().Where(p => !p.IsOutput).ToList();
@@ -40,10 +42,11 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
         public bool IsDriven => OutputPins.Count == 1;
         public bool HasFeedbackCycle { get; set; }
 
-        public MultiPolylineConnector(Canvas canvas, DrawingGrid grid)
+        public MultiPolylineConnector(Canvas canvas, DrawingGrid grid, CrossingMarkers crossings)
         {
             _canvas = canvas;
             _grid = grid;
+            _crossings = crossings;
         }
 
         public void AddNode(NetNode node)
@@ -107,8 +110,8 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
             RemoveSegment(segment);
 
             AddNode(junction);
-            AddSegment(new NetSegment(nodeA, junction, firstPoints, _grid));
-            AddSegment(new NetSegment(junction, nodeB, secondPoints, _grid));
+            AddSegment(new NetSegment(nodeA, junction, firstPoints, _grid, segment.DrawOrder));
+            AddSegment(new NetSegment(junction, nodeB, secondPoints, _grid, segment.DrawOrder));
 
             return junction;
         }
@@ -156,7 +159,7 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
 
                         if (!ReferenceEquals(neighborA, neighborB) && !HasDirectSegment(neighborA, neighborB))
                         {
-                            AddSegment(new NetSegment(neighborA, neighborB, mergedPoints, _grid));
+                            AddSegment(new NetSegment(neighborA, neighborB, mergedPoints, _grid, Math.Max(seg1.DrawOrder, seg2.DrawOrder)));
                         }
 
                         changed = true;
@@ -239,9 +242,7 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
         /// </summary>
         public void DetachAllVisualsWithoutDisposing()
         {
-            foreach (var line in _segmentLines.Values)
-                _canvas.Children.Remove(line);
-            _segmentLines.Clear();
+            RemoveAllLines();
 
             foreach (var (junction, handler) in _junctionHandlers)
                 junction.PropertyChanged -= handler;
@@ -346,32 +347,39 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
 
         private void AttachSegmentVisual(NetSegment segment)
         {
-            var line = new Polyline
+            var line = new WireLine(segment, _crossings.Invalidate)
             {
                 Stroke = DrivenBrush,
-                StrokeThickness = 2,
-                DataContext = segment
+                StrokeThickness = 2
             };
-
-            line.SetBinding(Polyline.PointsProperty, new Binding(nameof(NetSegment.Points))
-            {
-                Source = segment,
-                Converter = new PointsConverter(),
-                Mode = BindingMode.OneWay
-            });
 
             Panel.SetZIndex(line, 1);
             _canvas.Children.Add(line);
             _segmentLines[segment] = line;
+            _crossings.Invalidate();
         }
 
         private void DetachSegmentVisual(NetSegment segment)
         {
             if (_segmentLines.Remove(segment, out var line))
             {
-                BindingOperations.ClearAllBindings(line);
-                _canvas.Children.Remove(line);
+                RemoveLine(line);
+                _crossings.Invalidate();
             }
+        }
+
+        private void RemoveAllLines()
+        {
+            foreach (var line in _segmentLines.Values)
+                RemoveLine(line);
+            _segmentLines.Clear();
+            _crossings.Invalidate();
+        }
+
+        private void RemoveLine(WireLine line)
+        {
+            line.Detach();
+            _canvas.Children.Remove(line);
         }
 
         private void AttachJunctionVisual(JunctionNetNode junction)
@@ -435,12 +443,7 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
 
         public void Dispose()
         {
-            foreach (var line in _segmentLines.Values)
-            {
-                BindingOperations.ClearAllBindings(line);
-                _canvas.Children.Remove(line);
-            }
-            _segmentLines.Clear();
+            RemoveAllLines();
 
             foreach (var (junction, handler) in _junctionHandlers)
                 junction.PropertyChanged -= handler;
