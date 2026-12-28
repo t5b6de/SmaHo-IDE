@@ -3,7 +3,7 @@
 > Entry point for AI coding agents. Find your task in §3, then read **only** the named section (`grep -n "^## " docs/<file>`), not whole files.
 
 ## 1. Project Goal
-WPF desktop schematic editor (`.NET 8`, `net8.0-windows`) for a custom Smart Home microcontroller programmed with logic gates (similar to Siemens LOGO!).
+WPF desktop schematic editor (`.NET 10`, `net10.0-windows`) for a custom Smart Home microcontroller programmed with logic gates (similar to Siemens LOGO!).
 
 - **Forward flow**: draw schematic -> compile to the controller's EEPROM image (done, checked with `F7`) -> upload over TCP (on hold until there is a test controller, roadmap §3).
 - **Reverse flow** (planned): read the EEPROM -> reconstruct the schematic with auto-layout. Positions live only in project files.
@@ -13,7 +13,7 @@ WPF desktop schematic editor (`.NET 8`, `net8.0-windows`) for a custom Smart Hom
 ## 2. Repository Layout
 | Path | Role |
 |---|---|
-| `SmaHo-C.Core/` | Library without WPF (`net8.0`): `Models/` incl. project file and pin table, `Compiler/`. Must never reference WPF or the IDE |
+| `SmaHo-C.Core/` | Library without WPF (`net10.0`): `Models/` incl. project file and pin table, `Compiler/`. Must never reference WPF or the IDE |
 | `SmaHo-C IDE/` | Editor (WPF): `Application/` (logic of editor and pages), `ViewModels/`, `Views/`, `Services/`, `Helper/`, `Printing/` |
 | `SmaHo-C.Core.Tests/`, `SmaHo-C IDE.Tests/` | MSTest; tests that need only `Core` belong into the first |
 | `SmaHo-C Debugger/` | TCP raw-packet debugger, reference for the future upload |

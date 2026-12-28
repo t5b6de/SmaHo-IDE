@@ -20,8 +20,6 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 ## 2. Open Work and Decisions
 
 ### Open
-- **TODO – Move from .NET 8 to .NET 10 (next)**:
-  - .NET 8 has been out of support since 2026-11-10, so it gets no more security fixes. .NET 10 is the current LTS version (until 2028-11-14). Concerns all five projects of the solution and the version numbers in the docs. Best done before dark mode, see §5.
 - **TODO – Application icons**:
   - Own icons for `SmaHo-C IDE` and `SmaHo-C Debugger`, shown in title bar, taskbar and Explorer; both still use the Windows default. One `.ico` per application with several sizes (about 16 to 256 px), set as `ApplicationIcon` in the `.csproj`. The two should look related but be easy to tell apart. The design is still open.
 - Upload to the controller: step E in §3 (on hold). Larger topics such as dark mode: §5.
@@ -40,6 +38,7 @@ How the finished features work is described in the files listed in `AGENTS.md` �
 - **Gate palette**: tree next to the toolbar; one toolbar button per group was rejected.
 - **Wire splitting**: the split point is kept explicitly in the route instead of forcing an offset right away.
 - **PDF export** through the Windows printer "Microsoft Print to PDF" (2026-12-27). Rejected: PDFsharp (MIT only up to 6.2.4, AGPL or commercial from 6.5.0 on) and SkiaSharp (about 14 MB with a native DLL).
+- **.NET 10** (LTS, supported until 2028-11-14). The Fluent theme of WPF (`ThemeMode`) stays off because it also changes the look in light mode.
 - **Backups** lie next to the project file as in EAGLE (`.shc0` newest to `.shc9` oldest) and also serve as a short history, so saving never deletes them (2026-12-27).
 - **Recent projects** have their own file instead of being part of `settings.json`.
 - **Page names** are not unique and never an identifier.
@@ -82,14 +81,14 @@ Split only where code has a second user or must stay free of WPF:
 
 | Project | Target | Content | When |
 |---|---|---|---|
-| `SmaHo-C.Core` | `net8.0` | `Models/` (incl. `ProjectDocument`, `ProjectSerializer`), `Compiler/` (netlist, validation, EEPROM image) | Done (steps A to D2) |
-| `SmaHo-C.Protocol` | `net8.0` | Packets, commands, CRC, TCP; extracted from `SmaHo-C Debugger` | When the IDE gets the upload |
+| `SmaHo-C.Core` | `net10.0` | `Models/` (incl. `ProjectDocument`, `ProjectSerializer`), `Compiler/` (netlist, validation, EEPROM image) | Done (steps A to D2) |
+| `SmaHo-C.Protocol` | `net10.0` | Packets, commands, CRC, TCP; extracted from `SmaHo-C Debugger` | When the IDE gets the upload |
 | `SmaHo-C IDE` | WPF | References `Core` and `Protocol` | – |
 | `SmaHo-C Debugger` | WPF | References `Protocol` | – |
 
 - Tests that need only `Core` go into `SmaHo-C.Core.Tests`, everything that needs the editor or controls into `SmaHo-C IDE.Tests`. The namespaces were kept when moving `Models/` (`SmaHo_C_IDE.Models...`); new code in `Core` follows them.
 - Router, `NetNode`/`NetSegment`, `EditorPage`, `NetGraphManager`, view models and views stay in the IDE: they use WPF types and have no second user. No separate projects for view models, views or services.
-- `Core` targets `net8.0` and must not reference WPF or the IDE.
+- `Core` targets `net10.0` and must not reference WPF or the IDE.
 
 ## 4. Reverse Flow: MCU Download -> Auto-Layout Schematic (Not Implemented)
 - Read EEPROM pages from controller via `READ_EE` (`0x0A`) / `DATA_EE` (`0xAA`): pages 0–44 for the logic, 320–511 for the names (320–351 virtual inputs, 352–383 virtual outputs, 384–447 inputs, 448–511 outputs). Works outside programming mode.
