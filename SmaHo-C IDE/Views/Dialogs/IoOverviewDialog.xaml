@@ -7,6 +7,7 @@
         xmlns:viewModels="clr-namespace:SmaHo_C_IDE.ViewModels"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=viewModels:IoOverviewViewModel}"
+        Style="{DynamicResource {x:Static coloring:ControlKeys.WindowStyle}}"
         Title="Namen der Ein-/Ausgänge"
         Width="700" Height="640" MinWidth="480" MinHeight="320"
         ShowInTaskbar="False"
@@ -79,6 +80,9 @@
                     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                     <Setter Property="Focusable" Value="False" />
                     <Style.Triggers>
+                        <Trigger Property="coloring:WindowFrame.IsDark" Value="True">
+                            <Setter Property="Template" Value="{DynamicResource {x:Static coloring:ControlKeys.TableRowTemplate}}" />
+                        </Trigger>
                         <DataTrigger Binding="{Binding HasError}" Value="True">
                             <Setter Property="Background" Value="{DynamicResource {x:Static coloring:SchemeColors.InvalidRowBackground}}" />
                             <Setter Property="ToolTip" Value="{Binding Error}" />

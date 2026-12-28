@@ -3,6 +3,7 @@ using SmaHo_C_IDE.Application;
 using SmaHo_C_IDE.Models.Project;
 using SmaHo_C_IDE.Services;
 using SmaHo_C_IDE.ViewModels.Settings;
+using SmaHo_C_IDE.Views.Coloring;
 using SmaHo_C_IDE.Views.Dialogs;
 using System.IO;
 using System.Windows;
@@ -20,6 +21,7 @@ namespace SmaHo_C_IDE.Tests
     {
         private static readonly AppSettings Custom = new()
         {
+            Theme = AppTheme.System,
             GridDisplay = new GridDisplaySettings { IsVisible = false, Style = GridDisplayStyle.Lines },
             GateColors = new GateColorSettings { Standard = GateColor.Pink, VirtualIo = GateColor.Gray },
             NewProject = new ProjectSettings { GridStepMillimeters = 5 }
@@ -196,6 +198,28 @@ namespace SmaHo_C_IDE.Tests
         }
 
         [TestMethod]
+        public void Design_gilt_ab_dem_Start_und_sofort_nach_dem_Dialog()
+        {
+            Store.Save(new AppSettings { Theme = AppTheme.Dark });
+            var resources = new ResourceDictionary();
+            var theme = new ThemeSwitcher(resources, () => false, () => false);
+            var window = new MainWindow(Store, theme: theme);
+            Assert.IsTrue(theme.IsDark);
+            Assert.HasCount(1, resources.MergedDictionaries);
+
+            window.ShowSettingsDialog = dialog =>
+            {
+                dialog.App.Theme = AppTheme.Light;
+                return true;
+            };
+            ClickSettings(window);
+
+            Assert.IsEmpty(resources.MergedDictionaries);
+            Assert.AreEqual(AppTheme.Light, Store.Load(out _).Theme);
+            Assert.IsFalse(Editor(window).IsModified);
+        }
+
+        [TestMethod]
         public void Abbrechen_aendert_und_speichert_nichts()
         {
             var window = new MainWindow(Store);
@@ -276,6 +300,10 @@ namespace SmaHo_C_IDE.Tests
             Layout();
             Assert.IsFalse(dialog.AppView.GridVisibleBox.IsChecked);
             Assert.IsTrue(dialog.AppView.LinesButton.IsChecked);
+            Assert.AreEqual(AppTheme.System, dialog.AppView.ThemeBox.SelectedValue);
+            CollectionAssert.AreEqual(Enum.GetValues<AppTheme>(), AppSettingsViewModel.Themes.Select(t => t.Theme).ToArray());
+            dialog.AppView.ThemeBox.SelectedValue = AppTheme.Dark;
+            Assert.AreEqual(AppTheme.Dark, viewModel.App.ToSettings().Theme);
             dialog.AppView.GridVisibleBox.IsChecked = true;
             dialog.AppView.DotsButton.IsChecked = true;
 

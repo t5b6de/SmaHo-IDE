@@ -22,7 +22,7 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 ### Open
 - **TODO – Application icons**:
   - Own icons for `SmaHo-C IDE` and `SmaHo-C Debugger`, shown in title bar, taskbar and Explorer; both still use the Windows default. One `.ico` per application with several sizes (about 16 to 256 px), set as `ApplicationIcon` in the `.csproj`. The two should look related but be easy to tell apart. The design is still open.
-- Upload to the controller: step E in §3 (on hold). Larger topics such as dark mode: §5.
+- Upload to the controller: step E in §3 (on hold). Larger topics such as a language setting: §5.
 
 ### Ideas, Not Decided
 - **Line elements (idea, not decided whether to implement)**: lines for drawing, for documentation only and without any technical meaning, like texts and frames (ignored by nets, router and compiler). Same choice of colors as for frames (`FrameColor`, `SchemeColors.GetFrame`).
@@ -38,7 +38,9 @@ How the finished features work is described in the files listed in `AGENTS.md` �
 - **Gate palette**: tree next to the toolbar; one toolbar button per group was rejected.
 - **Wire splitting**: the split point is kept explicitly in the route instead of forcing an offset right away.
 - **PDF export** through the Windows printer "Microsoft Print to PDF" (2026-12-27). Rejected: PDFsharp (MIT only up to 6.2.4, AGPL or commercial from 6.5.0 on) and SkiaSharp (about 14 MB with a native DLL).
-- **.NET 10** (LTS, supported until 2028-11-14). The Fluent theme of WPF (`ThemeMode`) stays off because it also changes the look in light mode.
+- **.NET 10** (LTS, supported until 2028-11-14).
+- **Dark design** with own styles for the standard controls, light keeps the look of Windows (2026-12-28). Rejected after a trial: the Fluent theme of WPF (`ThemeMode`, experimental, `WPF0001`). It also changes light mode, needs much more space (settings dialog 839 instead of 606 px high) and cuts off button texts.
+- **Color schemes**: near-equal tones in `LightScheme.xaml` stay separate keys, do not merge them. The dark gate colors keep the hue of the light ones, all with a contrast of about 7.5:1 to the text.
 - **Backups** lie next to the project file as in EAGLE (`.shc0` newest to `.shc9` oldest) and also serve as a short history, so saving never deletes them (2026-12-27).
 - **Recent projects** have their own file instead of being part of `settings.json`.
 - **Page names** are not unique and never an identifier.
@@ -99,10 +101,6 @@ Split only where code has a second user or must stay free of WPF:
 
 ## 5. Later Ideas (Not Scheduled)
 Collected so they do not get lost; no design decisions made yet.
-- **Dark mode**: optionally following the system setting. The colors are already in one place and can be exchanged at run time ([editor.md](editor.md), "Colors"). Still open: the dark scheme and the switch. Printing and PDF export always stay light (see [printing.md](printing.md)).
-  - Dark values of the gate color list, already chosen (same hue as the light entry, less lightness and saturation, equal contrast of about 7.5:1 to text `#E8E8E8`): Yellow `#534725`, Orange `#61412C`, Red `#733634`, Pink `#713357`, Purple `#5D377B`, Blue `#2E4B66`, Turquoise `#254E53`, Green `#344F24`, Gray `#484848`, signal flags `#245042`.
-  - Decided: near-equal tones in `LightScheme.xaml` stay separate keys, do not merge them.
-  - Standard controls (menus, dialogs, tables, scroll bars) and all texts without an explicit color also need a dark look, they use the Windows default colors. Since .NET 9 WPF has a Fluent theme for this (`ThemeMode`), still marked as experimental (`WPF0001`) and with a changed look in light mode too; the alternative is own styles. Not decided.
 - **Language setting / internationalization**: UI texts from language files (JSON is an option). Texts are currently hard-coded in German in XAML and C#, including status and error messages.
 - **Full user documentation**: complete help for users with examples, screenshots and explanations of all functions and gate types. It replaces the short help behind `Hilfe > Dokumentation öffnen`, which is only temporary. Best written once the user interface has settled, otherwise the screenshots become outdated; the short help stays until then.
   - **Decided (2026-12-28)**: HTML files, shipped with the program and usable offline, shown in a window of the IDE without an external browser.

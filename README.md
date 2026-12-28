@@ -27,7 +27,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
   - Mehrere Zeichnungen über Tabs (`+`-Tab für neue Zeichnungen), jede mit praktisch unbegrenzter Zeichenfläche.
   - Zoom mit dem Mausrad (10–800 %), Verschieben mit gedrückter mittlerer Maustaste, `Alles anzeigen` (`Pos1`) und `Zoom 100 %` (`Strg+0`).
   - Einstellbares Fangraster von 0,025 bis 10 mm (`Ansicht` > `Raster`, Standard 2,5 mm), als Punkte oder Linien im Hintergrund sichtbar. Beim Herauszoomen wird nur noch jede n-te Linie gezeigt.
-  - Einstellungsdialog (`Werkzeuge` > `Einstellungen...`) mit getrennten Bereichen für das Programm (Darstellung des Rasters, Gatterfarben, automatische Sicherung, Vorgaben für neue Projekte; gespeichert pro Benutzer unter `%APPDATA%\SmaHo-C IDE\settings.json`) und das aktuelle Projekt.
+  - Einstellungsdialog (`Werkzeuge` > `Einstellungen...`) mit getrennten Bereichen für das Programm (Design hell, dunkel oder wie Windows, Darstellung des Rasters, Gatterfarben, automatische Sicherung, Vorgaben für neue Projekte; gespeichert pro Benutzer unter `%APPDATA%\SmaHo-C IDE\settings.json`) und das aktuelle Projekt.
 - **Projektdateien & Undo/Redo**
   - Neu, Öffnen, Speichern und Speichern unter (`.smaho`, JSON) mit Rückfrage bei ungespeicherten Änderungen.
   - Die letzten 10 Projekte unter `Datei` > `Zuletzt geöffnet`, das neueste oben, mit dem vollständigen Pfad als Tooltip. Fehlt eine Datei oder ist ihr Laufwerk nicht erreichbar, bietet die IDE an, den Eintrag zu entfernen; `Liste leeren` entfernt alle. Gespeichert pro Benutzer unter `%APPDATA%\SmaHo-C IDE\recent.json`.

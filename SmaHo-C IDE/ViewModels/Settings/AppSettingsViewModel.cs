@@ -4,6 +4,8 @@ namespace SmaHo_C_IDE.ViewModels.Settings
 {
     public sealed record BackupIntervalOption(int Minutes, string Text);
 
+    public sealed record ThemeOption(AppTheme Theme, string Name);
+
     public sealed record GateColorOption(GateColor Color, string Name);
 
     /// <summary>Farbauswahl für eine Gattergruppe.</summary>
@@ -38,11 +40,26 @@ namespace SmaHo_C_IDE.ViewModels.Settings
     /// <summary>Bearbeitbare Kopie der Programmeinstellungen.</summary>
     public sealed class AppSettingsViewModel(AppSettings settings) : SettingsViewModelBase
     {
+        private AppTheme _theme = settings.Theme;
+
         private bool _isGridVisible = settings.GridDisplay.IsVisible;
         private GridDisplayStyle _gridStyle = settings.GridDisplay.Style;
 
         private bool _isBackupEnabled = settings.Backup.IsEnabled;
         private int _backupIntervalMinutes = settings.Backup.IntervalMinutes;
+
+        public static IReadOnlyList<ThemeOption> Themes { get; } =
+        [
+            new(AppTheme.Light, "Hell"),
+            new(AppTheme.Dark, "Dunkel"),
+            new(AppTheme.System, "Wie Windows")
+        ];
+
+        public AppTheme Theme
+        {
+            get => _theme;
+            set => SetField(ref _theme, value);
+        }
 
         public bool IsGridVisible
         {
@@ -99,6 +116,7 @@ namespace SmaHo_C_IDE.ViewModels.Settings
         /// <summary>Die bearbeiteten Einstellungen; was der Dialog nicht anbietet (Gatter-Leiste, Druckoptionen), bleibt unverändert.</summary>
         public AppSettings ToSettings() => settings with
         {
+            Theme = Theme,
             GridDisplay = new GridDisplaySettings { IsVisible = IsGridVisible, Style = GridStyle },
             GateColors = new GateColorSettings
             {

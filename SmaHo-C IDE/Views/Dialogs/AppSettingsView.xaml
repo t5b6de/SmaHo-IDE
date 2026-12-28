@@ -16,6 +16,13 @@
 
     <!-- Weitere Programmeinstellungen als eigene GroupBox ergänzen -->
     <StackPanel>
+        <DockPanel Margin="0,0,0,8">
+            <ComboBox x:Name="ThemeBox" DockPanel.Dock="Right" Width="110" Margin="0,0,15,0" ItemsSource="{x:Static settings:AppSettingsViewModel.Themes}"
+                      DisplayMemberPath="Name" SelectedValuePath="Theme" SelectedValue="{Binding Theme}" AutomationProperties.Name="Design"
+                      ToolTip="Druck und PDF sind immer hell" />
+            <TextBlock Text="Design" VerticalAlignment="Center" Margin="15,0,0,0" />
+        </DockPanel>
+
         <GroupBox Header="Sichtbares Raster" Padding="8">
             <StackPanel>
                 <CheckBox x:Name="GridVisibleBox" Content="_Raster anzeigen" IsChecked="{Binding IsGridVisible}" />

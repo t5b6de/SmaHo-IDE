@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:coloring="clr-namespace:SmaHo_C_IDE.Views.Coloring"
         xmlns:dialogs="clr-namespace:SmaHo_C_IDE.Views.Dialogs"
+        Style="{DynamicResource {x:Static coloring:ControlKeys.WindowStyle}}"
         Title="Einstellungen"
         Width="440"
         SizeToContent="Height"

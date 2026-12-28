@@ -7,6 +7,7 @@ using SmaHo_C_IDE.Printing;
 using SmaHo_C_IDE.Services;
 using SmaHo_C_IDE.ViewModels;
 using SmaHo_C_IDE.ViewModels.Settings;
+using SmaHo_C_IDE.Views.Coloring;
 using SmaHo_C_IDE.Views.Dialogs;
 using System.ComponentModel;
 using System.IO;
@@ -41,6 +42,8 @@ namespace SmaHo_C_IDE
         private readonly IPrintOutput? _printOutput;
 
         private readonly RecentProjectsStore? _recentProjects;
+
+        private readonly ThemeSwitcher? _theme;
 
         /// <summary>Im Menü angezeigte Projekte.</summary>
         private IReadOnlyList<string> _shownRecentProjects = [];
@@ -103,16 +106,19 @@ namespace SmaHo_C_IDE
         /// <param name="printOutput">Drucker und PDF-Export; null = nicht möglich.</param>
         /// <param name="createBackups">Automatische Sicherung für den Editor des Fensters; null = keine.</param>
         /// <param name="recentProjects">Zuletzt geöffnete Projekte des Benutzers; null = keine Liste führen.</param>
+        /// <param name="theme">Umschalter für das Design; null = immer hell.</param>
         public MainWindow(
             AppSettingsStore? settingsStore,
             IPrintOutput? printOutput = null,
             Func<SchematicEditor, AutoBackup>? createBackups = null,
-            RecentProjectsStore? recentProjects = null)
+            RecentProjectsStore? recentProjects = null,
+            ThemeSwitcher? theme = null)
         {
             InitializeComponent();
             _settingsStore = settingsStore;
             _printOutput = printOutput;
             _recentProjects = recentProjects;
+            _theme = theme;
             ShowPrintDialog = print => PrintPreviewDialog.ShowFor(print, this);
             ShowAbout = () => new AboutDialog { Owner = this }.ShowDialog();
             ShowHelp = help =>
@@ -149,6 +155,9 @@ namespace SmaHo_C_IDE
             _Editor = new SchematicEditor(PagesTabControl, settingsStore?.Load(out isDamaged));
             if (isDamaged)
                 _Editor.ShowWarning("Die Programmeinstellungen konnten nicht vollständig gelesen werden, für den Rest gelten die Standardwerte.");
+
+            // Vor dem Anzeigen, damit das Fenster nicht erst hell erscheint
+            _theme?.Apply(_Editor.AppSettings.Theme);
 
             _Editor.PageDeletionRequested += DeletePage;
             this.DataContext = _Editor;
@@ -597,6 +606,7 @@ namespace SmaHo_C_IDE
                 return;
 
             _Editor.ApplyAppSettings(settings);
+            _theme?.Apply(settings.Theme);
             Backups?.ApplySettings(settings.Backup);
             if (_settingsStore != null)
                 TryFileAction(

@@ -19,7 +19,7 @@ namespace SmaHo_C_IDE.Printing
         public static IReadOnlyList<PrintPage> Render(PrintSource source, CancellationToken cancellation = default)
         {
             // Standardeinstellungen und Druckfarben statt der Einstellungen und des Farbschemas des Benutzers
-            var tabs = new TabControl { Resources = PrintColors.CreateResources() };
+            var tabs = new IsolatedTabControl { Resources = PrintColors.CreateResources() };
             new SchematicEditor(tabs).LoadProject(source.Document, source.WireOrders);
             cancellation.ThrowIfCancellationRequested();
 
@@ -38,6 +38,18 @@ namespace SmaHo_C_IDE.Printing
             }
 
             return pages;
+        }
+
+        /// <summary>
+        /// Sucht Stile und Farben nur bei sich selbst und bei Windows, nie bei der App: Dort liegen die Stile des dunklen Designs,
+        /// und sie gehören zum Thread der Oberfläche.
+        /// </summary>
+        private sealed class IsolatedTabControl : TabControl
+        {
+            public IsolatedTabControl()
+            {
+                InheritanceBehavior = InheritanceBehavior.SkipToThemeNext;
+            }
         }
 
         private static void ProcessPending() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);

@@ -51,9 +51,9 @@ See [editor.md](editor.md), "Application Layer".
 See [project-and-settings.md](project-and-settings.md), "Application and Project Settings", last item.
 
 ## New Color
-1. Look in `Views/Coloring/SchemeColors.cs` for a key with the same **meaning** and use it. Same color value but another meaning: new key, because a dark scheme may need two different colors.
+1. Look in `Views/Coloring/SchemeColors.cs` for a key with the same **meaning** and use it. Same color value but another meaning: new key, because the dark scheme may need two different colors.
 2. New key in `SchemeColors.cs`, named after the meaning ("wire without a source"), never after the color, with a comment on where it appears.
-3. Value in `LightScheme.xaml`, or in `PrintScheme.xaml` if only paper and title block use it. Nowhere else.
+3. Values in `LightScheme.xaml` **and** `DarkScheme.xaml`, or only in `PrintScheme.xaml` if only paper and title block use it. Nowhere else. Text and lines: add key and background to `DarkSchemeTests`.
 4. Use it so that it follows a change of the scheme:
    - XAML: `{DynamicResource {x:Static coloring:SchemeColors.X}}`, never `StaticResource`.
    - Shapes and controls created in code: `SetResourceReference(Shape.StrokeProperty, SchemeColors.X)`.
@@ -61,6 +61,14 @@ See [project-and-settings.md](project-and-settings.md), "Application and Project
 5. Tests: `ColorSchemeTests` finds missing or duplicate definitions, fixed colors anywhere else, and elements on the drawing area that ignore a change. For bars and panels add the key to `Leisten_folgen_einem_Wechsel_des_Farbschemas`.
 
 See [editor.md](editor.md), "Colors".
+
+## New Window or Standard Control
+1. Every window: `Style="{DynamicResource {x:Static coloring:ControlKeys.WindowStyle}}"`, and an entry in `ThemeSwitcherTests.Alle_Fenster_werden_dunkel_und_wieder_hell`.
+2. Texts without a color of their own follow the design. Never set a fixed color, not even black or white.
+3. A kind of standard control not used so far (e.g. `Slider`, `PasswordBox`, editable `ComboBox`): look at it in the dark design in all states (normal, hover, pressed, focused, disabled). If parts stay light, add a style to `DarkControls.xaml`.
+4. A `ListView` or `ListBox` with its own `ItemContainerStyle` needs the trigger for the row template, see `IoOverviewDialog.xaml`.
+
+See [editor.md](editor.md), "Light and Dark Design".
 
 ## New Element for Documentation (like Texts and Frames)
 1. Document class and rules in `Models/Project/` (`AnnotationDocuments.cs`, `AnnotationRules.cs`), list in `PageDocument`, see "New Property in the Project File".

@@ -6,8 +6,8 @@ using System.Windows;
 namespace SmaHo_C_IDE.Views.Coloring
 {
     /// <summary>
-    /// Schlüssel aller Farben, benannt nach ihrer Bedeutung. Die Farbwerte stehen nur in <c>LightScheme.xaml</c> und
-    /// <c>PrintScheme.xaml</c>. In XAML als <c>{DynamicResource {x:Static coloring:SchemeColors.X}}</c> verwenden, im Code über
+    /// Schlüssel aller Farben, benannt nach ihrer Bedeutung. Die Farbwerte stehen nur in <c>LightScheme.xaml</c>,
+    /// <c>DarkScheme.xaml</c> und <c>PrintScheme.xaml</c>. In XAML als <c>{DynamicResource {x:Static coloring:SchemeColors.X}}</c> verwenden, im Code über
     /// <see cref="SchemeBrushes"/>; nur dann folgt ein Element einem anderen Schema.
     /// </summary>
     public static class SchemeColors
@@ -20,7 +20,7 @@ namespace SmaHo_C_IDE.Views.Coloring
         /// <summary>Raster als Linien.</summary>
         public static ResourceKey GridLine { get; } = CreateKey();
 
-        /// <summary>Raster als Punkte; dunkler als die Linien, weil ein Punkt viel weniger Fläche bedeckt.</summary>
+        /// <summary>Raster als Punkte; kräftiger als die Linien, weil ein Punkt viel weniger Fläche bedeckt.</summary>
         public static ResourceKey GridDot { get; } = CreateKey();
 
         // ---- Auswahl und Bedienhilfen auf der Zeichenfläche ----

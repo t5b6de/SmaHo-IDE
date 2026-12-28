@@ -29,10 +29,10 @@ namespace SmaHo_C_IDE.Tests
         private static readonly HashSet<string> ColorNames = typeof(Colors).GetProperties(BindingFlags.Public | BindingFlags.Static)
             .Select(p => p.Name).Where(n => n != nameof(Colors.Transparent)).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        private static List<PropertyInfo> KeyProperties => typeof(SchemeColors)
+        internal static List<PropertyInfo> KeyProperties => typeof(SchemeColors)
             .GetProperties(BindingFlags.Public | BindingFlags.Static).Where(p => p.PropertyType == typeof(ResourceKey)).ToList();
 
-        private static ResourceDictionary LoadScheme(string name) =>
+        internal static ResourceDictionary LoadScheme(string name) =>
             new() { Source = new Uri($"/SmaHo-C IDE;component/Views/Coloring/{name}.xaml", UriKind.Relative) };
 
         /// <summary>Schema, in dem jeder Schlüssel eine eigene, sonst nirgends benutzte Farbe hat.</summary>
@@ -67,7 +67,7 @@ namespace SmaHo_C_IDE.Tests
             .OfType<SolidColorBrush>().Select(b => b.Color).Where(c => c.A > 0);
 
         /// <summary>Farben aller sichtbaren Elemente unterhalb von <paramref name="root"/>.</summary>
-        private static IEnumerable<Color> GetVisualColors(Visual root)
+        internal static IEnumerable<Color> GetVisualColors(Visual root)
         {
             if (root is UIElement { Visibility: not Visibility.Visible })
                 return [];
@@ -77,7 +77,7 @@ namespace SmaHo_C_IDE.Tests
         }
 
         /// <summary>Alle Gattertypen, Leitungen in allen Zuständen, alle Rahmenfarben und ein Text.</summary>
-        private static ProjectDocument CreateSample()
+        internal static ProjectDocument CreateSample()
         {
             var gates = Enum.GetValues<GateType>().Where(t => t != GateType.None).Select((type, i) => new GateDocument
             {
@@ -131,6 +131,7 @@ namespace SmaHo_C_IDE.Tests
             Assert.HasCount(KeyProperties.Count, keys);
 
             var light = LoadScheme("LightScheme");
+            var dark = LoadScheme("DarkScheme");
             var print = LoadScheme("PrintScheme");
             CollectionAssert.AreEquivalent(
                 keys.Values.ToList(), light.Keys.Cast<object>().Concat(print.Keys.Cast<object>()).Select(k => keys[k]).ToList());
@@ -140,6 +141,7 @@ namespace SmaHo_C_IDE.Tests
                 bool isPrintOnly = print.Keys.Cast<object>().Contains(key);
                 Assert.IsInstanceOfType<SolidColorBrush>(print[key], name);
                 Assert.AreEqual(!isPrintOnly, light.Contains(key), name);
+                Assert.AreEqual(!isPrintOnly, dark.Contains(key) && dark[key] is SolidColorBrush, name);
 
                 // Ohne eingetragenes Schema gilt das helle aus Themes/Generic.xaml
                 Assert.AreEqual(!isPrintOnly, new FrameworkElement().TryFindResource(key) is SolidColorBrush { IsFrozen: true }, name);
@@ -357,6 +359,10 @@ namespace SmaHo_C_IDE.Tests
                 .Where(f => f.Split(Path.DirectorySeparatorChar)[0] is not ("obj" or "bin"))
                 .ToList();
             Assert.IsGreaterThan(100, files.Count);
+
+            // Die Stile des dunklen Designs liegen zwar im selben Ordner, ihre Farben aber in DarkScheme.xaml
+            string controls = Path.Combine(cSchemeFolder, "DarkControls.xaml");
+            Assert.IsEmpty(FindFixedColors(controls, File.ReadAllText(Path.Combine(root, controls))));
             Assert.IsNotEmpty(FindFixedColors("LightScheme.xaml", File.ReadAllText(Path.Combine(root, cSchemeFolder, "LightScheme.xaml"))));
 
             var found = files.Where(f => !f.StartsWith(cSchemeFolder, StringComparison.OrdinalIgnoreCase))

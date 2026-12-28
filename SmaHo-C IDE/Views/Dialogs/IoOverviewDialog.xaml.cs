@@ -1,8 +1,10 @@
 using SmaHo_C_IDE.ViewModels;
+using SmaHo_C_IDE.Views.Coloring;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace SmaHo_C_IDE.Views.Dialogs
 {
@@ -97,6 +99,28 @@ namespace SmaHo_C_IDE.Views.Dialogs
 
             nameBox.Focus();
             nameBox.SelectAll();
+        }
+
+        /// <summary>
+        /// Wechselt Windows bei offener Tabelle das Design, bekommen alle Zeilen neue Eingabefelder. Wer gerade tippt, soll an
+        /// derselben Stelle weiterschreiben können.
+        /// </summary>
+        protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+        {
+            base.OnPropertyChanged(e);
+            if (e.Property != WindowFrame.IsDarkProperty || Keyboard.FocusedElement is not TextBox { DataContext: IoOverviewRow row } nameBox)
+                return;
+
+            var (start, length, nameBeforeEdit) = (nameBox.SelectionStart, nameBox.SelectionLength, _nameBeforeEdit);
+            Dispatcher.BeginInvoke(() =>
+            {
+                FocusRow(PortList.Items.IndexOf(row), 1);
+                if (Keyboard.FocusedElement is not TextBox newBox || newBox.DataContext != row)
+                    return;
+
+                newBox.Select(start, length);
+                _nameBeforeEdit = nameBeforeEdit;
+            }, DispatcherPriority.Loaded);
         }
 
         private static TextBox? FindNameBox(DependencyObject parent)

@@ -1,6 +1,11 @@
-<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+                    xmlns:coloring="clr-namespace:SmaHo_C_IDE.Views.Coloring">
     <!-- WPF sucht hier zuletzt. Deshalb gilt das helle Schema überall, wo kein anderes eingetragen ist, auch ohne App in Tests. -->
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="/SmaHo-C IDE;component/Views/Coloring/LightScheme.xaml" />
     </ResourceDictionary.MergedDictionaries>
+
+    <sys:Double x:Key="{x:Static coloring:SchemeValues.OutdatedOpacity}">0.55</sys:Double>
 </ResourceDictionary>

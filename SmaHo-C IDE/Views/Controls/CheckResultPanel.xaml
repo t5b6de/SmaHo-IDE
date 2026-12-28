@@ -101,7 +101,7 @@
                     <Style TargetType="DockPanel">
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsOutdated}" Value="True">
-                                <Setter Property="Opacity" Value="0.55" />
+                                <Setter Property="Opacity" Value="{DynamicResource {x:Static coloring:SchemeValues.OutdatedOpacity}}" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
@@ -155,6 +155,11 @@
                             <Style TargetType="ListBoxItem">
                                 <Setter Property="AutomationProperties.Name" Value="{Binding Text}" />
                                 <EventSetter Event="MouseDoubleClick" Handler="Message_MouseDoubleClick" />
+                                <Style.Triggers>
+                                    <Trigger Property="coloring:WindowFrame.IsDark" Value="True">
+                                        <Setter Property="Template" Value="{DynamicResource {x:Static coloring:ControlKeys.ListRowTemplate}}" />
+                                    </Trigger>
+                                </Style.Triggers>
                             </Style>
                         </ListBox.ItemContainerStyle>
                         <ListBox.ItemTemplate>

@@ -4,6 +4,16 @@ using SmaHo_C_IDE.Printing;
 
 namespace SmaHo_C_IDE.Services
 {
+    /// <summary>Aussehen des Programms. Die Namen stehen in der Einstellungsdatei, daher nicht umbenennen.</summary>
+    public enum AppTheme
+    {
+        Light,
+        Dark,
+
+        /// <summary>Wie in Windows für Apps gewählt, auch wenn sich das während der Laufzeit ändert.</summary>
+        System
+    }
+
     public enum GridDisplayStyle
     {
         Dots,
@@ -105,6 +115,9 @@ namespace SmaHo_C_IDE.Services
     /// </summary>
     public sealed record AppSettings
     {
+        /// <summary>Hell, dunkel oder wie Windows. Druck und PDF sind immer hell.</summary>
+        public AppTheme Theme { get; init; } = AppTheme.Light;
+
         public GridDisplaySettings GridDisplay { get; init; } = new();
 
         public GateColorSettings GateColors { get; init; } = new();

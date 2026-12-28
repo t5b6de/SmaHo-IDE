@@ -30,7 +30,7 @@ Code paths are relative to `SmaHo-C IDE/`; `Models/` and `Compiler/` lie in `Sma
 | Page tabs: name, delete, order | `Views/Controls/PageTabHeader`, `PageTabDrag.cs` | editor.md, "Page Names" ff. | `PageRenameTests`, `PageDeleteTests`, `PageMoveTests` |
 | Zoom, scrolling | `Views/Controls/SchematicViewport.cs` | editor.md, "Viewport" | `ViewportTests` |
 | Snapping / visible grid | `Helper/DrawingGrid.cs` / `Views/Controls/GridLayer.cs` | editor.md, "Drawing Grid" / "Visible Grid" | `VisibleGridTests` |
-| Colors | `Views/Coloring/` | editor.md, "Colors"; how-to.md, "New Color" | `ColorSchemeTests` |
+| Colors, light and dark design | `Views/Coloring/` | editor.md, "Colors" / "Light and Dark Design"; how-to.md, "New Color" | `ColorSchemeTests`, `DarkSchemeTests`, `ThemeSwitcherTests` |
 | Gate palette | `Helper/GatePalette.cs`, `Views/Controls/GatePalettePanel` | editor.md, "Gate Palette" | `GatePaletteTests` |
 | Selecting, moving, deleting | `Application/PageSelection.cs`, `ElementMoveSession.cs` | editing.md, "Selection" | `SelectionTests` |
 | Copy / paste | `SchematicEditor.Copy` / `Paste`, `Application/PastePlan.cs` | editing.md, "Copy / Paste" | `CopyPasteTests` |
@@ -58,7 +58,7 @@ Code paths are relative to `SmaHo-C IDE/`; `Models/` and `Compiler/` lie in `Sma
 - **Project content**: everything that belongs to a schematic must be part of `ProjectDocument`. New property: export, import, tests, and a higher `CurrentFormatVersion`.
 - **Undo**: every finished user change must raise `EditorPage.ChangeCompleted`, otherwise it has no undo step and is missing in backups. Changes that reach other pages must be covered by `SchematicEditor.RecordPageChange` (so far: pages with signal flags or I/O gates); project-wide data belongs into `ProjectSnapshot` (so far: I/O names).
 - **After undo, load and cancelled drags** pages are built anew: never keep references to `EditorPage`, gates or nets. Refer to a page by `EditorPage.Id`, never by its title.
-- **Colors** only in `Views/Coloring/`, by meaning, used through `DynamicResource` or `SchemeBrushes`; no brushes or pens in static fields.
+- **Colors** only in `Views/Coloring/`, by meaning, used through `DynamicResource` or `SchemeBrushes`; no brushes or pens in static fields. Every color needs a light and a dark value, every window the style `ControlKeys.WindowStyle`.
 - **Printing** draws a hidden copy of the project on another thread: static geometries and other shared WPF objects of page controls must be frozen.
 - **Routes**: pass `NetSegment.Splits` to every `OrthogonalRouter.Simplify` call on an existing route.
 - **Gate properties** are edited in the shared `GateSettingsDialog`, no separate dialogs or inline editing.
@@ -87,7 +87,7 @@ dotnet test "SmaHo-C IDE.Tests" --no-build --artifacts-path <same folder> --filt
 
 | File in `docs/` | Content |
 |---|---|
-| [editor.md](docs/editor.md) | Main window, editor and page logic, viewport, grid, palette, page tabs, colors |
+| [editor.md](docs/editor.md) | Main window, editor and page logic, viewport, grid, palette, page tabs, colors, light and dark design |
 | [editing.md](docs/editing.md) | Selection, copy/paste, texts and frames |
 | [gates.md](docs/gates.md) | Gate classes, symbols, pin table, ID pools, properties dialogs, signals, I/O ports |
 | [routing-and-nets.md](docs/routing-and-nets.md) | Nets, router, drawing and dragging wires, splits, arcs, feedback |
