@@ -22,6 +22,9 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 ### Open
 - **TODO – Application icons**:
   - Own icons for `SmaHo-C IDE` and `SmaHo-C Debugger`, shown in title bar, taskbar and Explorer; both still use the Windows default. One `.ico` per application with several sizes (about 16 to 256 px), set as `ApplicationIcon` in the `.csproj`. The two should look related but be easy to tell apart. The design is still open.
+- **EEPROM image as a binary file (next)**: raw 64 KiB dump (`.bin`) for transferring it by hand, no controller needed. Logic and names only, no project data (2026-12-28, see §4).
+  1. **Export**: `EepromCompiler.Compile` already returns the whole image, only the menu entry and saving are missing. Refuse on errors, show warnings. The file carries no version, so the dialog must say that it only fits firmware >= 2.2.
+  2. **Open a dump** as a new project: the reverse flow in §4 with a file instead of the controller as source.
 - Upload to the controller: step E in §3 (on hold). Larger topics such as a language setting: §5.
 
 ### Ideas, Not Decided
@@ -93,10 +96,14 @@ Split only where code has a second user or must stay free of WPF:
 - `Core` targets `net10.0` and must not reference WPF or the IDE.
 
 ## 4. Reverse Flow: MCU Download -> Auto-Layout Schematic (Not Implemented)
+- **Sources**: first a binary file (see §2 "Open"), later the controller. Everything after reading the bytes is the same, so decoding belongs into `SmaHo-C.Core` (image -> `ProjectDocument`) and is testable without hardware.
+- **Work steps**: 1. decode the image (test: compiling the result again gives the same netlist, settings and names; list numbers may differ), 2. auto-layout, 3. menu entry for opening a dump.
+- **Kept**: logic, gate IDs, times, names of the ports. **Lost**: positions, drawings, signal flags, texts and frames; also unused inputs, outputs and MDS, because nothing in the image shows that they were placed.
+- **Unknown images**: the image has no identifier. Check all types, times and targets and refuse with a clear message instead of guessing, e.g. for images of firmware <= 2.1 with other addresses.
 - Read EEPROM pages from controller via `READ_EE` (`0x0A`) / `DATA_EE` (`0xAA`): pages 0–44 for the logic, 320–511 for the names (320–351 virtual inputs, 352–383 virtual outputs, 384–447 inputs, 448–511 outputs). Works outside programming mode.
 - Deserialize the structs back into a `LogicGateBaseModel` + `GateConnectionModel` graph; list gates collapse back into nets with several sinks.
 - **Auto-layout requirement**: Controller binary contains **no `(X, Y)` positions**. IDE must compute clean layered/left-to-right coordinates (e.g., Sugiyama-style topological layering: Inputs on left -> logic layers -> Outputs on right) and route wires cleanly.
-- The firmware docs suggest storing IDE layout data in the free EEPROM area `0x1674`–`0x9FFF`, which the firmware ignores (idea, not decided).
+- **Project inside the image (option, the user is still thinking about it; for now the image contains only the logic)**: the firmware docs suggest storing IDE data in the free EEPROM area `0x1674`–`0x9FFF` (about 35 KB), which the firmware ignores. With the compressed project file there, own dumps open exactly as drawn. Needs an identifier, a version and a checksum over the logic: if the logic was changed elsewhere, or the project does not fit, only the reconstruction is left. Main concern: higher controller limits would shrink the free area, so large projects may no longer fit. Do not reserve or write the area until this is decided.
 - Coordinates are only persisted once the user saves a `.smaho` (project) file.
 
 ## 5. Later Ideas (Not Scheduled)
