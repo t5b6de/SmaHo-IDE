@@ -1,83 +1,97 @@
 # AGENTS.md — SmaHo-C IDE
 
-> **Purpose**: Lean entry point for AI coding agents working on **SmaHo-C IDE**.
-> Read this first, then load only the relevant file in `docs/` for your task.
+> Entry point for AI coding agents. Find your task in §3, then read **only** the named section (`grep -n "^## " docs/<file>`), not whole files.
 
 ## 1. Project Goal
 WPF desktop schematic editor (`.NET 8`, `net8.0-windows`) for a custom Smart Home microcontroller programmed with logic gates (similar to Siemens LOGO!).
 
-- **Forward flow (planned)**: Draw logic schematic -> compile to the controller's EEPROM image (format specified in the firmware repo, see §5) -> upload via the `0x5A` packet protocol (TCP).
-- **Reverse flow (planned)**: Read binary program from controller -> reconstruct schematic via auto-layout (no positions stored on MCU; positions live only in IDE project files).
-- **Editing UX**: Multi-page canvases (cross-page signals via named signal flags), gate property dialogs (for timers/delays/params), Undo/Redo (`Ctrl+Z` / `Ctrl+Y`, project snapshots), multi-selection, copy/paste.
-- **MCU semantics**: Event-driven, not cyclic: only signal *changes* travel from gate to gate through a queue (127 usable entries). Feedback through flip-flops, delays or MDS is fine. A purely combinational loop that keeps toggling (e.g. `NOT` onto itself) produces endless events and **blocks the logic permanently**. The editor only warns about such loops; the compiler (`NetlistCompiler`) rejects them.
+- **Forward flow**: draw schematic -> compile to the controller's EEPROM image (done, checked with `F7`) -> upload over TCP (on hold until there is a test controller, roadmap §3).
+- **Reverse flow** (planned): read the EEPROM -> reconstruct the schematic with auto-layout. Positions live only in project files.
+- **MCU semantics**: event-driven, not cyclic: only signal *changes* travel from gate to gate through a queue (127 usable entries). Feedback through flip-flops, delays or MDS is fine. A purely combinational loop that keeps toggling (e.g. `NOT` onto itself) **blocks the logic permanently**. The editor only warns; the compiler rejects such loops.
+- What users can do: `README.md` (German). What is open: [docs/roadmap-and-specs.md](docs/roadmap-and-specs.md) §2 and §5.
 
 ## 2. Repository Layout
-| Path | Role | Status |
-|---|---|---|
-| `SmaHo-C IDE.sln` | VS solution (.NET 8 WPF, `Nullable=enable`) | Active |
-| `SmaHo-C IDE/` | Schematic editor application | Partial WIP (`dev` branch) |
-| `SmaHo-C.Core/` | WPF-free library (`net8.0`): `Models/` incl. project file and pin table, `Compiler/` = netlist, validation and EEPROM image | Active |
-| `SmaHo-C.Core.Tests/` | MSTest project without WPF for everything that needs only `Core`, run with `dotnet test SmaHo-C.Core.Tests` | Project file reading, pin table, netlist and validation, EEPROM image, rules for texts and frames |
-| `SmaHo-C IDE.Tests/` | MSTest project, run with `dotnet test "SmaHo-C IDE.Tests"` (STA, no window needed) | Project file, Undo/Redo, page rename, deletion and order, cross-page signal, I/O name and port, I/O overview table, gate placing, main window and viewport tests, gate controls compared with the pin table, gate symbols, gate palette, application settings, visible grid, wire drawing (route, preview), wire splitting, crossing arcs, schematic check, ID pools, selection (moving, deleting), copy/paste (with `FakeClipboard`), texts and frames, print sheets and PDF file, print dialog (with `FakePrintOutput`), automatic backups and crash recovery, recently opened projects, help and about window |
-| `SmaHo-C Debugger/` | TCP raw-packet debugger for the MCU | Working baseline |
-| `docs/` | Focused deep-dive references for agents | See index below |
-| `../SmahoC-Firmware/` | Sibling repo with the controller firmware and its `docs/` (separate checkout, may be missing) | Source of truth for the MCU |
+| Path | Role |
+|---|---|
+| `SmaHo-C.Core/` | Library without WPF (`net8.0`): `Models/` incl. project file and pin table, `Compiler/`. Must never reference WPF or the IDE |
+| `SmaHo-C IDE/` | Editor (WPF): `Application/` (logic of editor and pages), `ViewModels/`, `Views/`, `Services/`, `Helper/`, `Printing/` |
+| `SmaHo-C.Core.Tests/`, `SmaHo-C IDE.Tests/` | MSTest; tests that need only `Core` belong into the first |
+| `SmaHo-C Debugger/` | TCP raw-packet debugger, reference for the future upload |
+| `../SmahoC-Firmware/docs/` | Sibling repo (may be missing), **source of truth** for gate behaviour (`logikprozessor.md`), EEPROM (`eeprom-speicherlayout.md`) and packets (`uart-protokoll.md`). Target: firmware >= 2.2 |
 
-## 3. Core Architecture (`SmaHo-C IDE`)
-Follows a pragmatic MVVM-like split coordinated by `Application/`. All `Models/` paths below lie in `SmaHo-C.Core/` (namespaces unchanged: `SmaHo_C_IDE.Models...`); `Core` must stay free of WPF and of references to the IDE:
+## 3. Where to Find What
+Code paths are relative to `SmaHo-C IDE/`; `Models/` and `Compiler/` lie in `SmaHo-C.Core/`. Test classes are in `SmaHo-C IDE.Tests/`, those marked (C) in `SmaHo-C.Core.Tests/`.
 
-1. `MainWindow.xaml(.cs)` -> hosts top `Menu` (controller and debug entries in `Werkzeuge` are disabled), left `EditMode` toolbar with tooltips (`EnumToBoolConverter`), gate palette, bottom `StatusBar` (`StatusText`, `StatusSeverity`, `PageStatsText`, `ZoomText`), and `PagesTabControl`. Instantiates `SchematicEditor` as `DataContext`.
-2. `Application/SchematicEditor.cs` -> owns `IdManager`, `GateFactory`, `List<EditorPage>`, `List<LogicGateBaseModel>`, aggregated `List<GateConnectionModel>`, `CurrentEditMode` (default `Select`), tab/page creation (`+` tab), and the project state: `ExportProject()` / `LoadProject()` convert the whole schematic to and from the WPF-free `Models/Project/ProjectDocument` (see docs/architecture.md, "Project Model"). Undo/Redo restores page snapshots from `Application/UndoHistory.cs` (see docs/architecture.md, "Undo / Redo").
-3. `Application/EditorPage.cs` -> per-tab controller for one `Views/Controls/SchematicViewport` (zoom/scroll over a practically unbounded `Canvas`, negative coordinates allowed; see docs/architecture.md), `_gateViewModels`, `NetGraphManager`, snap ring & live preview line, wiring by drag or by click drawing, junction/wire dragging, and wire/gate hit-testing (`cAnchorHitRadius = 10.0`, `cWireHitRadius = 8.0`, in screen units, scaled by zoom).
-4. `Application/NetGraphManager.cs` -> page-wide net coordinator: validates/merges/splits `MultiPolylineConnector` nets, manages `_pinOwnership`, derives `LogicalConnections` (`GateConnectionModel`), and flags nets in feedback cycles using the project-wide `Application/GateGraph.cs`. Gates with `Model.IsSequential` (RS-/T-FF, delays, MDS) break cycles, as in the firmware. New wires are routed by `ViewModels/Routing/OrthogonalRouter.cs`; dragging wire legs runs through `Application/SegmentDragSession.cs`.
-5. `Helper/GateFactory.cs` & `IdManager.cs` -> allocates MCU-scoped gate IDs per category and creates `(Model, ViewModel, Control)` triples. Throws `InvalidOperationException` when a pool is exhausted. `Helper/GateTypeInfo.cs` = display names, `Helper/TimeFormat.cs` = 100-ms tick <-> text, `Helper/DrawingGrid.cs` = project-wide drawing grid (see docs/architecture.md).
-6. `Views/Controls/LogicGateBaseControl.cs` -> handles `Select` (reports click and drag to `EditorPage`, double-click fires `SettingsRequested` if `ViewModel.HasSettings`), `AddGate` (same double-click, a click never places a gate on top) and `Remove` (fires `DeletionRequested`). Subclasses register line anchors into `LogicGateBaseViewModel`; anchor order = firmware pin order (inputs, then outputs), as listed in `Models/GatePinLayout.cs` (checked by a test).
-7. `Views/Controls/Routing/MultiPolylineConnector.cs` & `ViewModels/Routing/NetNode.cs`, `NetSegment.cs` -> graph-backed nets (`PinNetNode` / `JunctionNetNode` + orthogonal `NetSegment`s drawn by `WireLine` + junction dots, styled by driven/undriven/feedback state).
-8. **Gate settings dialogs**: `LogicGateBaseViewModel.HasSettings` / `CreateSettingsViewModel()` return a `ViewModels/Settings/GateSettingsViewModelBase` (editable copy; `Validate()` + `Apply()`). `EditorPage.GateSettingsHandler` opens `Views/Dialogs/GateSettingsDialog` (shared OK/Cancel frame), which picks the content view via a `DataTemplate` per settings-VM type. To add settings for a gate: settings VM + view + `DataTemplate` entry + override the two members. Currently `DelayGateViewModel` (Time1/Time2), `SignalFlagViewModel` (signal name) and `IoGateViewModel` (port number and name).
-9. **Cross-page signals**: `SignalSource` / `SignalTarget` flags linked only by signal name via `ViewModels/SignalDirectory.cs` (rebuilt on every change); IDE only, no controller ID (see docs/architecture.md, "Cross-Page Signals").
-10. **I/O ports and names**: names belong to the port (category + ID), not to the gate, and live project-wide in `Models/IoNameTable.cs`, owned by `SchematicEditor`; `ViewModels/IoPortDirectory.cs` finds placed ports and swaps them; `ViewModels/IoOverviewViewModel.cs` + `Views/Dialogs/IoOverviewDialog` edit the names of all ports in one table (see docs/architecture.md, "I/O Ports and Names").
-11. **Schematic check** (`F7`): `SchematicEditor.CheckSchematic()` runs `EepromCompiler` and fills `ViewModels/SchematicCheckViewModel.cs`, shown by `Views/Controls/CheckResultPanel` (messages with jumps, controller usage). Marked as outdated after every change (see docs/architecture.md, "Checking the Schematic").
-12. **Selection**: `Application/PageSelection.cs` (gates, texts and frames plus the wires between the gates), `Application/ElementMoveSession.cs` moves them as a rigid group. Display and operation only, never part of project or history (see docs/architecture.md, "Selection").
-13. **Copy/Paste**: `SchematicEditor.Copy` / `Cut` / `Paste` via `Services/ISchematicClipboard`; content is a `Models/Project/FragmentDocument`, `Application/PastePlan.cs` adapts IDs, ports and signal names to the project (see docs/architecture.md, "Copy / Paste"). Tests must replace `SchematicEditor.Clipboard`.
-14. **Settings**: `Services/AppSettings` (per user, `%APPDATA%`, `AppSettingsStore`) and `ProjectSettings` (project file), both edited in `Views/Dialogs/SettingsDialog`. Only `App.OnStartup` may use the user's file, never tests (see docs/architecture.md, "Application and Project Settings").
-15. **Crossing arcs**: `ViewModels/Routing/WireCrossings.cs` decides where a wire hops over another, `Views/Controls/Routing/CrossingMarkers.cs` updates them once per input event, `WireLine` draws them. Display only, never part of the project file (see docs/routing-and-nets.md, "Crossing Arcs").
-16. **Visible grid**: `Views/Controls/GridLayer.cs` behind the drawing area, spacing from `Helper/GridSpacing.cs` (see docs/architecture.md, "Visible Grid").
-17. **Wire splitting**: `EditMode.SplitWire`; split points are collinear points of the route listed in `NetSegment.Splits`, so pass them to every `OrthogonalRouter.Simplify` call on an existing route (see docs/routing-and-nets.md, "Split Points").
-18. **Gate palette**: `Views/Controls/GatePalettePanel` + `ViewModels/GatePaletteViewModel.cs`; groups and order only in `Helper/GatePalette.cs`. Click, `Enter` or drag places a gate via `SchematicEditor.StartPlacing` / `DragGate` (see docs/architecture.md, "Gate Palette").
-19. **Texts and frames**: `Application/EditorPage.Annotations.cs`, controls derived from `Views/Controls/AnnotationControl.cs`, data in `Models/Project/AnnotationDocuments.cs`. Documentation only: no gate type, no ID, ignored by nets, router and compiler. A frame is hit only at border and title and takes its content along when moved (see docs/architecture.md, "Texts and Frames").
-20. **Printing and PDF export**: `Printing/` (sheet layout, drawing, output), `ViewModels/PrintViewModel.cs`, `Views/Dialogs/PrintPreviewDialog`. Pages are drawn from a hidden copy of the project on another thread, so static brushes and pens of page controls must be frozen. Only `App.OnStartup` may create `WindowsPrintOutput`, tests must never print (see docs/architecture.md, "Printing and PDF Export").
-21. **Automatic backups**: `Application/AutoBackup.cs` (timer, background queue), `Services/BackupSession.cs` (user profile, crash detection), `Services/BackupFiles.cs` (`.shc0` to `.shc9`). Content comes from the undo history. Only `App.OnStartup` may use the user's profile, never tests (see docs/architecture.md, "Automatic Backups").
-22. **Recently opened projects**: `Services/RecentProjectsStore.cs` (own file `recent.json` in the user profile, shared by all windows), menu and opening in `MainWindow`. Never check in the menu whether a project exists, an unreachable network drive would block it. Only `App.OnStartup` may use the user's file, never tests (see docs/architecture.md, "Recently Opened Projects").
+| Task | Start in | Read | Tests |
+|---|---|---|---|
+| Menu, shortcuts, status bar, prompts, help | `MainWindow.xaml(.cs)`, `Views/Dialogs/HelpWindow.xaml` | editor.md, "Entry & Shell" | `MainWindowTests`, `MenuTests` |
+| Project-wide coordination, pages, modes | `Application/SchematicEditor.cs` | editor.md, "Application Layer" | by topic |
+| Mouse behaviour on the drawing area, tools | `Application/EditorPage.cs` | editor.md, "Application Layer" | `PlaceGateTests`, `WireDrawingTests` |
+| Page tabs: name, delete, order | `Views/Controls/PageTabHeader`, `PageTabDrag.cs` | editor.md, "Page Names" ff. | `PageRenameTests`, `PageDeleteTests`, `PageMoveTests` |
+| Zoom, scrolling | `Views/Controls/SchematicViewport.cs` | editor.md, "Viewport" | `ViewportTests` |
+| Snapping / visible grid | `Helper/DrawingGrid.cs` / `Views/Controls/GridLayer.cs` | editor.md, "Drawing Grid" / "Visible Grid" | `VisibleGridTests` |
+| Gate palette | `Helper/GatePalette.cs`, `Views/Controls/GatePalettePanel` | editor.md, "Gate Palette" | `GatePaletteTests` |
+| Selecting, moving, deleting | `Application/PageSelection.cs`, `ElementMoveSession.cs` | editing.md, "Selection" | `SelectionTests` |
+| Copy / paste | `SchematicEditor.Copy` / `Paste`, `Application/PastePlan.cs` | editing.md, "Copy / Paste" | `CopyPasteTests` |
+| Texts and frames | `Application/EditorPage.Annotations.cs`, `Views/Controls/AnnotationControl.cs` | editing.md, "Texts and Frames" | `AnnotationTests`, also (C) |
+| Gate types, pins, look, IDs | `Helper/GateFactory.cs`, `Models/GatePinLayout.cs`, `Views/Symbols/`, `Helper/IdManager.cs` | gates.md, "Gates" | `GatePinLayoutTests`, also (C), `GateSymbolTests`, `IdManagerTests` |
+| Properties dialog of an element | `ViewModels/Settings/`, `Views/Dialogs/GateSettingsDialog` | gates.md, "Gate Settings Dialogs" | by gate |
+| Signals between pages | `ViewModels/SignalDirectory.cs`, `SignalFlagViewModel.cs` | gates.md, "Cross-Page Signals" | `SignalFlagTests` |
+| Ports and names of inputs/outputs | `Models/IoNameTable.cs`, `ViewModels/IoPortDirectory.cs`, `IoOverviewViewModel.cs` | gates.md, "I/O Ports and Names" | `IoNameTests`, `IoOverviewTests` |
+| Wires: nets, connecting, routing, dragging | `Application/NetGraphManager.cs`, `ViewModels/Routing/`, `Application/SegmentDragSession.cs` | routing-and-nets.md §1 | `WireDrawingTests` |
+| Wires: splitting / arcs at crossings | `NetSegment.Splits` / `ViewModels/Routing/WireCrossings.cs` | routing-and-nets.md, "Split Points" / "Crossing Arcs" | `WireSplitTests`, `WireCrossingTests` |
+| Feedback loops in the editor | `Application/GateGraph.cs` | routing-and-nets.md, "Page-Wide Coordinator" | `GateGraphTests` |
+| Project file, loading, saving | `Models/Project/`, `SchematicEditor.ExportProject` / `LoadProject` | project-and-settings.md, "Project Model" | `ProjectFileTests`, `ProjectSerializerTests` (C) |
+| Undo / Redo | `Application/UndoHistory.cs` | project-and-settings.md, "Undo / Redo" | `UndoRedoTests` |
+| Program and project settings | `Services/AppSettings.cs`, `AppSettingsStore.cs`, `Views/Dialogs/SettingsDialog` | project-and-settings.md, "Application and Project Settings" | `AppSettingsTests` |
+| Recent projects | `Services/RecentProjectsStore.cs` | project-and-settings.md, "Recently Opened Projects" | `RecentProjectsTests` |
+| Backups, crash recovery | `Application/AutoBackup.cs`, `Services/Backup*.cs` | project-and-settings.md, "Automatic Backups" | `BackupTests`, `BackupFilesTests` |
+| Schematic check (`F7`) | `ViewModels/SchematicCheckViewModel.cs`, `Views/Controls/CheckResultPanel` | compiler.md, "Checking the Schematic" | `SchematicCheckTests` |
+| Compiler, EEPROM image | `Compiler/NetlistCompiler.cs`, `EepromCompiler.cs`, `EepromLayout.cs` | compiler.md | `NetlistCompilerTests` (C), `EepromCompilerTests` (C) |
+| Printing, PDF | `Printing/`, `ViewModels/PrintViewModel.cs` | printing.md | `PrintDialogTests`, `PrintSheetTests` |
+| Debugger, packets | `SmaHo-C Debugger/` | debugger-protocol.md | – |
 
-## 4. Current Status & Where Work Stopped
-- **Working**: Multi-tab canvases, zoom/scroll/pan on an unbounded drawing area, toolbar mode switching + tooltips + `Esc`/right-click cancel, status bar diagnostics, configurable snap grid (`Ansicht > Raster`, default 2.5 mm) with visible grid as dots or lines, gate preview under the cursor while placing, placing/dragging/deleting all gate types from the firmware (`DIn`, `DOut`, `VIn`, `VOut`, `And`, `Or`, `Nand`, `Nor`, `Xor`, `Not`, `RSFlipFlop`, `TFlipFlop`, 7 `Delay*` via one `DelayGateControl`, `Mds` with 3 outputs), delay time settings dialog (double-click in every mode except `Remove`), ID reuse on deletion, full page-wide net wiring (pin-to-pin, pin-to-wire branching with solder dots, undriven input-to-input sub-nets, merging sub-nets, splitting/disconnecting single wire segments, BFS feedback cycle warnings), overlap-avoiding orthogonal auto-routing, click drawing of wires (KiCad/Eagle style), wires breaking in the middle and keeping distance to foreign pins, arcs at unconnected wire crossings, dragging wire legs with sliding junctions, splitting straight legs into separately draggable ones, `SmaHo-C Debugger` TCP client + CRC8.
-- **Project files**: new/open/save/save as (`.smaho`, JSON), prompt for unsaved changes, list of the last 10 projects (`Datei > Zuletzt geöffnet`), automated round-trip tests.
-- **Automatic backups**: every 5 minutes (adjustable) next to the project file, ten files, opened through `Projekt öffnen...`; offered after a crash.
-- **Cross-page signals**: signal flags with dialog, multi-page rename, jump to the counterpart, warnings for targets without source, feedback detection across pages.
-- **Pages**: renamed by double-clicking the tab (see docs/architecture.md, "Page Names"); names are not unique and never an identifier. Deleted via the context menu of the tab, unless signals connect them with other pages (see "Deleting Pages" there). Reordered by dragging the tab or via its context menu (see "Reordering Pages" there).
-- **I/O names**: port number and name (max. 32 bytes UTF-8) of all physical and virtual I/Os via dialog, swapping occupied ports across pages, overview table of all ports (`Bearbeiten > Namen der Ein-/Ausgänge...`), port labels `I`/`Q`/`VI`/`VQ` as in LOGO!, shortened name on the gate, full name in the tooltip.
-- **Multi-selection**: click, `Shift`/`Ctrl` click, selection rectangle, `Ctrl+A`; move and delete (`Del`) as one step, inner wires move along unchanged.
-- **Gate symbols**: drawn in XAML with one common line thickness (`Views/Symbols/`, see docs/architecture.md, "Gate Symbols"); long I/O names shrink before they are cut.
-- **Gate palette**: tree of all gate types with symbols next to the toolbar, placing by click, keyboard or drag, resizable and hideable (`Ansicht > Gatter-Leiste`), state kept in the application settings.
-- **Texts and frames**: labels in four sizes and colored frames with title for grouping; selecting, moving, deleting and copying together with gates, resizing frames with handles.
-- **Copy/Paste**: `Ctrl+C`/`X`/`V` within a page, between pages and between running IDE windows, with new IDs, free ports and unique signal names.
-- **Undo/Redo**: all schematic changes including page creation, renaming, deletion and order, up to 100 steps, in memory only; `Esc` during a drag restores the state before it.
-- **Settings dialog**: `Werkzeuge > Einstellungen...` for the program (grid display, defaults for new projects) and the open project.
-- **Printing and PDF export**: common dialog with preview, page selection, A4 to A1, fit or fixed scale with splitting over several sheets, title block; vector PDF with searchable text via "Microsoft Print to PDF".
-- **Help menu**: user guide (`Views/Dialogs/HelpWindow.xaml`, keep it up to date when tools, mouse actions or shortcuts change) and `Über...`.
-- **Schematic check**: `Werkzeuge > Schaltplan prüfen` (`F7`) with message list, jump to the gates and usage of the controller resources.
-- **Where work stopped**: project model, persistence and Undo/Redo are in place, the models are split off into `SmaHo-C.Core` (compiler step A), and `NetlistCompiler` checks a `ProjectDocument` and turns it into a netlist (step B, see docs/architecture.md, "Netlist and Validation"). `EepromCompiler` builds the complete EEPROM image from it (step C, see "EEPROM Image" there). The IDE runs it via `F7` and shows messages and usage (step D). Step E (`SmaHo-C.Protocol` and upload) is on hold until there is a test controller (roadmap §3). Limits, EEPROM layout and names of virtual I/Os match firmware 2.2 (step D2). Next: the open TODOs in roadmap §2.
-- **Rule**: everything that belongs to a schematic must be part of `ProjectDocument`. When adding a property, extend export, import and the tests, and raise `CurrentFormatVersion`. Every finished user change must raise `EditorPage.ChangeCompleted`, otherwise it has no undo step. Changes that reach other pages must be covered by `SchematicEditor.RecordPageChange` (so far: pages with signal flags or I/O gates); project-wide data belongs into `ProjectSnapshot` (so far: I/O names).
-- **Unimplemented**: the disabled menu entries for controller and debugging, MCU upload/download integration, auto-layout.
+**Step-by-step lists** for a new gate type, tool, setting, project file property or element: [docs/how-to.md](docs/how-to.md).
 
-## 5. Known Notes / Caveats
-- **Wording**: a tab is called **"Zeichnung"** in everything the user sees (UI, messages, printout, README), never "Seite"; a printed sheet of paper is a "Blatt". In code, comments and `docs/` it stays `Page` / "Seite" / "page".
-- Gate semantics, pin layout, EEPROM structs and the packet protocol are specified in the sibling firmware repo: `../SmahoC-Firmware/docs/logikprozessor.md`, `eeprom-speicherlayout.md` and `uart-protokoll.md`. Target is firmware >= 2.2; **images do not fit firmware <= 2.1**, whose smaller limits lead to other EEPROM addresses and gate IDs. `StandardGateModel.FirmwareTypeCode` / `DelayGateModel.FirmwareTypeCode` hold the EEPROM type codes; delay times are in 100 ms, max `DelayGateModel.MaxTime` = 54000.
-- List gates (fan-out, `GATE_COUNT_LIST = 45`) are not user-visible; `EepromCompiler` creates them from sources with > 1 sink.
-- `MultiPolylineConnector.MaxOutputUsage = 15` inputs per net is an IDE limit, not a firmware one: a list holds 16 targets and lists can be chained.
-- `GateConnectionModel` is not suitable for the compiler, which uses `Compiler/Netlist.cs` instead: `FromGateId`/`ToGateId` are only unique within one ID pool (`I0`, `B0`, `D0` all have ID 0) and it carries no `GateType`; `FromIndex`/`ToIndex` are global anchor indices, so an output index is offset by the gate's input count. Signal flags appear in it with ID -1.
+## 4. Rules
+- **Project content**: everything that belongs to a schematic must be part of `ProjectDocument`. New property: export, import, tests, and a higher `CurrentFormatVersion`.
+- **Undo**: every finished user change must raise `EditorPage.ChangeCompleted`, otherwise it has no undo step and is missing in backups. Changes that reach other pages must be covered by `SchematicEditor.RecordPageChange` (so far: pages with signal flags or I/O gates); project-wide data belongs into `ProjectSnapshot` (so far: I/O names).
+- **After undo, load and cancelled drags** pages are built anew: never keep references to `EditorPage`, gates or nets. Refer to a page by `EditorPage.Id`, never by its title.
+- **Printing** draws a hidden copy of the project on another thread: static brushes, pens and geometries of page controls must be frozen.
+- **Routes**: pass `NetSegment.Splits` to every `OrthogonalRouter.Simplify` call on an existing route.
+- **Gate properties** are edited in the shared `GateSettingsDialog`, no separate dialogs or inline editing.
+- **Tests never touch the user's data**: user profile and printers are connected only in `App.OnStartup`, keep it that way. The clipboard is connected by default, so tests must replace `SchematicEditor.Clipboard` (`FakeClipboard`). Use `FakePrintOutput` and temporary folders.
+- **Wording**: user-facing texts are German. A tab is called **"Zeichnung"** there (UI, messages, printout, README), never "Seite"; a printed sheet is a "Blatt". In code, comments and `docs/` it stays `Page` / "Seite" / "page".
+- **Help**: changed tools, mouse actions or shortcuts must be updated in `Views/Dialogs/HelpWindow.xaml`.
 
-## 6. Deep-Dive Docs (Load on Demand)
-- [docs/architecture.md](docs/architecture.md) — Detailed class map, anchor indexing, WPF bindings, and `SmaHo-C Debugger` MCU TCP/EEPROM protocol.
-- [docs/routing-and-nets.md](docs/routing-and-nets.md) — Net graph, router, wiring interaction, wire dragging, feedback detection, and open routing extensions.
-- [docs/roadmap-and-specs.md](docs/roadmap-and-specs.md) — Gate types, MCU resource limits, project persistence, EEPROM compiler/upload plan, and auto-layout.
+## 5. Pitfalls
+- `GateConnectionModel` is not suitable for the compiler, which uses `Compiler/Netlist.cs`: gate IDs are only unique within one pool (`I0`, `B0`, `D0` all have ID 0), it carries no `GateType`, `FromIndex`/`ToIndex` are global anchor indices (an output index is offset by the gate's input count), and signal flags appear with ID -1.
+- Pin order = anchor order = firmware pin order (inputs, then outputs) and part of the file format. Never reorder the anchors of an existing gate.
+- `MultiPolylineConnector.MaxOutputUsage = 15` inputs per net is an IDE limit, not a firmware one. List gates (fan-out) are created by `EepromCompiler` and invisible to the user.
+- Images do not fit firmware <= 2.1, whose smaller limits lead to other addresses and gate IDs.
+
+## 6. Build and Test
+```powershell
+dotnet build "SmaHo-C IDE.sln" --artifacts-path <temporary folder>
+dotnet test "SmaHo-C IDE.Tests" --no-build --artifacts-path <same folder> --filter "FullyQualifiedName~SelectionTests"
+```
+- Always build into a temporary folder: the IDE is often running and locks its normal output folder.
+- While working, run the test classes from §3; run both test projects completely before finishing. The IDE tests need no visible window. Tests that render images can fail in a locked or disconnected remote desktop session: repeat them before changing code.
+
+## 7. Keeping These Docs Useful
+- `AGENTS.md` is loaded in every session: a new feature gets at most one row in §3 (and a rule in §4 if others can break it). No feature lists, no status reports, no change history.
+- Details go into the matching section in `docs/`: what the code does not show, such as reasons, rules and pitfalls. A new topic gets its own `## ` section.
+- When a roadmap item is done, delete it there. Keep only decisions and rejected alternatives, in one line.
+
+| File in `docs/` | Content |
+|---|---|
+| [editor.md](docs/editor.md) | Main window, editor and page logic, viewport, grid, palette, page tabs |
+| [editing.md](docs/editing.md) | Selection, copy/paste, texts and frames |
+| [gates.md](docs/gates.md) | Gate classes, symbols, pin table, ID pools, properties dialogs, signals, I/O ports |
+| [routing-and-nets.md](docs/routing-and-nets.md) | Nets, router, drawing and dragging wires, splits, arcs, feedback |
+| [project-and-settings.md](docs/project-and-settings.md) | Project file, undo, settings, recent projects, backups |
+| [compiler.md](docs/compiler.md) | Netlist, validation, EEPROM image, schematic check |
+| [printing.md](docs/printing.md) | Sheets, printer, PDF |
+| [debugger-protocol.md](docs/debugger-protocol.md) | Packets and commands of the controller |
+| [how-to.md](docs/how-to.md) | Step-by-step lists for typical extensions |
+| [roadmap-and-specs.md](docs/roadmap-and-specs.md) | Open work, decisions, controller limits and EEPROM format, ideas |

@@ -1,0 +1,64 @@
+# How to Extend
+
+Step-by-step lists of all places that belong to a typical extension. Paths are relative to `SmaHo-C IDE/`, except `Models/` and `Compiler/`, which lie in `SmaHo-C.Core/`.
+
+## New Gate Type
+The behaviour, pins and type code come from the firmware (`../SmahoC-Firmware/docs/logikprozessor.md`, `eeprom-speicherlayout.md`), never from the IDE.
+1. `Models/GateType.cs`: enum value. Raise `ProjectDocument.CurrentFormatVersion`, because older versions cannot read it.
+2. Model: `StandardGateModel` or `DelayGateModel` (`FirmwareTypeCode`, `IsStandardType` / `IsDelayType`) or a class of its own. If it stores a state: `LogicGateBaseModel.IsSequentialType`.
+3. `Models/GatePinLayout.cs`: pin names in firmware order. `Models/GatePool.cs`: which ID pool.
+4. Only with a pool or EEPROM structure of its own: `Compiler/EepromLayout.cs`, `EepromCompiler.cs`, `ResourceUsage.cs`, and the resource name in `ViewModels/SchematicCheckViewModel.cs`.
+5. `Helper/GateFactory.cs`: view model **and** control (two `switch` blocks).
+6. Control in `Views/Controls/`: 80x103, pins on multiples of 20 units, anchors in the order of the pin table.
+7. `Views/Symbols/GateSymbols.xaml`: symbol with `LinePen` / `DashedPen`, key = enum value.
+8. `Helper/GateTypeInfo.cs` (display name, tooltip) and `Helper/GatePalette.cs` (group).
+9. Parameters: see "New Property of a Gate".
+10. Tests: `GatePinLayoutTests`, `GateSymbolTests` and `GatePaletteTests` find missing entries; add the EEPROM bytes to `EepromCompilerTests` as plain numbers from the firmware docs.
+
+See [gates.md](gates.md), "Gates".
+
+## New Property of a Gate
+1. Model property, `WriteSettings` / `ReadSettings`, field in `GateDocument` (see "New Property in the Project File").
+2. Settings view model (`Validate()` + `Apply()`) in `ViewModels/Settings/`, view in `Views/Dialogs/`, `DataTemplate` in `GateSettingsDialog.xaml`.
+3. Override `HasSettings` and `CreateSettingsViewModel()` in the gate's view model.
+4. If the controller needs it: `EepromCompiler`.
+
+See [gates.md](gates.md), "Gate Settings Dialogs".
+
+## New Property in the Project File
+1. Property in `Models/Project/ProjectDocument.cs` with a default that fits older files. Raise `CurrentFormatVersion` and add the version to the comment there and to the list in [project-and-settings.md](project-and-settings.md), "Project Model".
+2. Export and import: content of a page in `EditorPage` (`Describe`, `Export`, loading), project-wide data in `SchematicEditor` (`ExportProject`, `LoadProject`). Reject invalid values with `InvalidDataException`.
+3. Undo: page content is included automatically if the change raises `ChangeCompleted`; project-wide data needs a place in `ProjectSnapshot`.
+4. Copy/paste uses the same `PageDocument`: check `ProjectSerializer.DeserializeFragment` and `Application/PastePlan.cs`.
+5. Tests: `ProjectFileTests` (round trip, older version, invalid value), `UndoRedoTests`, `CopyPasteTests`.
+
+## New Tool (`EditMode`)
+1. `Services/EditMode.cs`, button in `MainWindow.xaml`, drawn icon in `Views/Controls/Icons/`.
+2. Status bar text in `SchematicEditor` (search for `EditMode.SplitWire =>`).
+3. `Application/EditorPage.cs`: mouse down, hover, right click, and hiding the preview when the tool ends. Search for `EditMode.SplitWire` to find all places.
+4. Behaviour of gates under the mouse: `Views/Controls/LogicGateBaseControl.cs`.
+5. `Esc` cancels a running action first and ends the tool only then. One undo step per action.
+6. Help (`Views/Dialogs/HelpWindow.xaml`) and tooltip.
+
+See [editor.md](editor.md), "Application Layer".
+
+## New Menu Entry or Shortcut
+1. `MainWindow.xaml` (`Click`, `InputGestureText`) and `MainWindow.HandleShortcut`. A focused text field must keep its keys.
+2. Dialogs and prompts through the replaceable calls of `MainWindow` (`Ask`, `Confirm`, `ShowError`...), otherwise tests block.
+3. Help: a test compares `HelpWindow.xaml` with the shortcuts in the menu.
+
+## New Application or Project Setting
+See [project-and-settings.md](project-and-settings.md), "Application and Project Settings", last item.
+
+## New Element for Documentation (like Texts and Frames)
+1. Document class and rules in `Models/Project/` (`AnnotationDocuments.cs`, `AnnotationRules.cs`), list in `PageDocument`, see "New Property in the Project File".
+2. Control derived from `Views/Controls/AnnotationControl.cs`; it then takes part in selecting and moving through `IPageElement`.
+3. `Application/EditorPage.cs` / `EditorPage.Annotations.cs`: describe page and selection, load, delete, placing. `SchematicEditor` calculates the position when pasting and shifts every kind of element there.
+4. Name and count in messages: `Application/PageElementText.cs`. Palette: `Helper/GatePalette.cs`, `Helper/AnnotationTypeInfo.cs`.
+5. Colors in `Views/AnnotationBrushes.cs`, frozen because of printing.
+6. Test that the EEPROM image stays the same.
+
+See [editing.md](editing.md), "Texts and Frames".
+
+## New Compiler Message
+See [compiler.md](compiler.md), "Netlist and Validation", last item.

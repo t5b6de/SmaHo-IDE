@@ -109,7 +109,11 @@ dotnet test "SmaHo-C IDE.sln"
 
 Für eine kompakte Einarbeitung von Sprachmodellen liegen strukturierte Projektzusammenfassungen im Repository:
 
-- [AGENTS.md](AGENTS.md) – Schlanker Einstiegspunkt mit Architektur, Status und bekannten Stolperstellen.
-- [docs/architecture.md](docs/architecture.md) – Klassenübersicht, Projektmodell, Undo/Redo, Anchor-System und `SmaHo-C Debugger`-Protokoll.
-- [docs/routing-and-nets.md](docs/routing-and-nets.md) – Netz-Graph, Leitungsführung, Verdrahtungsbedienung und Rückkopplungserkennung.
-- [docs/roadmap-and-specs.md](docs/roadmap-and-specs.md) – Gattertypen, geplante Funktionen, EEPROM-Format/Compiler und Auto-Layout.
+- [AGENTS.md](AGENTS.md) – Einstiegspunkt: Wegweiser von der Aufgabe zu Code, Doku und Tests, feste Regeln und Stolperstellen.
+- [docs/how-to.md](docs/how-to.md) – Schrittlisten für typische Erweiterungen, z. B. ein neuer Gattertyp.
+- [docs/editor.md](docs/editor.md), [docs/editing.md](docs/editing.md) – Hauptfenster, Zeichenfläche, Auswahl, Kopieren, Texte und Rahmen.
+- [docs/gates.md](docs/gates.md) – Gatter, Symbole, Einstellungen, Signale und Ein-/Ausgänge.
+- [docs/routing-and-nets.md](docs/routing-and-nets.md) – Netze, Leitungsführung und Rückkopplungserkennung.
+- [docs/project-and-settings.md](docs/project-and-settings.md) – Projektdatei, Undo/Redo, Einstellungen und Sicherungen.
+- [docs/compiler.md](docs/compiler.md), [docs/printing.md](docs/printing.md), [docs/debugger-protocol.md](docs/debugger-protocol.md) – Compiler, Drucken und Controller-Protokoll.
+- [docs/roadmap-and-specs.md](docs/roadmap-and-specs.md) – Offene Punkte, Entscheidungen, EEPROM-Format und spätere Ideen.
