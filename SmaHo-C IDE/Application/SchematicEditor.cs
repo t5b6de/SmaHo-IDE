@@ -6,6 +6,7 @@ using SmaHo_C_IDE.Models.Routing;
 using SmaHo_C_IDE.Printing;
 using SmaHo_C_IDE.Services;
 using SmaHo_C_IDE.ViewModels;
+using SmaHo_C_IDE.Views.Coloring;
 using SmaHo_C_IDE.Views.Controls;
 using System.ComponentModel;
 using System.IO;
@@ -24,6 +25,7 @@ namespace SmaHo_C_IDE.Application
         private List<LogicGateBaseModel> _logicGates = [];
         private readonly List<GateConnectionModel> _gateConnections;
         private readonly TabControl _tabControl;
+        private readonly GateColorOverrides _gateColors;
 
         private readonly TabItem _addPageTab = new() { Header = "+" };
 
@@ -180,6 +182,7 @@ namespace SmaHo_C_IDE.Application
         public void ApplyAppSettings(AppSettings settings)
         {
             AppSettings = settings;
+            _gateColors.Apply(settings.GateColors);
             UpdateVisibleGrid();
         }
 
@@ -206,6 +209,8 @@ namespace SmaHo_C_IDE.Application
             _gateConnections = [];
 
             _tabControl = tabControl;
+            _gateColors = new GateColorOverrides(tabControl);
+            _gateColors.Apply(AppSettings.GateColors);
             _currentMode = EditMode.Select;
 
             _tabControl.SelectionChanged += PageTabSelectChanged;

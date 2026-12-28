@@ -1,4 +1,5 @@
 using SmaHo_C_IDE.Models.Project;
+using SmaHo_C_IDE.Services;
 using System.Runtime.CompilerServices;
 using System.Windows;
 
@@ -84,6 +85,35 @@ namespace SmaHo_C_IDE.Views.Coloring
 
         /// <summary>Körper der virtuellen Ein-/Ausgänge.</summary>
         public static ResourceKey GateBodyVirtualIo { get; } = CreateKey();
+
+        // ---- Farbliste für Gatterkörper (Einstellungen) ----
+
+        /// <summary>Gelb.</summary>
+        public static ResourceKey GateColorYellow { get; } = CreateKey();
+
+        /// <summary>Orange.</summary>
+        public static ResourceKey GateColorOrange { get; } = CreateKey();
+
+        /// <summary>Rot.</summary>
+        public static ResourceKey GateColorRed { get; } = CreateKey();
+
+        /// <summary>Rosa.</summary>
+        public static ResourceKey GateColorPink { get; } = CreateKey();
+
+        /// <summary>Lila.</summary>
+        public static ResourceKey GateColorPurple { get; } = CreateKey();
+
+        /// <summary>Blau.</summary>
+        public static ResourceKey GateColorBlue { get; } = CreateKey();
+
+        /// <summary>Türkis.</summary>
+        public static ResourceKey GateColorTurquoise { get; } = CreateKey();
+
+        /// <summary>Grün.</summary>
+        public static ResourceKey GateColorGreen { get; } = CreateKey();
+
+        /// <summary>Grau.</summary>
+        public static ResourceKey GateColorGray { get; } = CreateKey();
 
         // ---- Signal-Flaggen ----
 
@@ -266,6 +296,21 @@ namespace SmaHo_C_IDE.Views.Coloring
             FrameColor.Yellow => (FrameYellowOutline, FrameYellowFill, FrameYellowTitle),
             FrameColor.Red => (FrameRedOutline, FrameRedFill, FrameRedTitle),
             _ => (FrameGrayOutline, FrameGrayFill, FrameGrayTitle)
+        };
+
+        /// <summary>Körperfarbe eines Eintrags der Farbliste.</summary>
+        public static ResourceKey GetGate(GateColor color) => color switch
+        {
+            GateColor.Yellow => GateColorYellow,
+            GateColor.Orange => GateColorOrange,
+            GateColor.Red => GateColorRed,
+            GateColor.Pink => GateColorPink,
+            GateColor.Purple => GateColorPurple,
+            GateColor.Blue => GateColorBlue,
+            GateColor.Turquoise => GateColorTurquoise,
+            GateColor.Green => GateColorGreen,
+            GateColor.Gray => GateColorGray,
+            _ => throw new ArgumentOutOfRangeException(nameof(color), color, null)
         };
 
         private static ResourceKey CreateKey([CallerMemberName] string name = "") => new ComponentResourceKey(typeof(SchemeColors), name);

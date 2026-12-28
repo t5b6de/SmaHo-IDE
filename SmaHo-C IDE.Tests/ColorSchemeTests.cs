@@ -4,6 +4,8 @@ using SmaHo_C_IDE.Helper;
 using SmaHo_C_IDE.Models;
 using SmaHo_C_IDE.Models.Project;
 using SmaHo_C_IDE.Printing;
+using SmaHo_C_IDE.Services;
+using SmaHo_C_IDE.ViewModels.Settings;
 using SmaHo_C_IDE.Views.Coloring;
 using SmaHo_C_IDE.Views.Controls;
 using System.IO;
@@ -228,6 +230,83 @@ namespace SmaHo_C_IDE.Tests
                 foreach (var key in barKeys)
                     Assert.Contains(((SolidColorBrush)expected[key]).Color, colors, key.ToString()!);
             }
+        }
+
+        /// <summary>Körperfarben der Gatter auf der Zeichenfläche in der Reihenfolge der Einstellungen.</summary>
+        private static Color[] GetGateBodies(SchematicEditor editor)
+        {
+            Pump(editor.CurrentPage.Viewport);
+            return new[] { SchemeColors.GateBodyStandard, SchemeColors.GateBodyDelay, SchemeColors.GateBodyMds, SchemeColors.GateBodyVirtualIo }
+                .Select(k => ((SolidColorBrush)editor.CurrentPage.Viewport.FindResource(k)).Color).ToArray();
+        }
+
+        private static Color[] GetListColors(params GateColor[] colors)
+        {
+            var light = LoadScheme("LightScheme");
+            return colors.Select(c => ((SolidColorBrush)light[SchemeColors.GetGate(c)]).Color).ToArray();
+        }
+
+        [TestMethod]
+        public void Farbliste_ist_vollstaendig_und_enthaelt_die_Standardfarben()
+        {
+            CollectionAssert.AreEqual(Enum.GetValues<GateColor>(), GateColorChoice.Options.Select(o => o.Color).ToArray());
+            Assert.HasCount(GateColorChoice.Options.Count, GetListColors(Enum.GetValues<GateColor>()).Distinct().ToList());
+
+            // Ohne Auswahl gelten die Farben des Schemas; sie müssen aussehen wie der angezeigte Eintrag der Liste
+            var standard = new GateColorSettings();
+            var editor = new SchematicEditor(new TabControl());
+            CollectionAssert.AreEqual(
+                GetListColors(standard.Standard, standard.Delay, standard.Mds, standard.VirtualIo), GetGateBodies(editor));
+        }
+
+        [TestMethod]
+        public void Gatterfarben_gelten_sofort_nach_Undo_und_lassen_sich_zuruecksetzen()
+        {
+            var chosen = new GateColorSettings { Standard = GateColor.Turquoise, Delay = GateColor.Red, Mds = GateColor.Orange, VirtualIo = GateColor.Gray };
+            var expected = GetListColors(chosen.Standard, chosen.Delay, chosen.Mds, chosen.VirtualIo);
+            var standard = GetListColors(GateColor.Yellow, GateColor.Blue, GateColor.Green, GateColor.Purple);
+            var tabs = new TabControl();
+            var editor = new SchematicEditor(tabs);
+            editor.LoadProject(CreateSample());
+            using var window = new HwndSource(new HwndSourceParameters("Test", 1200, 1200) { WindowStyle = 0 }) { RootVisual = tabs };
+            AssertShown(standard, expected);
+
+            editor.ApplyAppSettings(new AppSettings { GateColors = chosen });
+            AssertShown(expected, standard);
+
+            editor.SelectAll();
+            editor.DeleteSelection();
+            editor.Undo();
+            AssertShown(expected, standard);
+
+            editor.ApplyAppSettings(new AppSettings { GateColors = chosen with { Delay = GateColor.Blue } });
+            CollectionAssert.AreEqual(new[] { expected[0], standard[1], expected[2], expected[3] }, GetGateBodies(editor));
+
+            editor.ApplyAppSettings(new AppSettings());
+            AssertShown(standard, expected);
+
+            void AssertShown(Color[] shown, Color[] hidden)
+            {
+                Pump(tabs);
+                var colors = GetVisualColors(editor.CurrentPage.Viewport.Canvas).ToHashSet();
+                Assert.IsTrue(shown.All(colors.Contains));
+                Assert.IsFalse(hidden.Any(colors.Contains));
+            }
+        }
+
+        [TestMethod]
+        public void Gatterfarben_gelten_ab_dem_Start_aber_nicht_im_Druck()
+        {
+            var editor = new SchematicEditor(new TabControl(), new AppSettings { GateColors = new GateColorSettings { Standard = GateColor.Turquoise } });
+            editor.LoadProject(CreateSample());
+            var turquoise = GetListColors(GateColor.Turquoise)[0];
+            Assert.AreEqual(turquoise, GetGateBodies(editor)[0]);
+
+            var source = editor.CreatePrintSource()!;
+            var printed = StaTask.Run(() => PageRenderer.Render(source)).GetAwaiter().GetResult()
+                .SelectMany(p => p.Elements).SelectMany(e => GetColors(e.Drawing)).ToHashSet();
+            Assert.DoesNotContain(turquoise, printed);
+            Assert.Contains(GetListColors(GateColor.Yellow)[0], printed);
         }
 
         [TestMethod]

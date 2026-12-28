@@ -59,6 +59,34 @@ namespace SmaHo_C_IDE.Services
         internal bool IsValid => FixedScaleDenominator is not { } denominator || SheetLayout.ScaleDenominators.Contains(denominator);
     }
 
+    /// <summary>
+    /// Farbliste für Gatterkörper. Jede Farbe ist ein Farbton; seine Helligkeit legt das Farbschema fest.
+    /// Die Namen stehen in der Einstellungsdatei, daher nicht umbenennen.
+    /// </summary>
+    public enum GateColor
+    {
+        Yellow,
+        Orange,
+        Red,
+        Pink,
+        Purple,
+        Blue,
+        Turquoise,
+        Green,
+        Gray
+    }
+
+    /// <summary>Farben der Gatter auf dem Bildschirm. Druck und PDF behalten die Standardfarben.</summary>
+    public sealed record GateColorSettings
+    {
+        /// <summary>Grundfunktionen, Flipflops und physische Ein-/Ausgänge.</summary>
+        public GateColor Standard { get; init; } = GateColor.Yellow;
+
+        public GateColor Delay { get; init; } = GateColor.Blue;
+        public GateColor Mds { get; init; } = GateColor.Green;
+        public GateColor VirtualIo { get; init; } = GateColor.Purple;
+    }
+
     /// <summary>Automatische Sicherung des offenen Projekts.</summary>
     public sealed record BackupSettings
     {
@@ -78,6 +106,8 @@ namespace SmaHo_C_IDE.Services
     public sealed record AppSettings
     {
         public GridDisplaySettings GridDisplay { get; init; } = new();
+
+        public GateColorSettings GateColors { get; init; } = new();
 
         public GatePaletteSettings GatePalette { get; init; } = new();
 

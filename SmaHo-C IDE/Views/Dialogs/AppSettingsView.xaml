@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:coloring="clr-namespace:SmaHo_C_IDE.Views.Coloring"
              xmlns:settings="clr-namespace:SmaHo_C_IDE.ViewModels.Settings"
              xmlns:dialogs="clr-namespace:SmaHo_C_IDE.Views.Dialogs"
              xmlns:helper="clr-namespace:SmaHo_C_IDE.Helper"
@@ -25,6 +26,38 @@
                     <RadioButton x:Name="LinesButton" Content="_Linien"
                                  IsChecked="{Binding GridStyle, Converter={StaticResource EnumToBoolConverter}, ConverterParameter={x:Static services:GridDisplayStyle.Lines}}" />
                 </StackPanel>
+            </StackPanel>
+        </GroupBox>
+
+        <GroupBox Header="Gatterfarben" Padding="8" Margin="0,8,0,0">
+            <StackPanel>
+                <ItemsControl x:Name="GateColorList" ItemsSource="{Binding GateColors}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type settings:GateColorChoice}">
+                            <DockPanel Margin="0,0,0,6">
+                                <ComboBox DockPanel.Dock="Right" Width="110" ItemsSource="{x:Static settings:GateColorChoice.Options}"
+                                          SelectedValuePath="Color" SelectedValue="{Binding Color}" TextSearch.TextPath="Name"
+                                          AutomationProperties.Name="{Binding Group}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type settings:GateColorOption}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <coloring:GateColorSwatch Width="22" Height="14" Color="{Binding Color}" BorderThickness="1" Margin="0,0,8,0" />
+                                                <TextBlock Text="{Binding Name}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <TextBlock Text="{Binding Group}" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <DockPanel>
+                    <Button x:Name="ResetGateColorsButton" DockPanel.Dock="Right" Content="S_tandardfarben" Width="110"
+                            Click="ResetGateColorsButton_Click" />
+                    <TextBlock Text="Druck und PDF verwenden immer die Standardfarben." FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center"
+                               Foreground="{DynamicResource {x:Static coloring:SchemeColors.SecondaryText}}" Margin="0,0,8,0" />
+                </DockPanel>
             </StackPanel>
         </GroupBox>
 

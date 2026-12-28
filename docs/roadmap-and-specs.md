@@ -27,7 +27,7 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 ### Ideas, Not Decided
 - **Line elements (idea, not decided whether to implement)**: lines for drawing, for documentation only and without any technical meaning, like texts and frames (ignored by nets, router and compiler). Same choice of colors as for frames (`FrameColor`, `SchemeColors.GetFrame`).
 - **Stable gate keys in project files (idea)**: `key` is renumbered on every export, so deleting a gate changes all following references and inflates Git diffs.
-- **Own colors for printing**, chosen in the settings (would build on "User-defined colors", §5).
+- **Own colors for printing**, chosen in the settings (could use the same list as the gate colors, [editor.md](editor.md), "Colors"; until then the printout keeps the default colors).
 
 ### Decisions and Rejected Alternatives
 How the finished features work is described in the files listed in `AGENTS.md` §7.
@@ -100,8 +100,9 @@ Split only where code has a second user or must stay free of WPF:
 ## 5. Later Ideas (Not Scheduled)
 Collected so they do not get lost; no design decisions made yet.
 - **Dark mode**: optionally following the system setting. The colors are already in one place and can be exchanged at run time ([editor.md](editor.md), "Colors"). Still open: the dark scheme and the switch. Printing and PDF export always stay light (see [printing.md](printing.md)).
+  - Dark values of the gate color list, already chosen (same hue as the light entry, less lightness and saturation, equal contrast of about 7.5:1 to text `#E8E8E8`): Yellow `#534725`, Orange `#61412C`, Red `#733634`, Pink `#713357`, Purple `#5D377B`, Blue `#2E4B66`, Turquoise `#254E53`, Green `#344F24`, Gray `#484848`, signal flags `#245042`.
+  - Decided: near-equal tones in `LightScheme.xaml` stay separate keys, do not merge them.
   - Standard controls (menus, dialogs, tables, scroll bars) and all texts without an explicit color also need a dark look, they use the Windows default colors. Since .NET 9 WPF has a Fluent theme for this (`ThemeMode`), still marked as experimental (`WPF0001`) and with a changed look in light mode too; the alternative is own styles. Not decided.
-- **User-defined colors**: let the user adjust the color scheme in the settings dialog. Builds on the same central color resources as dark mode.
 - **Language setting / internationalization**: UI texts from language files (JSON is an option). Texts are currently hard-coded in German in XAML and C#, including status and error messages.
 - **Full user documentation**: complete help for users with examples, screenshots and explanations of all functions and gate types. It replaces the short help behind `Hilfe > Dokumentation öffnen`, which is only temporary. Best written once the user interface has settled, otherwise the screenshots become outdated; the short help stays until then.
   - **Decided (2026-12-28)**: HTML files, shipped with the program and usable offline, shown in a window of the IDE without an external browser.

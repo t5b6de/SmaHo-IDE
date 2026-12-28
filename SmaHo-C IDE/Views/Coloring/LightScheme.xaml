@@ -36,6 +36,20 @@
     <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.GateBodyMds}" Color="#E2F2D8" />
     <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.GateBodyVirtualIo}" Color="#EDE0F7" />
 
+    <!--
+        Farbliste für Gatterkörper. Ein dunkles Schema nimmt denselben Farbton (Winkel im Farbkreis) mit weniger Helligkeit und Sättigung.
+        Der Standard einer Gattergruppe muss dieselbe Farbe haben wie ihr GateBody oben.
+    -->
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.GateColorYellow}" Color="#FFE6A0" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.GateColorOrange}" Color="#FAD9C3" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.GateColorRed}" Color="#FCD7D6" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.GateColorPink}" Color="#FCD5EB" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.GateColorPurple}" Color="#EDE0F7" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.GateColorBlue}" Color="#D8ECFF" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.GateColorTurquoise}" Color="#BDE9EE" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.GateColorGreen}" Color="#E2F2D8" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.GateColorGray}" Color="#E4E4E4" />
+
     <!-- Signal-Flaggen -->
     <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.SignalFlagBody}" Color="#DDF3EC" />
     <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.SignalFlagWarningBody}" Color="#FFE8CC" />

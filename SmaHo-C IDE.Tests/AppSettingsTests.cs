@@ -7,6 +7,7 @@ using SmaHo_C_IDE.Views.Dialogs;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace SmaHo_C_IDE.Tests
 {
@@ -20,6 +21,7 @@ namespace SmaHo_C_IDE.Tests
         private static readonly AppSettings Custom = new()
         {
             GridDisplay = new GridDisplaySettings { IsVisible = false, Style = GridDisplayStyle.Lines },
+            GateColors = new GateColorSettings { Standard = GateColor.Pink, VirtualIo = GateColor.Gray },
             NewProject = new ProjectSettings { GridStepMillimeters = 5 }
         };
 
@@ -43,6 +45,10 @@ namespace SmaHo_C_IDE.Tests
             window.SettingsMenuItem.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
 
         private static SchematicEditor Editor(MainWindow window) => (SchematicEditor)window.DataContext;
+
+        private static IEnumerable<T> FindAll<T>(DependencyObject root) where T : DependencyObject =>
+            Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(root)).Select(i => VisualTreeHelper.GetChild(root, i))
+                .SelectMany(child => child is T match ? [match] : FindAll<T>(child));
 
         [TestMethod]
         public void Speichern_und_Laden_erhaelt_alle_Werte()
@@ -72,6 +78,8 @@ namespace SmaHo_C_IDE.Tests
         [DataRow("{ \"gridDisplay\": ")]
         [DataRow("{ \"gridDisplay\": null }")]
         [DataRow("{ \"newProject\": null }")]
+        [DataRow("{ \"gateColors\": null }")]
+        [DataRow("{ \"gateColors\": { \"delay\": \"Kariert\" } }")]
         [DataRow("{ \"gridDisplay\": { \"style\": \"Kreise\" } }")]
         [DataRow("{ \"gridDisplay\": { \"isVisible\": \"ja\" } }")]
         public void Defekte_Datei_ergibt_Standardwerte_und_bleibt_unveraendert(string content)
@@ -171,12 +179,14 @@ namespace SmaHo_C_IDE.Tests
                 Assert.AreEqual(2.5, dialog.Project.GridStepMillimeters);
                 dialog.Project.GridStepMillimeters = 1.25;
                 dialog.App.GridStyle = GridDisplayStyle.Lines;
+                dialog.App.StandardGateColor.Color = GateColor.Turquoise;
                 dialog.App.NewProject.GridStepMillimeters = 10;
                 return true;
             };
 
             ClickSettings(window);
 
+            Assert.AreEqual(new GateColorSettings { Standard = GateColor.Turquoise }, Store.Load(out _).GateColors);
             Assert.AreEqual(1.25, editor.GridStepMillimeters);
             Assert.IsTrue(editor.IsModified);
             Assert.IsFalse(editor.CanUndo);
@@ -258,8 +268,8 @@ namespace SmaHo_C_IDE.Tests
             var content = (FrameworkElement)dialog.Content;
             void Layout()
             {
-                content.Measure(new Size(440, 500));
-                content.Arrange(new Rect(0, 0, 440, 500));
+                content.Measure(new Size(440, 700));
+                content.Arrange(new Rect(0, 0, 440, 700));
                 content.UpdateLayout();
             }
 
@@ -268,6 +278,15 @@ namespace SmaHo_C_IDE.Tests
             Assert.IsTrue(dialog.AppView.LinesButton.IsChecked);
             dialog.AppView.GridVisibleBox.IsChecked = true;
             dialog.AppView.DotsButton.IsChecked = true;
+
+            var colorBoxes = FindAll<ComboBox>(dialog.AppView.GateColorList).ToList();
+            CollectionAssert.AreEqual(
+                new[] { GateColor.Pink, GateColor.Blue, GateColor.Green, GateColor.Gray }, colorBoxes.Select(b => (GateColor)b.SelectedValue).ToArray());
+            colorBoxes[2].SelectedValue = GateColor.Red;
+            Assert.AreEqual(Custom.GateColors with { Mds = GateColor.Red }, viewModel.App.ToSettings().GateColors);
+            dialog.AppView.ResetGateColorsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.AreEqual(GateColor.Green, colorBoxes[2].SelectedValue);
+            Assert.AreEqual(new GateColorSettings(), viewModel.App.ToSettings().GateColors);
 
             dialog.Areas.SelectedIndex = 1;
             Layout();

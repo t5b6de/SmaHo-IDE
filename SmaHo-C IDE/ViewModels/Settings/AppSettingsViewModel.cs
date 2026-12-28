@@ -4,6 +4,37 @@ namespace SmaHo_C_IDE.ViewModels.Settings
 {
     public sealed record BackupIntervalOption(int Minutes, string Text);
 
+    public sealed record GateColorOption(GateColor Color, string Name);
+
+    /// <summary>Farbauswahl für eine Gattergruppe.</summary>
+    public sealed class GateColorChoice(string group, GateColor color, GateColor standard) : SettingsViewModelBase
+    {
+        private GateColor _color = color;
+
+        public static IReadOnlyList<GateColorOption> Options { get; } =
+        [
+            new(GateColor.Yellow, "Gelb"),
+            new(GateColor.Orange, "Orange"),
+            new(GateColor.Red, "Rot"),
+            new(GateColor.Pink, "Rosa"),
+            new(GateColor.Purple, "Lila"),
+            new(GateColor.Blue, "Blau"),
+            new(GateColor.Turquoise, "Türkis"),
+            new(GateColor.Green, "Grün"),
+            new(GateColor.Gray, "Grau")
+        ];
+
+        public string Group => group;
+
+        public GateColor Color
+        {
+            get => _color;
+            set => SetField(ref _color, value);
+        }
+
+        public void Reset() => Color = standard;
+    }
+
     /// <summary>Bearbeitbare Kopie der Programmeinstellungen.</summary>
     public sealed class AppSettingsViewModel(AppSettings settings) : SettingsViewModelBase
     {
@@ -37,6 +68,23 @@ namespace SmaHo_C_IDE.ViewModels.Settings
             set => SetField(ref _backupIntervalMinutes, value);
         }
 
+        public GateColorChoice StandardGateColor { get; } =
+            new("Grundfunktionen, Flipflops, Ein-/Ausgänge", settings.GateColors.Standard, new GateColorSettings().Standard);
+        public GateColorChoice DelayGateColor { get; } =
+            new("Zeitfunktionen", settings.GateColors.Delay, new GateColorSettings().Delay);
+        public GateColorChoice MdsGateColor { get; } =
+            new("Modus-Schalter", settings.GateColors.Mds, new GateColorSettings().Mds);
+        public GateColorChoice VirtualIoGateColor { get; } =
+            new("Virtuelle Ein-/Ausgänge", settings.GateColors.VirtualIo, new GateColorSettings().VirtualIo);
+
+        public IReadOnlyList<GateColorChoice> GateColors => [StandardGateColor, DelayGateColor, MdsGateColor, VirtualIoGateColor];
+
+        public void ResetGateColors()
+        {
+            foreach (var choice in GateColors)
+                choice.Reset();
+        }
+
         /// <summary>Auswahl der Abstände; ein anderer gültiger Wert aus der Einstellungsdatei bleibt wählbar.</summary>
         public IReadOnlyList<BackupIntervalOption> BackupIntervals { get; } = new[] { 1, 2, 5, 10, 15, 30, 60 }
             .Append(settings.Backup.IntervalMinutes)
@@ -52,6 +100,13 @@ namespace SmaHo_C_IDE.ViewModels.Settings
         public AppSettings ToSettings() => settings with
         {
             GridDisplay = new GridDisplaySettings { IsVisible = IsGridVisible, Style = GridStyle },
+            GateColors = new GateColorSettings
+            {
+                Standard = StandardGateColor.Color,
+                Delay = DelayGateColor.Color,
+                Mds = MdsGateColor.Color,
+                VirtualIo = VirtualIoGateColor.Color
+            },
             Backup = new BackupSettings { IsEnabled = IsBackupEnabled, IntervalMinutes = BackupIntervalMinutes },
             NewProject = NewProject.ToSettings()
         };
