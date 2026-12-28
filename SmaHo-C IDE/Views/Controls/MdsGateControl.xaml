@@ -1,6 +1,7 @@
 ﻿<local:LogicGateBaseControl x:Class="SmaHo_C_IDE.Views.Controls.MdsGateControl"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:coloring="clr-namespace:SmaHo_C_IDE.Views.Coloring"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:local="clr-namespace:SmaHo_C_IDE.Views.Controls"
@@ -11,28 +12,28 @@
     <Canvas>
         <!-- Rechteck-Gatterkörper -->
         <Rectangle Width="60" Height="90"
-                   Fill="#FFE2F2D8"
-                   Stroke="Black" StrokeThickness="2"
+                   Fill="{DynamicResource {x:Static coloring:SchemeColors.GateBodyMds}}"
+                   Stroke="{DynamicResource {x:Static coloring:SchemeColors.GateOutline}}" StrokeThickness="2"
                    RadiusX="4" RadiusY="4"
                    Canvas.Left="10" Canvas.Top="5" />
 
         <!-- Eingänge: Pin 0 = In, Pin 1 = Modus +, Pin 2 = Modus − -->
-        <Line Name="In1" X1="0" Y1="20" X2="10" Y2="20" Stroke="Black" StrokeThickness="2"/>
-        <Line Name="In2" X1="0" Y1="60" X2="10" Y2="60" Stroke="Black" StrokeThickness="2"/>
-        <Line Name="In3" X1="0" Y1="80" X2="10" Y2="80" Stroke="Black" StrokeThickness="2"/>
+        <Line Name="In1" X1="0" Y1="20" X2="10" Y2="20" Stroke="{DynamicResource {x:Static coloring:SchemeColors.GateOutline}}" StrokeThickness="2"/>
+        <Line Name="In2" X1="0" Y1="60" X2="10" Y2="60" Stroke="{DynamicResource {x:Static coloring:SchemeColors.GateOutline}}" StrokeThickness="2"/>
+        <Line Name="In3" X1="0" Y1="80" X2="10" Y2="80" Stroke="{DynamicResource {x:Static coloring:SchemeColors.GateOutline}}" StrokeThickness="2"/>
 
         <!-- Ausgänge: 0 = Out, 1 = Off, 2 = On -->
-        <Line Name="Out1" X1="70" Y1="20" X2="80" Y2="20" Stroke="Black" StrokeThickness="2"/>
-        <Line Name="Out2" X1="70" Y1="60" X2="80" Y2="60" Stroke="Black" StrokeThickness="2"/>
-        <Line Name="Out3" X1="70" Y1="80" X2="80" Y2="80" Stroke="Black" StrokeThickness="2"/>
+        <Line Name="Out1" X1="70" Y1="20" X2="80" Y2="20" Stroke="{DynamicResource {x:Static coloring:SchemeColors.GateOutline}}" StrokeThickness="2"/>
+        <Line Name="Out2" X1="70" Y1="60" X2="80" Y2="60" Stroke="{DynamicResource {x:Static coloring:SchemeColors.GateOutline}}" StrokeThickness="2"/>
+        <Line Name="Out3" X1="70" Y1="80" X2="80" Y2="80" Stroke="{DynamicResource {x:Static coloring:SchemeColors.GateOutline}}" StrokeThickness="2"/>
 
         <!-- Pinbeschriftung -->
-        <TextBlock Text="In" FontSize="9" Canvas.Left="13" Canvas.Top="13" />
-        <TextBlock Text="+" FontSize="9" Canvas.Left="13" Canvas.Top="53" />
-        <TextBlock Text="−" FontSize="9" Canvas.Left="13" Canvas.Top="73" />
-        <TextBlock Text="Out" FontSize="9" Canvas.Left="10" Canvas.Top="13" Width="57" TextAlignment="Right" />
-        <TextBlock Text="Off" FontSize="9" Canvas.Left="10" Canvas.Top="53" Width="57" TextAlignment="Right" />
-        <TextBlock Text="On" FontSize="9" Canvas.Left="10" Canvas.Top="73" Width="57" TextAlignment="Right" />
+        <TextBlock Foreground="{DynamicResource {x:Static coloring:SchemeColors.GateText}}" Text="In" FontSize="9" Canvas.Left="13" Canvas.Top="13" />
+        <TextBlock Foreground="{DynamicResource {x:Static coloring:SchemeColors.GateText}}" Text="+" FontSize="9" Canvas.Left="13" Canvas.Top="53" />
+        <TextBlock Foreground="{DynamicResource {x:Static coloring:SchemeColors.GateText}}" Text="−" FontSize="9" Canvas.Left="13" Canvas.Top="73" />
+        <TextBlock Foreground="{DynamicResource {x:Static coloring:SchemeColors.GateText}}" Text="Out" FontSize="9" Canvas.Left="10" Canvas.Top="13" Width="57" TextAlignment="Right" />
+        <TextBlock Foreground="{DynamicResource {x:Static coloring:SchemeColors.GateText}}" Text="Off" FontSize="9" Canvas.Left="10" Canvas.Top="53" Width="57" TextAlignment="Right" />
+        <TextBlock Foreground="{DynamicResource {x:Static coloring:SchemeColors.GateText}}" Text="On" FontSize="9" Canvas.Left="10" Canvas.Top="73" Width="57" TextAlignment="Right" />
 
         <symbols:GateSymbol Type="Mds" />
 

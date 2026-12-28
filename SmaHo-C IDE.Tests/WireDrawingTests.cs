@@ -343,7 +343,7 @@ namespace SmaHo_C_IDE.Tests
             _editor.CurrentEditMode = EditMode.Select;
             Page.HandleSelectMouseDown(new Point(150, 140));
             var line = Canvas.Children.OfType<WireLine>().Single(l => l.StrokeThickness == 3);
-            Assert.AreEqual(Brushes.DodgerBlue, line.Stroke);
+            Assert.AreEqual(Colors.DodgerBlue, ((SolidColorBrush)line.Stroke).Color);
             Pump();
             Assert.HasCount(1, line.Hops);
         }

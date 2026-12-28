@@ -1,6 +1,7 @@
 ﻿<Window x:Class="SmaHo_C_IDE.Views.Dialogs.GateSettingsDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:coloring="clr-namespace:SmaHo_C_IDE.Views.Coloring"
         xmlns:settings="clr-namespace:SmaHo_C_IDE.ViewModels.Settings"
         xmlns:dialogs="clr-namespace:SmaHo_C_IDE.Views.Dialogs"
         Title="Gattereinstellungen"
@@ -34,7 +35,7 @@
     <DockPanel Margin="12">
         <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
             <TextBlock x:Name="ErrorText"
-                       Foreground="#C62828"
+                       Foreground="{DynamicResource {x:Static coloring:SchemeColors.ErrorText}}"
                        TextWrapping="Wrap"
                        MaxWidth="360"
                        Margin="0,0,0,8"

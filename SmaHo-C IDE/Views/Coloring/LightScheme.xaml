@@ -1,0 +1,99 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:coloring="clr-namespace:SmaHo_C_IDE.Views.Coloring">
+    <!--
+        Helles Farbschema: einzige Stelle mit den Farben der Oberfläche. Was ein Schlüssel bedeutet, steht in SchemeColors.cs.
+        Gleiche Farbwerte sind Absicht, wenn die Bedeutung verschieden ist; in einem anderen Schema können sie sich trennen.
+    -->
+
+    <!-- Zeichenfläche -->
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.DrawingArea}" Color="#EFEFEF" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.GridLine}" Color="#E1E1E1" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.GridDot}" Color="#B4B4B4" />
+
+    <!-- Auswahl und Bedienhilfen auf der Zeichenfläche -->
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.SelectionOutline}" Color="#1E6FD9" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.SelectionHalo}" Color="#9CC8FA" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.SelectionBand}" Color="#281E6FD9" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.FrameHandle}" Color="White" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.ActionPreview}" Color="DodgerBlue" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.ActionRefused}" Color="Crimson" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.DeletionPreview}" Color="Crimson" />
+
+    <!-- Leitungen -->
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.WireDriven}" Color="Black" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.WireUndriven}" Color="DarkOrange" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.WireFeedback}" Color="DarkGoldenrod" />
+
+    <!-- Gatter -->
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.GateOutline}" Color="Black" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.GateSymbolLine}" Color="Black" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.GateSymbolFill}" Color="White" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.GateText}" Color="Black" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.GateLabel}" Color="Black" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.GateBodyStandard}" Color="#FFE6A0" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.GateBodyDelay}" Color="#D8ECFF" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.GateBodyMds}" Color="#E2F2D8" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.GateBodyVirtualIo}" Color="#EDE0F7" />
+
+    <!-- Signal-Flaggen -->
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.SignalFlagBody}" Color="#DDF3EC" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.SignalFlagWarningBody}" Color="#FFE8CC" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.SignalFlagWarningOutline}" Color="DarkOrange" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.SignalFlagLink}" Color="#0B5CAD" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.SignalFlagNoLink}" Color="#555555" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.SignalFlagWarningText}" Color="#B45309" />
+
+    <!-- Texte und Rahmen -->
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.AnnotationText}" Color="#333333" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.FrameGrayOutline}" Color="#8E8E8E" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.FrameGrayFill}" Color="#268E8E8E" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.FrameGrayTitle}" Color="#708E8E8E" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.FrameBlueOutline}" Color="#6C9AC8" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.FrameBlueFill}" Color="#266C9AC8" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.FrameBlueTitle}" Color="#706C9AC8" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.FrameGreenOutline}" Color="#74AA74" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.FrameGreenFill}" Color="#2674AA74" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.FrameGreenTitle}" Color="#7074AA74" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.FrameYellowOutline}" Color="#C9A63C" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.FrameYellowFill}" Color="#26C9A63C" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.FrameYellowTitle}" Color="#70C9A63C" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.FrameRedOutline}" Color="#C98080" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.FrameRedFill}" Color="#26C98080" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.FrameRedTitle}" Color="#70C98080" />
+
+    <!-- Symbole in Werkzeugleiste und Gatter-Leiste -->
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.IconLine}" Color="Black" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.IconFill}" Color="White" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.IconGateBody}" Color="#FFE6A0" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.IconWire}" Color="Green" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.IconDelete}" Color="#C62828" />
+
+    <!-- Leisten und Listen -->
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.ToolbarBackground}" Color="#F0F0F0" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.StatusBarBackground}" Color="#F3F3F3" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.PanelBackground}" Color="White" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.PanelBorder}" Color="#D0D0D0" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.Splitter}" Color="#E0E0E0" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.HeaderBackground}" Color="#F0F0F0" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.HeaderHover}" Color="#E3E3E3" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.ExpanderArrow}" Color="#555555" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.PaletteHover}" Color="#EDEDED" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.PaletteActive}" Color="#BBDEFB" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.FocusOutline}" Color="#1565C0" />
+
+    <!-- Texte und Meldungen der Oberfläche -->
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.BarText}" Color="#222222" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.SecondaryText}" Color="#555555" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.Link}" Color="#1565C0" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.ErrorText}" Color="#C62828" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.WarningText}" Color="#9A6700" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.SuccessText}" Color="#2E7D32" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.PortOccupiedText}" Color="#B45309" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.InvalidInputOutline}" Color="#C62828" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.InvalidRowBackground}" Color="#FFEBEE" />
+
+    <!-- Druckdialog -->
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.PrintPreviewBackground}" Color="#D8D8D8" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.PrintPreviewBorder}" Color="#B8B8B8" />
+</ResourceDictionary>

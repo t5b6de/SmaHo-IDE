@@ -1,6 +1,7 @@
 ﻿<UserControl x:Class="SmaHo_C_IDE.Views.Dialogs.DelayGateSettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:coloring="clr-namespace:SmaHo_C_IDE.Views.Coloring"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:settings="clr-namespace:SmaHo_C_IDE.ViewModels.Settings"
@@ -42,6 +43,6 @@
                        Visibility="{Binding UsesTime2, Converter={StaticResource BoolToVisibility}}" />
         </Grid>
 
-        <TextBlock Text="{Binding RangeHint}" Foreground="#555555" FontSize="11" TextWrapping="Wrap" MaxWidth="360" Margin="0,4,0,0" />
+        <TextBlock Text="{Binding RangeHint}" Foreground="{DynamicResource {x:Static coloring:SchemeColors.SecondaryText}}" FontSize="11" TextWrapping="Wrap" MaxWidth="360" Margin="0,4,0,0" />
     </StackPanel>
 </UserControl>

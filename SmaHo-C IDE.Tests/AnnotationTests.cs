@@ -4,7 +4,7 @@ using SmaHo_C_IDE.Models;
 using SmaHo_C_IDE.Models.Project;
 using SmaHo_C_IDE.Services;
 using SmaHo_C_IDE.ViewModels.Settings;
-using SmaHo_C_IDE.Views;
+using SmaHo_C_IDE.Views.Coloring;
 using SmaHo_C_IDE.Views.Controls;
 using SmaHo_C_IDE.Views.Dialogs;
 using System.IO;
@@ -917,7 +917,7 @@ namespace SmaHo_C_IDE.Tests
         public void Jede_Farbe_und_Groesse_ist_waehlbar()
         {
             CollectionAssert.AreEquivalent(Enum.GetValues<FrameColor>(), FrameSettingsViewModel.Colors.Select(c => c.Color).ToList());
-            Assert.HasCount(Enum.GetValues<FrameColor>().Length, FrameSettingsViewModel.Colors.Select(c => c.Brushes.Stroke.ToString()).Distinct());
+            Assert.HasCount(Enum.GetValues<FrameColor>().Length, FrameSettingsViewModel.Colors.Select(c => SchemeColors.GetFrame(c.Color).Outline).Distinct());
             CollectionAssert.AreEquivalent(Enum.GetValues<TextSize>(), TextSettingsViewModel.Sizes.Select(s => s.Size).ToList());
             Assert.HasCount(4, Enum.GetValues<TextSize>().Select(TextAnnotation.GetFontSize).Distinct());
         }

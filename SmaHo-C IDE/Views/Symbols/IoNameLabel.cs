@@ -37,7 +37,7 @@ namespace SmaHo_C_IDE.Views.Symbols
                 return;
 
             var typeface = new Typeface(FontFamily, FontStyle, FontWeight, FontStretch);
-            var text = new FormattedText(Text, CultureInfo.CurrentCulture, FlowDirection, typeface, MaxFontSize, Brushes.Black, 1.0);
+            var text = new FormattedText(Text, CultureInfo.CurrentCulture, FlowDirection, typeface, MaxFontSize, null, 1.0);
 
             // MinWidth = Breite des längsten Wortes; sie wächst proportional zur Schriftgröße
             double widthPerSize = text.MinWidth / MaxFontSize;

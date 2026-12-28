@@ -3,7 +3,7 @@ using SmaHo_C_IDE.Helper;
 using SmaHo_C_IDE.Models;
 using SmaHo_C_IDE.Models.Project;
 using SmaHo_C_IDE.Printing;
-using SmaHo_C_IDE.Views;
+using SmaHo_C_IDE.Views.Coloring;
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -269,8 +269,8 @@ namespace SmaHo_C_IDE.Tests
         [TestMethod]
         public void Ausgabe_enthaelt_weder_Bilder_noch_Farben_der_Oberflaeche()
         {
-            var uiColors = new[] { SelectionBrushes.Outline, SelectionBrushes.Halo, SelectionBrushes.BandFill, DrawingAreaBrushes.Background, DrawingAreaBrushes.GridDot, DrawingAreaBrushes.GridLine }
-                .Select(b => ((SolidColorBrush)b).Color).ToHashSet();
+            var uiColors = new[] { SchemeColors.SelectionOutline, SchemeColors.SelectionHalo, SchemeColors.SelectionBand, SchemeColors.DrawingArea, SchemeColors.GridDot, SchemeColors.GridLine }
+                .Select(k => ((SolidColorBrush)new FrameworkElement().FindResource(k)).Color).ToHashSet();
 
             var drawings = RenderSample().SelectMany(p => p.Elements).SelectMany(e => Flatten(e.Drawing)).ToList();
 

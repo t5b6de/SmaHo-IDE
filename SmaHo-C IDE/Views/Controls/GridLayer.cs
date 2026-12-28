@@ -1,5 +1,6 @@
 using SmaHo_C_IDE.Helper;
 using SmaHo_C_IDE.Services;
+using SmaHo_C_IDE.Views.Coloring;
 using System.Windows;
 using System.Windows.Media;
 
@@ -30,6 +31,7 @@ namespace SmaHo_C_IDE.Views.Controls
 
             // Linien und Punkte scharf auf ganzen Gerätepixeln statt je nach Lage verwaschen
             RenderOptions.SetEdgeMode(this, EdgeMode.Aliased);
+            this.RedrawOnSchemeChange();
         }
 
         /// <param name="step">Arbeitsraster in Zeicheneinheiten.</param>
@@ -51,7 +53,7 @@ namespace SmaHo_C_IDE.Views.Controls
         protected override void OnRender(DrawingContext context)
         {
             var area = new Rect(RenderSize);
-            context.DrawRectangle(DrawingAreaBrushes.Background, null, area);
+            context.DrawRectangle(this.GetBrush(SchemeColors.DrawingArea), null, area);
             if (LineDistance is not double distance || area.Width <= 0 || area.Height <= 0)
                 return;
 
@@ -68,8 +70,7 @@ namespace SmaHo_C_IDE.Views.Controls
 
         private void DrawLines(DrawingContext context, Rect area, Point first, double spacing)
         {
-            var pen = new Pen(DrawingAreaBrushes.GridLine, 1.0 / DpiScale);
-            pen.Freeze();
+            var pen = this.GetPen(SchemeColors.GridLine, 1.0 / DpiScale);
 
             for (double x = first.X; x < area.Width; x += spacing)
                 context.DrawLine(pen, new Point(x, 0), new Point(x, area.Height));
@@ -85,7 +86,7 @@ namespace SmaHo_C_IDE.Views.Controls
         {
             // Ganze Gerätepixel, damit alle Punkte gleich groß sind
             double size = Math.Round(cDotSize * DpiScale) / DpiScale;
-            var pen = new Pen(DrawingAreaBrushes.GridDot, size)
+            var pen = new Pen(this.GetBrush(SchemeColors.GridDot), size)
             {
                 DashStyle = new DashStyle([1.0, spacing / size - 1.0], 0), // in Vielfachen der Linienstärke
                 DashCap = PenLineCap.Flat

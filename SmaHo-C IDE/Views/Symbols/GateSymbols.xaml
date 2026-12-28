@@ -7,14 +7,15 @@
         Symbole aller Gattertypen, Schlüssel = GateType. Signal-Flaggen haben keinen Eintrag, ihr Umriss ist das Symbol.
         Koordinaten sind die des Gatter-Controls (80 x 108, Körper innen x 12-68, y 7-93). Im Schaltplan werden sie
         nie skaliert, sonst wäre die Linienstärke nicht mehr einheitlich; nur GateTypeIcon verkleinert sie für Listen.
+        LineBrush und FillBrush legt GateSymbols im Code fest, weil sich die Farben im Schaltplan, in Listen und im Druck unterscheiden können.
     -->
 
     <!-- Einzige Stelle für die Linienstärke; alle Symbole verwenden nur die beiden Stifte darunter. -->
     <sys:Double x:Key="LineThickness">1.5</sys:Double>
 
-    <Pen x:Key="LinePen" Brush="Black" Thickness="{StaticResource LineThickness}"
+    <Pen x:Key="LinePen" Brush="{StaticResource LineBrush}" Thickness="{StaticResource LineThickness}"
          StartLineCap="Flat" EndLineCap="Flat" LineJoin="Miter" />
-    <Pen x:Key="DashedPen" Brush="Black" Thickness="{StaticResource LineThickness}"
+    <Pen x:Key="DashedPen" Brush="{StaticResource LineBrush}" Thickness="{StaticResource LineThickness}"
          StartLineCap="Flat" EndLineCap="Flat" DashCap="Flat" LineJoin="Miter">
         <Pen.DashStyle>
             <DashStyle Dashes="2 1.2" />
@@ -22,7 +23,7 @@
     </Pen>
 
     <!-- Negationskreis auf dem Ausgangspin -->
-    <GeometryDrawing x:Key="Negation" Brush="White" Pen="{StaticResource LinePen}">
+    <GeometryDrawing x:Key="Negation" Brush="{StaticResource FillBrush}" Pen="{StaticResource LinePen}">
         <GeometryDrawing.Geometry>
             <EllipseGeometry Center="74,40" RadiusX="3.25" RadiusY="3.25" />
         </GeometryDrawing.Geometry>
@@ -96,7 +97,7 @@
 
     <DrawingGroup x:Key="{x:Static models:GateType.DelayTriggerPulse}">
         <GeometryDrawing Pen="{StaticResource LinePen}" Geometry="M22,40 H27 V28 H42 V40 H57 M22,60 H27 V48 H52 V60 H57" />
-        <GeometryDrawing Brush="Black" Geometry="M27,30 L31,36.5 H23 Z" />
+        <GeometryDrawing Brush="{StaticResource LineBrush}" Geometry="M27,30 L31,36.5 H23 Z" />
     </DrawingGroup>
 
     <GeometryDrawing x:Key="{x:Static models:GateType.DelayStairLight}" Pen="{StaticResource LinePen}"

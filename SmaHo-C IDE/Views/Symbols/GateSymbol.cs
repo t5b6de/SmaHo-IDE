@@ -1,4 +1,5 @@
 using SmaHo_C_IDE.Models;
+using SmaHo_C_IDE.Views.Coloring;
 using System.Windows;
 using System.Windows.Media;
 
@@ -20,9 +21,11 @@ namespace SmaHo_C_IDE.Views.Symbols
             set => SetValue(TypeProperty, value);
         }
 
+        public GateSymbol() => this.RedrawOnSchemeChange();
+
         protected override void OnRender(DrawingContext drawingContext)
         {
-            if (GateSymbols.Get(Type) is Drawing symbol)
+            if (GateSymbols.Get(Type, this.GetBrush(SchemeColors.GateSymbolLine), this.GetBrush(SchemeColors.GateSymbolFill)) is Drawing symbol)
                 drawingContext.DrawDrawing(symbol);
         }
     }

@@ -1,6 +1,7 @@
 <local:LogicGateBaseControl x:Class="SmaHo_C_IDE.Views.Controls.SignalFlagControl"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:coloring="clr-namespace:SmaHo_C_IDE.Views.Coloring"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:local="clr-namespace:SmaHo_C_IDE.Views.Controls"
@@ -12,22 +13,22 @@
         <Polygon Name="Body" StrokeThickness="2" StrokeLineJoin="Round">
             <Polygon.Style>
                 <Style TargetType="Polygon">
-                    <Setter Property="Fill" Value="#FFDDF3EC" />
-                    <Setter Property="Stroke" Value="Black" />
+                    <Setter Property="Fill" Value="{DynamicResource {x:Static coloring:SchemeColors.SignalFlagBody}}" />
+                    <Setter Property="Stroke" Value="{DynamicResource {x:Static coloring:SchemeColors.GateOutline}}" />
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding HasWarning}" Value="True">
-                            <Setter Property="Fill" Value="#FFFFE8CC" />
-                            <Setter Property="Stroke" Value="DarkOrange" />
+                            <Setter Property="Fill" Value="{DynamicResource {x:Static coloring:SchemeColors.SignalFlagWarningBody}}" />
+                            <Setter Property="Stroke" Value="{DynamicResource {x:Static coloring:SchemeColors.SignalFlagWarningOutline}}" />
                         </DataTrigger>
                     </Style.Triggers>
                 </Style>
             </Polygon.Style>
         </Polygon>
 
-        <Line Name="In1" X1="0" Y1="20" X2="10" Y2="20" Stroke="Black" StrokeThickness="2" />
-        <Line Name="Out1" X1="90" Y1="20" X2="100" Y2="20" Stroke="Black" StrokeThickness="2" />
+        <Line Name="In1" X1="0" Y1="20" X2="10" Y2="20" Stroke="{DynamicResource {x:Static coloring:SchemeColors.GateOutline}}" StrokeThickness="2" />
+        <Line Name="Out1" X1="90" Y1="20" X2="100" Y2="20" Stroke="{DynamicResource {x:Static coloring:SchemeColors.GateOutline}}" StrokeThickness="2" />
 
-        <TextBlock Name="NameLabel" Text="{Binding NameText}"
+        <TextBlock Name="NameLabel" Text="{Binding NameText}" Foreground="{DynamicResource {x:Static coloring:SchemeColors.GateText}}"
                    FontWeight="Bold" FontSize="11"
                    Canvas.Top="12" Width="61"
                    TextAlignment="Center" TextTrimming="CharacterEllipsis" />
@@ -40,14 +41,14 @@
                    MouseLeftButtonDown="Link_MouseLeftButtonDown">
             <TextBlock.Style>
                 <Style TargetType="TextBlock">
-                    <Setter Property="Foreground" Value="#555555" />
+                    <Setter Property="Foreground" Value="{DynamicResource {x:Static coloring:SchemeColors.SignalFlagNoLink}}" />
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding HasCounterparts}" Value="True">
-                            <Setter Property="Foreground" Value="#0B5CAD" />
+                            <Setter Property="Foreground" Value="{DynamicResource {x:Static coloring:SchemeColors.SignalFlagLink}}" />
                             <Setter Property="Cursor" Value="Hand" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding HasWarning}" Value="True">
-                            <Setter Property="Foreground" Value="#B45309" />
+                            <Setter Property="Foreground" Value="{DynamicResource {x:Static coloring:SchemeColors.SignalFlagWarningText}}" />
                         </DataTrigger>
                     </Style.Triggers>
                 </Style>

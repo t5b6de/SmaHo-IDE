@@ -1,4 +1,5 @@
 using SmaHo_C_IDE.ViewModels.Routing;
+using SmaHo_C_IDE.Views.Coloring;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -32,6 +33,7 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
         {
             IsHitTestVisible = false;
             Panel.SetZIndex(this, 9);
+            this.RedrawOnSchemeChange();
         }
 
         /// <param name="scale">Zeicheneinheiten je Bildschirmeinheit.</param>
@@ -63,15 +65,15 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
         protected override void OnRender(DrawingContext drawingContext)
         {
             foreach (var (point, isHorizontal) in Marks)
-                DrawMark(point, isHorizontal, cLength, SelectionBrushes.Outline);
+                DrawMark(point, isHorizontal, cLength, SchemeColors.SelectionOutline);
 
             if (Preview is { } preview)
-                DrawMark(preview.Point, preview.IsHorizontal, cPreviewLength, preview.IsPossible ? Brushes.DodgerBlue : Brushes.Crimson);
+                DrawMark(preview.Point, preview.IsHorizontal, cPreviewLength, preview.IsPossible ? SchemeColors.ActionPreview : SchemeColors.ActionRefused);
 
-            void DrawMark(Point point, bool isHorizontal, double length, Brush brush)
+            void DrawMark(Point point, bool isHorizontal, double length, ResourceKey color)
             {
                 Vector half = (isHorizontal ? new Vector(0, length) : new Vector(length, 0)) * _scale / 2;
-                drawingContext.DrawLine(new Pen(brush, cThickness * _scale), point - half, point + half);
+                drawingContext.DrawLine(this.GetPen(color, cThickness * _scale), point - half, point + half);
             }
         }
     }

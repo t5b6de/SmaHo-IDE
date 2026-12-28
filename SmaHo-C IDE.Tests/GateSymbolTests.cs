@@ -42,7 +42,7 @@ namespace SmaHo_C_IDE.Tests
             symbol.UpdateLayout();
             Assert.AreEqual(type, symbol.Type);
 
-            var drawing = GateSymbols.Get(type);
+            var drawing = GateSymbols.Get(type, Brushes.Black, Brushes.White);
             Assert.IsNotNull(drawing);
             Assert.IsTrue(drawing.IsFrozen);
 
@@ -56,7 +56,7 @@ namespace SmaHo_C_IDE.Tests
         [TestMethod]
         public void Alle_Linien_haben_dieselbe_Staerke_Enden_und_Ecken()
         {
-            var pens = GateTypes().Select(t => GateSymbols.Get((GateType)t[0])).OfType<Drawing>()
+            var pens = GateTypes().Select(t => GateSymbols.Get((GateType)t[0], Brushes.Black, Brushes.White)).OfType<Drawing>()
                 .SelectMany(Flatten).Select(d => d.Pen).OfType<Pen>().ToList();
 
             Assert.HasCount(1, pens

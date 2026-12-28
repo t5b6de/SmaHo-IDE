@@ -1,3 +1,4 @@
+using SmaHo_C_IDE.Views.Coloring;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -41,6 +42,7 @@ namespace SmaHo_C_IDE.Views.Controls
         {
             IsHitTestVisible = false;
             Panel.SetZIndex(this, 7);
+            this.RedrawOnSchemeChange();
         }
 
         /// <param name="scale">Zeicheneinheiten je Bildschirmeinheit.</param>
@@ -82,9 +84,10 @@ namespace SmaHo_C_IDE.Views.Controls
                 return;
 
             double size = Math.Min(cSize * _scale, Math.Min(_bounds.Width, _bounds.Height) / 4);
-            var pen = new Pen(SelectionBrushes.Outline, 1.5 * _scale);
+            var pen = this.GetPen(SchemeColors.SelectionOutline, 1.5 * _scale);
+            var fill = this.GetBrush(SchemeColors.FrameHandle);
             foreach (var handle in Handles)
-                drawingContext.DrawRectangle(Brushes.White, pen, new Rect(GetPosition(handle) - new Vector(size, size) / 2, new Size(size, size)));
+                drawingContext.DrawRectangle(fill, pen, new Rect(GetPosition(handle) - new Vector(size, size) / 2, new Size(size, size)));
         }
     }
 }

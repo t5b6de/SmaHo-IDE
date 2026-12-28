@@ -1,0 +1,13 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:coloring="clr-namespace:SmaHo_C_IDE.Views.Coloring">
+    <!-- Farben für Druck und PDF, unabhängig vom Farbschema der Oberfläche: Schaltplan immer hell, dazu das Schriftfeld. -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/SmaHo-C IDE;component/Views/Coloring/LightScheme.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.PrintPaper}" Color="White" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.PrintTitleBlockLine}" Color="Black" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.PrintTitleBlockLabel}" Color="DimGray" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.PrintTitleBlockValue}" Color="Black" />
+</ResourceDictionary>

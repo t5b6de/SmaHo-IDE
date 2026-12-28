@@ -1,0 +1,6 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+    <!-- WPF sucht hier zuletzt. Deshalb gilt das helle Schema überall, wo kein anderes eingetragen ist, auch ohne App in Tests. -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/SmaHo-C IDE;component/Views/Coloring/LightScheme.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+</ResourceDictionary>

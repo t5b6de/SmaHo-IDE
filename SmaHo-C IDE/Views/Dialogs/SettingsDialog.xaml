@@ -1,6 +1,7 @@
 <Window x:Class="SmaHo_C_IDE.Views.Dialogs.SettingsDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:coloring="clr-namespace:SmaHo_C_IDE.Views.Coloring"
         xmlns:dialogs="clr-namespace:SmaHo_C_IDE.Views.Dialogs"
         Title="Einstellungen"
         Width="440"
@@ -18,14 +19,14 @@
             <TabItem Header="Programm" Padding="12,4">
                 <StackPanel Margin="12" MinHeight="190">
                     <TextBlock Text="Gilt für alle Projekte und wird pro Windows-Benutzer gespeichert."
-                               Foreground="#555555" TextWrapping="Wrap" Margin="0,0,0,12" />
+                               Foreground="{DynamicResource {x:Static coloring:SchemeColors.SecondaryText}}" TextWrapping="Wrap" Margin="0,0,0,12" />
                     <dialogs:AppSettingsView x:Name="AppView" DataContext="{Binding App}" />
                 </StackPanel>
             </TabItem>
             <TabItem Header="Aktuelles Projekt" Padding="12,4">
                 <StackPanel Margin="12" MinHeight="190">
                     <TextBlock Text="Gilt nur für das geöffnete Projekt und wird in der Projektdatei gespeichert."
-                               Foreground="#555555" TextWrapping="Wrap" Margin="0,0,0,12" />
+                               Foreground="{DynamicResource {x:Static coloring:SchemeColors.SecondaryText}}" TextWrapping="Wrap" Margin="0,0,0,12" />
                     <GroupBox Header="Raster" Padding="8">
                         <dialogs:ProjectSettingsView x:Name="ProjectView" DataContext="{Binding Project}" />
                     </GroupBox>

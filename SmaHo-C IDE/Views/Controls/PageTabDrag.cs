@@ -1,3 +1,4 @@
+using SmaHo_C_IDE.Views.Coloring;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -214,12 +215,14 @@ namespace SmaHo_C_IDE.Views.Controls
             {
                 _area = area;
                 IsHitTestVisible = false;
+                this.RedrawOnSchemeChange();
             }
 
             protected override void OnRender(DrawingContext drawingContext)
             {
+                var brush = this.GetBrush(SchemeColors.SelectionOutline);
                 double x = _area.Left + Width / 2;
-                drawingContext.DrawRectangle(SelectionBrushes.Outline, null,
+                drawingContext.DrawRectangle(brush, null,
                     new Rect(x - cLineThickness / 2, _area.Top, cLineThickness, _area.Height));
                 DrawArrow(_area.Top, cArrowHeight);
                 DrawArrow(_area.Bottom, -cArrowHeight);
@@ -234,7 +237,7 @@ namespace SmaHo_C_IDE.Views.Controls
                         context.LineTo(new Point(x, y + height), isStroked: false, isSmoothJoin: false);
                     }
 
-                    drawingContext.DrawGeometry(SelectionBrushes.Outline, null, arrow);
+                    drawingContext.DrawGeometry(brush, null, arrow);
                 }
             }
         }

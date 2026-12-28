@@ -172,7 +172,7 @@ namespace SmaHo_C_IDE.Tests
                 var entry = new GatePaletteEntryViewModel(type);
                 Assert.AreEqual(GateTypeInfo.GetDisplayName(type), entry.Name);
                 Assert.AreNotEqual(string.Empty, entry.ToolTip);
-                Assert.IsFalse(GateTypeIcon.GetDrawing(type)!.Bounds.IsEmpty);
+                Assert.IsFalse(GateTypeIcon.GetDrawing(type, Brushes.Black, Brushes.White)!.Bounds.IsEmpty);
             }
 
             StringAssert.Contains(GateTypeInfo.GetToolTip(GateType.SignalSource), "Signal für andere Zeichnungen bereitstellen");

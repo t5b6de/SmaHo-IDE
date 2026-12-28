@@ -22,7 +22,7 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/` and `Compiler/`, which li
   | `DelayGateControl` (all 7 `Delay*` types) | 1 or 2 (`HasResetInput`) / 1 | `D{Id}` | timing diagram + `TimeText` |
   | `MdsGateControl` | 3/3 | `M{Id}` | changeover switch |
   | `SignalFlagControl` (both flag types, `100x54`) | 1/0, 0/1 | page(s) of the counterpart | signal name |
-- **Gate Symbols (`Views/Symbols/`)**: `GateSymbols.xaml` holds one `Drawing` per `GateType` (key = enum value), loaded once, frozen and shared by all gates; the element `GateSymbol` (`Type`) draws it. Signal flags have no entry, their outline is the symbol.
+- **Gate Symbols (`Views/Symbols/`)**: `GateSymbols.xaml` holds one `Drawing` per `GateType` (key = enum value), loaded once per pair of line and fill color, frozen and shared by all gates (cached by color value, because every print has its own dictionary); the element `GateSymbol` (`Type`) draws it. Signal flags have no entry, their outline is the symbol.
   - Coordinates are those of the gate control. **Never scale a symbol on the drawing area** (only `GateTypeIcon` shrinks them for the palette), change its coordinates instead: all symbols use only `LinePen` / `DashedPen`, whose thickness is defined once as `LineThickness`. Checked by `GateSymbolTests`.
   - Delays: trigger on top, output below, dashed = start of the time. The MDS symbol shows the behaviour of firmware 2.2 (`Out` = 1 in ON, 0 in OFF).
 - **I/O names on the gate (`Views/Symbols/IoNameLabel.cs`)**: wraps only between words; if the longest word is too wide, the font shrinks from 10 to 8, then the word ends with "…". The side margin is given up only if that saves a word from being cut (`Drainagepumpe`: 71 units at size 10, 57 at size 8, label width 57).

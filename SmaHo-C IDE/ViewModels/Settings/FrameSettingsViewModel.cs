@@ -1,13 +1,9 @@
 using SmaHo_C_IDE.Helper;
 using SmaHo_C_IDE.Models.Project;
-using SmaHo_C_IDE.Views;
 
 namespace SmaHo_C_IDE.ViewModels.Settings
 {
-    public sealed record FrameColorOption(FrameColor Color, string Name)
-    {
-        public FrameBrushes Brushes => AnnotationBrushes.Get(Color);
-    }
+    public sealed record FrameColorOption(FrameColor Color, string Name);
 
     /// <summary>Titel und Farbe eines Rahmens. Lage und Größe ändert nur die Maus.</summary>
     public sealed class FrameSettingsViewModel : GateSettingsViewModelBase

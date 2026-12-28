@@ -1,5 +1,6 @@
 using SmaHo_C_IDE.Helper;
 using SmaHo_C_IDE.Models;
+using SmaHo_C_IDE.Views.Coloring;
 using SmaHo_C_IDE.Views.Controls;
 using System.Windows;
 using System.Windows.Media;
@@ -35,9 +36,15 @@ namespace SmaHo_C_IDE.Views.Symbols
             set => SetValue(AnnotationProperty, value);
         }
 
+        public GateTypeIcon() => this.RedrawOnSchemeChange();
+
         protected override void OnRender(DrawingContext drawingContext)
         {
-            if ((Annotation is { } annotation ? AnnotationIcons.Get(annotation) : GetDrawing(Type)) is not { } drawing || ActualWidth <= 0 || ActualHeight <= 0)
+            var line = this.GetBrush(SchemeColors.IconLine);
+            var symbol = Annotation is { } annotation
+                ? AnnotationIcons.Get(annotation, line, this.GetBrush(SchemeColors.FrameGrayFill))
+                : GetDrawing(Type, line, this.GetBrush(SchemeColors.IconFill));
+            if (symbol is not { } drawing || ActualWidth <= 0 || ActualHeight <= 0)
                 return;
 
             var bounds = drawing.Bounds;
@@ -52,7 +59,7 @@ namespace SmaHo_C_IDE.Views.Symbols
             drawingContext.Pop();
         }
 
-        internal static Drawing? GetDrawing(GateType type) =>
-            SignalFlagModel.IsSignalType(type) ? SignalFlagControl.GetOutlineDrawing(type) : GateSymbols.Get(type);
+        internal static Drawing? GetDrawing(GateType type, Brush line, Brush fill) =>
+            SignalFlagModel.IsSignalType(type) ? SignalFlagControl.GetOutlineDrawing(type, line) : GateSymbols.Get(type, line, fill);
     }
 }

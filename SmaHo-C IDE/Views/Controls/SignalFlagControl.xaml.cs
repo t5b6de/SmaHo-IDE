@@ -44,13 +44,13 @@ namespace SmaHo_C_IDE.Views.Controls
         }
 
         /// <summary>Umriss einer Flagge als Bild für <see cref="Symbols.GateTypeIcon"/>.</summary>
-        internal static Drawing GetOutlineDrawing(GateType type)
+        internal static Drawing GetOutlineDrawing(GateType type, Brush line)
         {
             var points = type == GateType.SignalSource ? SourceOutline : TargetOutline;
             var outline = new PathGeometry([new PathFigure(points[0], [new PolyLineSegment(points.Skip(1), isStroked: true)], closed: true)]);
 
             // Etwa so kräftig wie die übrigen Symbole, wenn das Bild auf Listengröße verkleinert ist
-            return new GeometryDrawing(null, new Pen(Brushes.Black, 3), outline);
+            return new GeometryDrawing(null, new Pen(line, 3), outline);
         }
 
         private static PointCollection CreateOutline(string points)

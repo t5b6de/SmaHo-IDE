@@ -25,7 +25,7 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 - Upload to the controller: step E in §3 (on hold). Larger topics such as dark mode: §5.
 
 ### Ideas, Not Decided
-- **Line elements (idea, not decided whether to implement)**: lines for drawing, for documentation only and without any technical meaning, like texts and frames (ignored by nets, router and compiler). Same choice of colors as for frames (`FrameColor`, `AnnotationBrushes`).
+- **Line elements (idea, not decided whether to implement)**: lines for drawing, for documentation only and without any technical meaning, like texts and frames (ignored by nets, router and compiler). Same choice of colors as for frames (`FrameColor`, `SchemeColors.GetFrame`).
 - **Stable gate keys in project files (idea)**: `key` is renumbered on every export, so deleting a gate changes all following references and inflates Git diffs.
 - **Own colors for printing**, chosen in the settings (would build on "User-defined colors", §5).
 
@@ -99,10 +99,8 @@ Split only where code has a second user or must stay free of WPF:
 
 ## 5. Later Ideas (Not Scheduled)
 Collected so they do not get lost; no design decisions made yet.
-- **Dark mode**: optionally following the system setting. Two steps, each its own commit:
-  1. Collect all colors in one place without any visible change. They are currently spread over about 50 files; already central: `Views/SelectionBrushes.cs`, `Views/DrawingAreaBrushes.cs` (background, grid) and `Views/AnnotationBrushes.cs` (texts, frames).
-  2. Add the dark scheme and the switch. Printing and PDF export always stay light (see [printing.md](printing.md)).
-  - Standard controls (menus, dialogs, tables, scroll bars) also need a dark look. Since .NET 9 WPF has a Fluent theme for this (`ThemeMode`), still marked as experimental (`WPF0001`) and with a changed look in light mode too; the alternative is own styles. Not decided.
+- **Dark mode**: optionally following the system setting. The colors are already in one place and can be exchanged at run time ([editor.md](editor.md), "Colors"). Still open: the dark scheme and the switch. Printing and PDF export always stay light (see [printing.md](printing.md)).
+  - Standard controls (menus, dialogs, tables, scroll bars) and all texts without an explicit color also need a dark look, they use the Windows default colors. Since .NET 9 WPF has a Fluent theme for this (`ThemeMode`), still marked as experimental (`WPF0001`) and with a changed look in light mode too; the alternative is own styles. Not decided.
 - **User-defined colors**: let the user adjust the color scheme in the settings dialog. Builds on the same central color resources as dark mode.
 - **Language setting / internationalization**: UI texts from language files (JSON is an option). Texts are currently hard-coded in German in XAML and C#, including status and error messages.
 - **Full user documentation**: complete help for users with examples, screenshots and explanations of all functions and gate types. It replaces the short help behind `Hilfe > Dokumentation öffnen`, which is only temporary. Best written once the user interface has settled, otherwise the screenshots become outdated; the short help stays until then.

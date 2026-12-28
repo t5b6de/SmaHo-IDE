@@ -1,6 +1,7 @@
 ﻿<Window x:Class="SmaHo_C_IDE.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:coloring="clr-namespace:SmaHo_C_IDE.Views.Coloring"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:SmaHo_C_IDE"
@@ -75,15 +76,15 @@
         </Menu>
 
         <!-- Statusleiste -->
-        <StatusBar DockPanel.Dock="Bottom" Background="#F3F3F3" BorderBrush="#D0D0D0" BorderThickness="0,1,0,0">
+        <StatusBar DockPanel.Dock="Bottom" Background="{DynamicResource {x:Static coloring:SchemeColors.StatusBarBackground}}" BorderBrush="{DynamicResource {x:Static coloring:SchemeColors.PanelBorder}}" BorderThickness="0,1,0,0">
             <!-- Rechts zuerst: Bei Platzmangel wird die Meldung gekürzt, nicht die Anzeigen -->
             <StatusBarItem DockPanel.Dock="Right">
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="{Binding PageStatsText}" Foreground="#555555" Margin="0,0,6,0"
+                    <TextBlock Text="{Binding PageStatsText}" Foreground="{DynamicResource {x:Static coloring:SchemeColors.SecondaryText}}" Margin="0,0,6,0"
                                ToolTip="Zahlen der aktuellen Zeichnung. Offene Signale: Signal-Eingänge ohne Quelle im gesamten Projekt" />
-                    <TextBlock Text="{Binding GridText}" Foreground="#555555" Margin="6,0"
+                    <TextBlock Text="{Binding GridText}" Foreground="{DynamicResource {x:Static coloring:SchemeColors.SecondaryText}}" Margin="6,0"
                                ToolTip="Umstellen über Menü Ansicht &gt; Raster" />
-                    <TextBlock Text="{Binding ZoomText}" Foreground="#555555" Margin="6,0" MinWidth="75"
+                    <TextBlock Text="{Binding ZoomText}" Foreground="{DynamicResource {x:Static coloring:SchemeColors.SecondaryText}}" Margin="6,0" MinWidth="75"
                                ToolTip="Mausrad: Zoom&#x0a;Umschalt+Mausrad: senkrecht scrollen&#x0a;Zweites Mausrad oder Strg+Umschalt+Mausrad: waagerecht scrollen&#x0a;Mausrad gedrückt ziehen: Ausschnitt verschieben" />
                 </StackPanel>
             </StatusBarItem>
@@ -92,13 +93,13 @@
                            TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusText}">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
-                            <Setter Property="Foreground" Value="#222222"/>
+                            <Setter Property="Foreground" Value="{DynamicResource {x:Static coloring:SchemeColors.BarText}}"/>
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding StatusSeverity}" Value="{x:Static app:StatusSeverity.Warning}">
-                                    <Setter Property="Foreground" Value="#9A6700"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource {x:Static coloring:SchemeColors.WarningText}}"/>
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding StatusSeverity}" Value="{x:Static app:StatusSeverity.Error}">
-                                    <Setter Property="Foreground" Value="#C62828"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource {x:Static coloring:SchemeColors.ErrorText}}"/>
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -115,7 +116,7 @@
         <!-- Linke Werkzeugleiste -->
         <StackPanel DockPanel.Dock="Left"
                     Width="36"
-                    Background="#f0f0f0"
+                    Background="{DynamicResource {x:Static coloring:SchemeColors.ToolbarBackground}}"
                     VerticalAlignment="Stretch"
                     HorizontalAlignment="Left">
 
@@ -173,7 +174,7 @@
                     IsChecked="{Binding CurrentEditMode, 
                     Converter={StaticResource EnumToBoolConverter}, 
                     ConverterParameter={x:Static modes:EditMode.Remove}}">
-                <TextBlock FontSize="15" FontWeight="Bold" Foreground="#C62828" Text="✕" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <TextBlock FontSize="15" FontWeight="Bold" Foreground="{DynamicResource {x:Static coloring:SchemeColors.IconDelete}}" Text="✕" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </ToggleButton>
         </StackPanel>
 

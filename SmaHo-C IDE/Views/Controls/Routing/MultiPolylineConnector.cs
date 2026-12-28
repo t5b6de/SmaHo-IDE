@@ -1,5 +1,6 @@
 ﻿using SmaHo_C_IDE.Helper;
 using SmaHo_C_IDE.ViewModels.Routing;
+using SmaHo_C_IDE.Views.Coloring;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -15,9 +16,6 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
     {
         public const int MaxOutputUsage = 15;
 
-        private static readonly Brush DrivenBrush = Brushes.Black;
-        private static readonly Brush UndrivenBrush = Brushes.DarkOrange;
-        private static readonly Brush FeedbackBrush = Brushes.DarkGoldenrod;
         private static readonly DoubleCollection UndrivenDashArray = (DoubleCollection)new DoubleCollection([5, 3]).GetAsFrozen();
 
         private readonly Canvas _canvas;
@@ -268,11 +266,11 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
 
         public void UpdateVisualStyle()
         {
-            var (stroke, dash, tooltip) = GetCurrentStyle();
+            var (color, dash, tooltip) = GetCurrentStyle();
 
             foreach (var line in _segmentLines.Values)
             {
-                line.Stroke = stroke;
+                line.SetColor(color);
                 line.StrokeDashArray = dash;
                 line.StrokeThickness = 2;
                 line.ToolTip = tooltip;
@@ -281,16 +279,16 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
 
             foreach (var dot in _junctionDots.Values)
             {
-                dot.Fill = stroke;
+                dot.SetResourceReference(Shape.FillProperty, color);
                 Panel.SetZIndex(dot, 2);
             }
         }
 
-        public void HighlightSegment(NetSegment segment, Brush highlightBrush)
+        public void HighlightSegment(NetSegment segment, ResourceKey color)
         {
             if (_segmentLines.TryGetValue(segment, out var line))
             {
-                line.Stroke = highlightBrush;
+                line.SetColor(color);
                 line.StrokeThickness = 3;
                 Panel.SetZIndex(line, 5);
             }
@@ -340,28 +338,28 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
             return best;
         }
 
-        private (Brush Stroke, DoubleCollection? Dash, string? Tooltip) GetCurrentStyle()
+        private (ResourceKey Color, DoubleCollection? Dash, string? Tooltip) GetCurrentStyle()
         {
             if (!IsDriven)
             {
-                return (UndrivenBrush, UndrivenDashArray, "Offenes Teilnetz: noch kein Ausgang angeschlossen.");
+                return (SchemeColors.WireUndriven, UndrivenDashArray, "Offenes Teilnetz: noch kein Ausgang angeschlossen.");
             }
 
             if (HasFeedbackCycle)
             {
-                return (FeedbackBrush, null, "Warnung: Rückkopplung ohne Speicherglied (Flipflop, Zeitfunktion, MDS) – kann die Logik des Controllers blockieren.");
+                return (SchemeColors.WireFeedback, null, "Warnung: Rückkopplung ohne Speicherglied (Flipflop, Zeitfunktion, MDS) – kann die Logik des Controllers blockieren.");
             }
 
-            return (DrivenBrush, null, null);
+            return (SchemeColors.WireDriven, null, null);
         }
 
         private void AttachSegmentVisual(NetSegment segment)
         {
             var line = new WireLine(segment, _crossings.Invalidate)
             {
-                Stroke = DrivenBrush,
                 StrokeThickness = 2
             };
+            line.SetColor(SchemeColors.WireDriven);
 
             Panel.SetZIndex(line, 1);
             _canvas.Children.Add(line);
@@ -398,10 +396,10 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
             {
                 Width = 8,
                 Height = 8,
-                Fill = DrivenBrush,
                 IsHitTestVisible = false
             };
 
+            dot.SetResourceReference(Shape.FillProperty, SchemeColors.WireDriven);
             PositionJunctionDot(dot, junction.Position);
             Panel.SetZIndex(dot, 2);
             _canvas.Children.Add(dot);

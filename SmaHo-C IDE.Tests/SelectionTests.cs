@@ -360,7 +360,7 @@ namespace SmaHo_C_IDE.Tests
             _editor.DeleteSelection();
             _editor.SelectAll();
 
-            var open = Canvas.Children.OfType<WireLine>().Where(l => l.Stroke == Brushes.DarkOrange).ToList();
+            var open = Canvas.Children.OfType<WireLine>().Where(l => ((SolidColorBrush)l.Stroke).Color == Colors.DarkOrange).ToList();
             Assert.HasCount(1, open);
             Assert.HasCount(2, open[0].StrokeDashArray);
             Assert.AreEqual(2, HighlightedWires);

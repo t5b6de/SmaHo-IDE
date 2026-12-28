@@ -2,6 +2,7 @@
 using SmaHo_C_IDE.Helper;
 using SmaHo_C_IDE.Models;
 using SmaHo_C_IDE.ViewModels;
+using SmaHo_C_IDE.Views.Coloring;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.Tracing;
@@ -24,15 +25,6 @@ namespace SmaHo_C_IDE.Views.Controls
         // Weg in Bildschirmpixeln, ab dem aus einem Klick ein Verschieben wird. Verhindert, dass ein Gatter
         // neben dem Raster schon beim Anklicken einrastet.
         private const double cDragThreshold = 4.0;
-
-        private static readonly Pen SelectionPen = CreateSelectionPen();
-
-        private static Pen CreateSelectionPen()
-        {
-            var pen = new Pen(SelectionBrushes.Outline, 1.5);
-            pen.Freeze();
-            return pen;
-        }
 
         private Point _DragOffset;
         private Point _DragStartScreenPos;
@@ -105,6 +97,9 @@ namespace SmaHo_C_IDE.Views.Controls
             this.DataContext = model;
             model.InitializePoints(inCount, outCount);
 
+            // Vererbt sich auf alle Texte des Gatters ohne eigene Farbe
+            SetResourceReference(ForegroundProperty, SchemeColors.GateLabel);
+            this.RedrawOnSchemeChange();
         }
 
         private void OnMouseDown(object sender, MouseButtonEventArgs e)
@@ -240,7 +235,11 @@ namespace SmaHo_C_IDE.Views.Controls
         {
             base.OnRender(drawingContext);
             if (IsSelected)
-                drawingContext.DrawRoundedRectangle(SelectionBrushes.Halo, SelectionPen, new Rect(2, 0, ActualWidth - 4, ActualHeight), 5, 5);
+            {
+                drawingContext.DrawRoundedRectangle(
+                    this.GetBrush(SchemeColors.SelectionHalo), this.GetPen(SchemeColors.SelectionOutline, 1.5),
+                    new Rect(2, 0, ActualWidth - 4, ActualHeight), 5, 5);
+            }
         }
 
         /// <summary>Nur der sichtbare Inhalt ist anklickbar, nicht die Hervorhebung; sonst verdeckte sie Leitungen.</summary>

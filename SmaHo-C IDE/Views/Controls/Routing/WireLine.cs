@@ -15,6 +15,7 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
         private readonly Action _routeChanged;
         private IReadOnlyList<Point>? _route;
         private Geometry? _geometry;
+        private ResourceKey? _color;
 
         public NetSegment Segment { get; }
 
@@ -29,6 +30,16 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
             Segment = segment;
             _routeChanged = routeChanged;
             segment.PropertyChanged += OnSegmentChanged;
+        }
+
+        /// <summary>Die Farbe folgt danach dem Farbschema. Wird sehr oft mit derselben Farbe aufgerufen.</summary>
+        public void SetColor(ResourceKey color)
+        {
+            if (ReferenceEquals(color, _color))
+                return;
+
+            _color = color;
+            SetResourceReference(StrokeProperty, color);
         }
 
         /// <summary>Löst die Linie vom Segment, das sie sonst überdauern kann.</summary>

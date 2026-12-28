@@ -18,8 +18,8 @@ namespace SmaHo_C_IDE.Printing
         /// <exception cref="InvalidDataException">Das Projekt ist fehlerhaft.</exception>
         public static IReadOnlyList<PrintPage> Render(PrintSource source, CancellationToken cancellation = default)
         {
-            // Standardeinstellungen statt der des Benutzers: Hier ließen sich später eigene Farben für die Ausgabe vorgeben
-            var tabs = new TabControl();
+            // Standardeinstellungen und Druckfarben statt der Einstellungen und des Farbschemas des Benutzers
+            var tabs = new TabControl { Resources = PrintColors.CreateResources() };
             new SchematicEditor(tabs).LoadProject(source.Document, source.WireOrders);
             cancellation.ThrowIfCancellationRequested();
 

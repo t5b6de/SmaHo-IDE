@@ -1,6 +1,7 @@
 using SmaHo_C_IDE.Helper;
 using SmaHo_C_IDE.Models.Project;
 using SmaHo_C_IDE.ViewModels.Settings;
+using SmaHo_C_IDE.Views.Coloring;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -80,22 +81,22 @@ namespace SmaHo_C_IDE.Views.Controls
 
         protected override void OnRender(DrawingContext drawingContext)
         {
-            var brushes = AnnotationBrushes.Get(_document.Color);
+            var colors = SchemeColors.GetFrame(_document.Color);
             var area = new Rect(0, 0, Width, Height);
             if (IsSelected)
-                drawingContext.DrawRoundedRectangle(null, new Pen(SelectionBrushes.Halo, cHaloThickness), area, cCornerRadius, cCornerRadius);
+                drawingContext.DrawRoundedRectangle(null, this.GetPen(SchemeColors.SelectionHalo, cHaloThickness), area, cCornerRadius, cCornerRadius);
 
-            var stroke = new Pen(IsSelected ? SelectionBrushes.Outline : brushes.Stroke, cStrokeThickness);
-            drawingContext.DrawRoundedRectangle(brushes.Fill, stroke, area, cCornerRadius, cCornerRadius);
+            var stroke = this.GetPen(IsSelected ? SchemeColors.SelectionOutline : colors.Outline, cStrokeThickness);
+            drawingContext.DrawRoundedRectangle(this.GetBrush(colors.Fill), stroke, area, cCornerRadius, cCornerRadius);
             if (_title == null)
                 return;
 
             var titleArea = new Rect(0, 0, _titleWidth, Math.Min(cTitleHeight, Height));
             // Der Titel darf nicht über die runden Ecken hinausragen
             drawingContext.PushClip(new RectangleGeometry(area, cCornerRadius, cCornerRadius));
-            drawingContext.DrawRectangle(brushes.TitleFill, null, titleArea);
+            drawingContext.DrawRectangle(this.GetBrush(colors.Title), null, titleArea);
             drawingContext.Pop();
-            drawingContext.DrawText(_title, new Point(cTitleMargin, (titleArea.Height - _title.Height) / 2));
+            DrawText(drawingContext, _title, new Point(cTitleMargin, (titleArea.Height - _title.Height) / 2));
         }
     }
 }

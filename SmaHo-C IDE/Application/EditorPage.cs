@@ -7,6 +7,7 @@ using SmaHo_C_IDE.Services;
 using SmaHo_C_IDE.ViewModels;
 using SmaHo_C_IDE.ViewModels.Routing;
 using SmaHo_C_IDE.ViewModels.Settings;
+using SmaHo_C_IDE.Views.Coloring;
 using SmaHo_C_IDE.Views;
 using SmaHo_C_IDE.Views.Controls;
 using SmaHo_C_IDE.Views.Controls.Routing;
@@ -189,10 +190,10 @@ namespace SmaHo_C_IDE.Application
             _temporaryLine = new Polyline
             {
                 StrokeThickness = 2,
-                Stroke = Brushes.DodgerBlue,
                 StrokeDashArray = [4, 2],
                 IsHitTestVisible = false
             };
+            _temporaryLine.SetResourceReference(Shape.StrokeProperty, SchemeColors.ActionPreview);
             Panel.SetZIndex(_temporaryLine, 9);
 
             _snapIndicator = new Ellipse
@@ -200,22 +201,19 @@ namespace SmaHo_C_IDE.Application
                 Width = cSnapIndicatorSize,
                 Height = cSnapIndicatorSize,
                 StrokeThickness = 2,
-                Stroke = Brushes.DodgerBlue,
                 Fill = Brushes.Transparent,
                 IsHitTestVisible = false,
                 Visibility = Visibility.Collapsed
             };
+            _snapIndicator.SetResourceReference(Shape.StrokeProperty, SchemeColors.ActionPreview);
             Panel.SetZIndex(_snapIndicator, 10);
             _canvas.Children.Add(_snapIndicator);
             _canvas.Children.Add(_splitMarks);
             _canvas.Children.Add(_frameHandles);
 
-            _selectionBand = new Rectangle
-            {
-                Stroke = SelectionBrushes.Outline,
-                Fill = SelectionBrushes.BandFill,
-                IsHitTestVisible = false
-            };
+            _selectionBand = new Rectangle { IsHitTestVisible = false };
+            _selectionBand.SetResourceReference(Shape.StrokeProperty, SchemeColors.SelectionOutline);
+            _selectionBand.SetResourceReference(Shape.FillProperty, SchemeColors.SelectionBand);
             Panel.SetZIndex(_selectionBand, 11);
 
             GraphChanged += _viewport.InvalidateExtent;
@@ -463,7 +461,7 @@ namespace SmaHo_C_IDE.Application
             if (EditState.EditMode == EditMode.Remove)
             {
                 var hit = _netManager.FindNearestSegment(pos, WireHitRadius);
-                _netManager.SetSegmentHighlight(hit?.Net, hit?.Segment, hit != null ? Brushes.Crimson : null);
+                _netManager.SetSegmentHighlight(hit?.Net, hit?.Segment, hit != null ? SchemeColors.DeletionPreview : null);
             }
         }
 
@@ -477,7 +475,7 @@ namespace SmaHo_C_IDE.Application
             if (_draggingJunction != null)
             {
                 _draggingJunction.SetPosition(SnapToGridOrGuides(pos, _junctionGuides));
-                ShowSnapIndicator(_draggingJunction.Position, Brushes.DodgerBlue);
+                ShowSnapIndicator(_draggingJunction.Position, SchemeColors.ActionPreview);
             }
 
             _segmentDrag?.Move(pos, GuideSnapDistance);
@@ -914,7 +912,7 @@ namespace SmaHo_C_IDE.Application
             _wireCornerHistory.Clear();
 
             _temporaryLine.Points = [startTarget.SnapPoint, startTarget.SnapPoint];
-            _temporaryLine.Stroke = Brushes.DodgerBlue;
+            _temporaryLine.SetResourceReference(Shape.StrokeProperty, SchemeColors.ActionPreview);
 
             if (!_canvas.Children.Contains(_temporaryLine))
                 _canvas.Children.Add(_temporaryLine);
@@ -951,7 +949,7 @@ namespace SmaHo_C_IDE.Application
                 split == null ? null : new SplitPreview(split.Point, split.IsHorizontal, split.Refusal == null));
 
             bool isPossible = split is { Refusal: null };
-            _netManager.SetSegmentHighlight(split?.Net, split?.Segment, isPossible ? Brushes.DodgerBlue : null);
+            _netManager.SetSegmentHighlight(split?.Net, split?.Segment, isPossible ? SchemeColors.ActionPreview : null);
             _surface.Cursor = split == null ? null : isPossible ? Cursors.Cross : Cursors.No;
         }
 
@@ -1000,7 +998,7 @@ namespace SmaHo_C_IDE.Application
                     .Select(s => s.GetOther(_draggingJunction).Position));
 
                 _netManager.ClearSegmentHighlight();
-                ShowSnapIndicator(_draggingJunction.Position, Brushes.DodgerBlue);
+                ShowSnapIndicator(_draggingJunction.Position, SchemeColors.ActionPreview);
                 _surface.Cursor = Cursors.SizeAll;
                 _surface.CaptureMouse();
                 return;
@@ -1010,7 +1008,7 @@ namespace SmaHo_C_IDE.Application
             if (segHit != null)
             {
                 _segmentDrag = SegmentDragSession.Begin(segHit.Value.Net, segHit.Value.Segment, segHit.Value.SubSegmentIndex, Grid);
-                _netManager.SetSegmentHighlight(_segmentDrag.Net, _segmentDrag.Segment, Brushes.DodgerBlue);
+                _netManager.SetSegmentHighlight(_segmentDrag.Net, _segmentDrag.Segment, SchemeColors.ActionPreview);
                 _surface.Cursor = _segmentDrag.IsHorizontal ? Cursors.SizeNS : Cursors.SizeWE;
                 _surface.CaptureMouse();
                 return;
@@ -1190,7 +1188,7 @@ namespace SmaHo_C_IDE.Application
             if (junctionHit != null)
             {
                 _netManager.ClearSegmentHighlight();
-                ShowSnapIndicator(junctionHit.Value.Junction.Position, Brushes.DodgerBlue);
+                ShowSnapIndicator(junctionHit.Value.Junction.Position, SchemeColors.ActionPreview);
                 _surface.Cursor = Cursors.SizeAll;
                 return;
             }
@@ -1200,7 +1198,7 @@ namespace SmaHo_C_IDE.Application
             var segHit = _netManager.FindNearestSegment(pos, WireHitRadius);
             if (segHit != null)
             {
-                _netManager.SetSegmentHighlight(segHit.Value.Net, segHit.Value.Segment, Brushes.DodgerBlue);
+                _netManager.SetSegmentHighlight(segHit.Value.Net, segHit.Value.Segment, SchemeColors.ActionPreview);
                 _splitMarks.Show([segHit.Value.Segment], HitScale);
                 _surface.Cursor = segHit.Value.IsHorizontal ? Cursors.SizeNS : Cursors.SizeWE;
                 return;
@@ -1235,19 +1233,19 @@ namespace SmaHo_C_IDE.Application
                     _temporaryLine.Points = new PointCollection(BuildPendingRoute(pos, target));
 
                     bool valid = _netManager.CanConnect(_dragStartTarget, target, out bool hasFeedback, out string msg);
-                    Brush previewBrush = !valid
-                        ? Brushes.Crimson
-                        : (hasFeedback ? Brushes.DarkGoldenrod : Brushes.DodgerBlue);
+                    var previewColor = !valid
+                        ? SchemeColors.ActionRefused
+                        : (hasFeedback ? SchemeColors.WireFeedback : SchemeColors.ActionPreview);
 
-                    _temporaryLine.Stroke = previewBrush;
-                    ShowSnapIndicator(target.SnapPoint, previewBrush);
-                    HighlightTargetSegment(target, previewBrush);
+                    _temporaryLine.SetResourceReference(Shape.StrokeProperty, previewColor);
+                    ShowSnapIndicator(target.SnapPoint, previewColor);
+                    HighlightTargetSegment(target, previewColor);
                     StatusChanged?.Invoke(msg, !valid ? StatusSeverity.Error : (hasFeedback ? StatusSeverity.Warning : StatusSeverity.Info));
                 }
                 else
                 {
                     _temporaryLine.Points = new PointCollection(BuildPendingRoute(pos, null));
-                    _temporaryLine.Stroke = Brushes.DodgerBlue;
+                    _temporaryLine.SetResourceReference(Shape.StrokeProperty, SchemeColors.ActionPreview);
                     _snapIndicator.Visibility = Visibility.Collapsed;
                     _netManager.ClearSegmentHighlight();
                 }
@@ -1256,8 +1254,8 @@ namespace SmaHo_C_IDE.Application
             {
                 if (target != null)
                 {
-                    ShowSnapIndicator(target.SnapPoint, Brushes.DodgerBlue);
-                    HighlightTargetSegment(target, Brushes.DodgerBlue);
+                    ShowSnapIndicator(target.SnapPoint, SchemeColors.ActionPreview);
+                    HighlightTargetSegment(target, SchemeColors.ActionPreview);
                 }
                 else
                 {
@@ -1397,9 +1395,9 @@ namespace SmaHo_C_IDE.Application
             return true;
         }
 
-        private void ShowSnapIndicator(Point center, Brush stroke)
+        private void ShowSnapIndicator(Point center, ResourceKey color)
         {
-            _snapIndicator.Stroke = stroke;
+            _snapIndicator.SetResourceReference(Shape.StrokeProperty, color);
             _snapIndicator.Width = cSnapIndicatorSize * HitScale;
             _snapIndicator.Height = cSnapIndicatorSize * HitScale;
             _snapIndicator.StrokeThickness = 2 * HitScale;
@@ -1408,10 +1406,10 @@ namespace SmaHo_C_IDE.Application
             _snapIndicator.Visibility = Visibility.Visible;
         }
 
-        private void HighlightTargetSegment(PreConnectedEndpoint target, Brush brush)
+        private void HighlightTargetSegment(PreConnectedEndpoint target, ResourceKey color)
         {
             if (target.Kind == EndpointKind.Segment && target.Net != null && target.Segment != null)
-                _netManager.SetSegmentHighlight(target.Net, target.Segment, brush);
+                _netManager.SetSegmentHighlight(target.Net, target.Segment, color);
             else
                 _netManager.ClearSegmentHighlight();
         }

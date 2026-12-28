@@ -1,5 +1,6 @@
 using SmaHo_C_IDE.Helper;
 using SmaHo_C_IDE.ViewModels.Settings;
+using SmaHo_C_IDE.Views.Coloring;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -36,6 +37,7 @@ namespace SmaHo_C_IDE.Views.Controls
         protected AnnotationControl()
         {
             IsHitTestVisible = false;
+            this.RedrawOnSchemeChange();
         }
 
         public virtual void SetPosition(double x, double y)
@@ -54,13 +56,20 @@ namespace SmaHo_C_IDE.Views.Controls
         /// <summary>Übernimmt geänderte Eigenschaften in die Anzeige.</summary>
         public abstract void Refresh();
 
+        /// <summary>Noch ohne Farbe, siehe <see cref="DrawText"/>.</summary>
         protected FormattedText CreateText(string text, double fontSize, FontWeight weight) => new(
             text,
             System.Globalization.CultureInfo.CurrentUICulture,
             FlowDirection.LeftToRight,
             new Typeface(SystemFonts.MessageFontFamily, FontStyles.Normal, weight, FontStretches.Normal),
             fontSize,
-            AnnotationBrushes.Text,
+            null,
             VisualTreeHelper.GetDpi(this).PixelsPerDip);
+
+        protected void DrawText(DrawingContext context, FormattedText text, Point position)
+        {
+            text.SetForegroundBrush(this.GetBrush(SchemeColors.AnnotationText));
+            context.DrawText(text, position);
+        }
     }
 }

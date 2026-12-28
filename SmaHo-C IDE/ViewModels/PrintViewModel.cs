@@ -383,7 +383,7 @@ namespace SmaHo_C_IDE.ViewModels
         private DrawingImage CreatePreview(PrintSheet sheet)
         {
             // Das Papier gibt dem Bild die richtige Größe, die Ausgabe selbst enthält es nicht
-            var paper = new GeometryDrawing(Brushes.White, null, new RectangleGeometry(new Rect(sheet.Format.PaperSizeInDips)));
+            var paper = new GeometryDrawing(PrintColors.Paper, null, new RectangleGeometry(new Rect(sheet.Format.PaperSizeInDips)));
             var image = new DrawingImage(new DrawingGroup { Children = { paper, SheetRenderer.Render(sheet, ProjectName, _date) } });
             image.Freeze();
             return image;

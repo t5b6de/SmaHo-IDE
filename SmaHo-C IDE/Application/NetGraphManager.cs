@@ -701,7 +701,7 @@ namespace SmaHo_C_IDE.Application
             return null;
         }
 
-        public void SetSegmentHighlight(MultiPolylineConnector? net, NetSegment? segment, Brush? brush)
+        public void SetSegmentHighlight(MultiPolylineConnector? net, NetSegment? segment, ResourceKey? color)
         {
             if (_highlightedSegment is { Net: var prevNet, Segment: var prevSeg })
             {
@@ -712,9 +712,9 @@ namespace SmaHo_C_IDE.Application
                 _highlightedSegment = null;
             }
 
-            if (net != null && segment != null && brush != null)
+            if (net != null && segment != null && color != null)
             {
-                net.HighlightSegment(segment, brush);
+                net.HighlightSegment(segment, color);
                 _highlightedSegment = (net, segment);
             }
         }

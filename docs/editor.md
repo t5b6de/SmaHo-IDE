@@ -86,3 +86,10 @@ Read only the section you need. Paths are relative to `SmaHo-C IDE/`, except `Mo
 - `PageTabHeader.Pressed` starts it, never while the name is being edited. `+` has no `PageTabHeader`, so it cannot be dragged; a drop behind it lands before it.
 - **Tabs are only rearranged by `ArrangeTabs`** (also for undo and deletion), which moves the other tabs around the selected one. Never take the selected tab out of the `TabControl`: it would lose the keyboard focus, WPF could pass it to `+`, and that creates a page.
 - Page numbers: `RefreshStatsAndConnections` renews the directories and, via `SchematicCheckViewModel.UpdatePageLabels`, the pages named in the check result. References use `EditorPage.Id`, so jumps stay correct.
+
+## Colors (`Views/Coloring/`)
+- `SchemeColors` = keys named after their meaning, `LightScheme.xaml` = values of the user interface, `PrintScheme.xaml` = light scheme plus print-only colors. A test (`ColorSchemeTests`) refuses fixed colors anywhere else; only `Transparent` is allowed, it is needed for mouse hits.
+- **Lookup**: the keys are `ComponentResourceKey`s, so WPF finds the light scheme in `Themes/Generic.xaml` when nothing else is set. That is why it also works without `App`, as in tests. A dictionary with the same keys further up wins: in `App.Resources` for all windows, or at the root of a tree as for printing.
+- **Second scheme** (not built yet): a dictionary with the same keys, added to or removed from `App.Resources.MergedDictionaries` at run time. Everything drawn with these colors follows at once, open windows included. It needs its own brush instances, because `RedrawOnSchemeChange` reacts to a changed brush object.
+- **Not covered**: menus, buttons, text fields, scroll bars, window backgrounds and all texts without an explicit color use the Windows default colors.
+- **Speed**: every page is rebuilt on undo and load, so each `DynamicResource` in a gate counts. `WireLine.SetColor` skips unchanged colors because the style of a net is set again for every added segment.

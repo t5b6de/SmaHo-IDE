@@ -1,4 +1,5 @@
 using SmaHo_C_IDE.ViewModels.Routing;
+using SmaHo_C_IDE.Views.Coloring;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
@@ -14,14 +15,13 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
     {
         private const double cThickness = 9.0;
 
-        private static readonly Pen HaloPen = CreatePen();
-
         public IReadOnlyCollection<NetSegment> Segments { get; private set; } = [];
 
         public WireSelectionHighlight()
         {
             IsHitTestVisible = false;
             Panel.SetZIndex(this, -1);
+            this.RedrawOnSchemeChange();
         }
 
         public void Show(IReadOnlyCollection<NetSegment> segments)
@@ -54,14 +54,9 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
             }
 
             geometry.Freeze();
-            drawingContext.DrawGeometry(null, HaloPen, geometry);
-        }
-
-        private static Pen CreatePen()
-        {
-            var pen = new Pen(SelectionBrushes.Halo, cThickness) { LineJoin = PenLineJoin.Round };
+            var pen = new Pen(this.GetBrush(SchemeColors.SelectionHalo), cThickness) { LineJoin = PenLineJoin.Round };
             pen.Freeze();
-            return pen;
+            drawingContext.DrawGeometry(null, pen, geometry);
         }
     }
 }

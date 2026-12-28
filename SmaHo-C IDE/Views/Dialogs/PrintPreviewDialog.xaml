@@ -1,6 +1,7 @@
 <Window x:Class="SmaHo_C_IDE.Views.Dialogs.PrintPreviewDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:coloring="clr-namespace:SmaHo_C_IDE.Views.Coloring"
         xmlns:helper="clr-namespace:SmaHo_C_IDE.Helper"
         xmlns:services="clr-namespace:SmaHo_C_IDE.Services"
         xmlns:viewmodels="clr-namespace:SmaHo_C_IDE.ViewModels"
@@ -30,9 +31,9 @@
 
         <DockPanel Margin="0,0,12,0">
             <StackPanel DockPanel.Dock="Bottom">
-                <TextBlock x:Name="SkippedLabel" Text="{Binding SkippedText}" Foreground="#9A6700" Style="{StaticResource MessageStyle}" />
-                <TextBlock x:Name="ErrorLabel" Text="{Binding ErrorText}" Foreground="#C62828" Style="{StaticResource MessageStyle}" />
-                <TextBlock Text="{Binding BusyText}" Foreground="#555555" Style="{StaticResource MessageStyle}" />
+                <TextBlock x:Name="SkippedLabel" Text="{Binding SkippedText}" Foreground="{DynamicResource {x:Static coloring:SchemeColors.WarningText}}" Style="{StaticResource MessageStyle}" />
+                <TextBlock x:Name="ErrorLabel" Text="{Binding ErrorText}" Foreground="{DynamicResource {x:Static coloring:SchemeColors.ErrorText}}" Style="{StaticResource MessageStyle}" />
+                <TextBlock Text="{Binding BusyText}" Foreground="{DynamicResource {x:Static coloring:SchemeColors.SecondaryText}}" Style="{StaticResource MessageStyle}" />
                 <ProgressBar IsIndeterminate="{Binding IsBusy, Mode=OneWay}" Height="4" Margin="0,4,0,0"
                              Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
@@ -101,7 +102,7 @@
                 <TextBlock Text="{Binding SheetText, Mode=OneWay}" HorizontalAlignment="Center" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" Margin="8,0" />
             </DockPanel>
-            <Border Background="#D8D8D8" BorderBrush="#B8B8B8" BorderThickness="1" Padding="14">
+            <Border Background="{DynamicResource {x:Static coloring:SchemeColors.PrintPreviewBackground}}" BorderBrush="{DynamicResource {x:Static coloring:SchemeColors.PrintPreviewBorder}}" BorderThickness="1" Padding="14">
                 <Image x:Name="PreviewImage" Source="{Binding Preview}" Stretch="Uniform" />
             </Border>
         </DockPanel>

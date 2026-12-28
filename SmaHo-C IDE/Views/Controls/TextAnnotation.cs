@@ -1,6 +1,7 @@
 using SmaHo_C_IDE.Helper;
 using SmaHo_C_IDE.Models.Project;
 using SmaHo_C_IDE.ViewModels.Settings;
+using SmaHo_C_IDE.Views.Coloring;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -10,8 +11,6 @@ namespace SmaHo_C_IDE.Views.Controls
     /// <summary>Mehrzeiliger Text; umbrochen wird nur, wo der Benutzer es vorgibt. Liegt vor Rahmen, hinter Gattern und Leitungen.</summary>
     public sealed class TextAnnotation : AnnotationControl
     {
-        private static readonly Pen SelectionPen = CreateSelectionPen();
-
         private readonly TextDocument _document;
         private FormattedText _text = null!;
 
@@ -51,16 +50,13 @@ namespace SmaHo_C_IDE.Views.Controls
         protected override void OnRender(DrawingContext drawingContext)
         {
             if (IsSelected)
-                drawingContext.DrawRoundedRectangle(SelectionBrushes.Halo, SelectionPen, Rect.Inflate(new Rect(0, 0, Width, Height), 3, 1), 3, 3);
+            {
+                drawingContext.DrawRoundedRectangle(
+                    this.GetBrush(SchemeColors.SelectionHalo), this.GetPen(SchemeColors.SelectionOutline, 1.5),
+                    Rect.Inflate(new Rect(0, 0, Width, Height), 3, 1), 3, 3);
+            }
 
-            drawingContext.DrawText(_text, new Point(0, 0));
-        }
-
-        private static Pen CreateSelectionPen()
-        {
-            var pen = new Pen(SelectionBrushes.Outline, 1.5);
-            pen.Freeze();
-            return pen;
+            DrawText(drawingContext, _text, new Point(0, 0));
         }
     }
 }

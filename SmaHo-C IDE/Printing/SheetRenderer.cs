@@ -73,8 +73,8 @@ namespace SmaHo_C_IDE.Printing
                 if (x > block.X)
                     context.DrawLine(LinePen, ToDips(new Point(x, block.Top)), ToDips(new Point(x, block.Bottom)));
 
-                DrawText(label, LabelTypeface, cLabelFontSize, Brushes.DimGray, cLabelTop);
-                DrawText(value, ValueTypeface, cValueFontSize, Brushes.Black, cValueTop);
+                DrawText(label, LabelTypeface, cLabelFontSize, PrintColors.TitleBlockLabel, cLabelTop);
+                DrawText(value, ValueTypeface, cValueFontSize, PrintColors.TitleBlockValue, cValueTop);
                 x += width;
 
                 void DrawText(string text, Typeface typeface, double size, Brush brush, double top)
@@ -101,6 +101,6 @@ namespace SmaHo_C_IDE.Printing
             return freezable;
         }
 
-        private static Pen CreatePen() => Freeze(new Pen(Brushes.Black, 0.25 * SheetFormat.DipsPerMillimeter));
+        private static Pen CreatePen() => Freeze(new Pen(PrintColors.TitleBlockLine, 0.25 * SheetFormat.DipsPerMillimeter));
     }
 }
