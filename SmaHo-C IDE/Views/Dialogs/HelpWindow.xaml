@@ -185,6 +185,10 @@
                 </TableRowGroup>
             </Table>
 
+            <Paragraph Style="{StaticResource Heading}">Zuletzt geöffnete Projekte</Paragraph>
+            <Paragraph>Datei &gt; Zuletzt geöffnet zeigt die letzten 10 geöffneten oder neu gespeicherten Projekte, das neueste oben. Der Tooltip nennt den vollständigen Pfad. Automatische Sicherungen stehen nicht in der Liste.</Paragraph>
+            <Paragraph>Wird eine Datei nicht gefunden, z. B. weil ein Netzlaufwerk nicht verbunden ist, bleibt das aktuelle Projekt offen und der Eintrag lässt sich entfernen. „Liste leeren“ entfernt alle Einträge, die Projektdateien bleiben erhalten.</Paragraph>
+
             <Paragraph Style="{StaticResource Heading}">Automatische Sicherungen</Paragraph>
             <Paragraph>Das Projekt wird in festen Abständen gesichert, wenn es sich geändert hat. Der Abstand lässt sich unter Werkzeuge &gt; Einstellungen... ändern, dort lässt sich die Sicherung auch abschalten.</Paragraph>
             <Paragraph>Die Sicherungen liegen neben der Projektdatei: Zu Hauptsteuerung.smaho gehören Hauptsteuerung.shc0 (neueste) bis Hauptsteuerung.shc9 (älteste). Jede ist ein vollständiges Projekt. Speichern und Beenden löschen sie nicht.</Paragraph>

@@ -40,8 +40,26 @@ namespace SmaHo_C_IDE
 
         private readonly IPrintOutput? _printOutput;
 
+        private readonly RecentProjectsStore? _recentProjects;
+
+        /// <summary>Im Menü angezeigte Projekte.</summary>
+        private IReadOnlyList<string> _shownRecentProjects = [];
+
+        /// <summary>So lange darf die Suche nach einem Projekt die Oberfläche anhalten; danach wird sie sichtbar gesperrt.</summary>
+        private static readonly TimeSpan cUnnoticedSearchTime = TimeSpan.FromMilliseconds(200);
+
+        /// <summary>Läuft gerade die Suche nach einem Projekt, während der das Fenster keine Eingaben annimmt?</summary>
+        private bool _isSearchingProject;
+        private bool _isSearchCancelled;
+
         /// <summary>Automatische Sicherung; null = ausgeschaltet, z. B. in Tests.</summary>
         internal AutoBackup? Backups { get; }
+
+        /// <summary>Prüft, ob eine Datei vorhanden ist; läuft im Hintergrund. In Tests ersetzbar.</summary>
+        internal Func<string, bool> FileExists { get; set; } = File.Exists;
+
+        /// <summary>Danach gilt ein Projekt als nicht erreichbar, z. B. auf einem getrennten Netzlaufwerk.</summary>
+        internal TimeSpan ProjectSearchTimeout { get; set; } = TimeSpan.FromSeconds(5);
 
         /// <summary>Fragt nach der zu öffnenden Datei, null = abgebrochen. In Tests ersetzbar.</summary>
         internal Func<string?> ChooseFileToOpen { get; set; }
@@ -84,12 +102,17 @@ namespace SmaHo_C_IDE
         /// <param name="settingsStore">Einstellungsdatei des Benutzers; null = nur Standardwerte, nichts speichern.</param>
         /// <param name="printOutput">Drucker und PDF-Export; null = nicht möglich.</param>
         /// <param name="createBackups">Automatische Sicherung für den Editor des Fensters; null = keine.</param>
+        /// <param name="recentProjects">Zuletzt geöffnete Projekte des Benutzers; null = keine Liste führen.</param>
         public MainWindow(
-            AppSettingsStore? settingsStore, IPrintOutput? printOutput = null, Func<SchematicEditor, AutoBackup>? createBackups = null)
+            AppSettingsStore? settingsStore,
+            IPrintOutput? printOutput = null,
+            Func<SchematicEditor, AutoBackup>? createBackups = null,
+            RecentProjectsStore? recentProjects = null)
         {
             InitializeComponent();
             _settingsStore = settingsStore;
             _printOutput = printOutput;
+            _recentProjects = recentProjects;
             ShowPrintDialog = print => PrintPreviewDialog.ShowFor(print, this);
             ShowAbout = () => new AboutDialog { Owner = this }.ShowDialog();
             ShowHelp = help =>
@@ -130,6 +153,9 @@ namespace SmaHo_C_IDE
             _Editor.PageDeletionRequested += DeletePage;
             this.DataContext = _Editor;
             BuildGridMenu();
+
+            // Das Ereignis kommt auch vom Untermenü selbst: Beide Male den aktuellen Stand aller Fenster zeigen
+            FileMenu.SubmenuOpened += (_, _) => UpdateRecentMenu();
             Backups = createBackups?.Invoke(_Editor);
 
             _Editor.Palette.PropertyChanged += (_, e) =>
@@ -164,6 +190,68 @@ namespace SmaHo_C_IDE
             };
         }
 
+        /// <summary>
+        /// Liest die Liste neu ein. Ob die Projekte vorhanden sind, wird erst beim Anklicken geprüft, weil ein nicht
+        /// erreichbares Netzlaufwerk sonst das Menü aufhielte.
+        /// </summary>
+        private void UpdateRecentMenu()
+        {
+            if (_recentProjects == null)
+                return;
+
+            IReadOnlyList<string> projects;
+            try
+            {
+                projects = _recentProjects.Load();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Bis die Datei wieder lesbar ist, bleibt der zuletzt gelesene Stand stehen
+                return;
+            }
+
+            if (projects.SequenceEqual(_shownRecentProjects))
+                return;
+
+            _shownRecentProjects = projects;
+            RecentMenu.Items.Clear();
+            RecentMenu.IsEnabled = projects.Count > 0;
+            if (projects.Count == 0)
+            {
+                RecentMenu.IsSubmenuOpen = false;
+                return;
+            }
+
+            foreach (var (project, label) in projects.Zip(ProjectLabels.Create(projects)))
+            {
+                // Ein einzelner Unterstrich würde als Zugriffstaste verschwinden
+                var item = new MenuItem { Header = label.Replace("_", "__"), ToolTip = project };
+                item.Click += async (_, _) => await OpenRecentAsync(project);
+                RecentMenu.Items.Add(item);
+            }
+
+            var clear = new MenuItem { Header = "Liste _leeren" };
+            clear.Click += (_, _) => ChangeRecentProjects(r => r.Clear());
+            RecentMenu.Items.Add(new Separator());
+            RecentMenu.Items.Add(clear);
+        }
+
+        /// <summary>Ändert die Liste. Ein Fehler steht nur in der Statusleiste, weil das Projekt selbst nicht betroffen ist.</summary>
+        private void ChangeRecentProjects(Action<RecentProjectsStore> change)
+        {
+            if (_recentProjects == null)
+                return;
+
+            try
+            {
+                change(_recentProjects);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _Editor.ShowWarning($"Die Liste der zuletzt geöffneten Projekte konnte nicht gespeichert werden: {ex.Message}");
+            }
+        }
+
         protected override void OnSourceInitialized(EventArgs e)
         {
             base.OnSourceInitialized(e);
@@ -185,6 +273,7 @@ namespace SmaHo_C_IDE
         protected override void OnClosing(CancelEventArgs e)
         {
             base.OnClosing(e);
+            _isSearchCancelled = true;
             if (!e.Cancel && !ConfirmDiscardChanges())
                 e.Cancel = true;
 
@@ -298,9 +387,64 @@ namespace SmaHo_C_IDE
             if (!ConfirmDiscardChanges())
                 return;
 
-            if (ChooseFileToOpen() is not string path)
+            if (ChooseFileToOpen() is string path)
+                OpenFile(path);
+        }
+
+        /// <summary>Öffnet einen Eintrag aus "Zuletzt geöffnet". Fehlt die Datei, bleibt das aktuelle Projekt offen.</summary>
+        internal async Task OpenRecentAsync(string path)
+        {
+            if (_isSearchingProject)
                 return;
 
+            // Erst suchen, dann fragen: Ohne Datei gibt es keinen Grund, das aktuelle Projekt zu speichern
+            if (await FindProjectAsync(path) is not bool isFound)
+                return;
+
+            if (!isFound)
+            {
+                if (Confirm(
+                    $"Das Projekt wurde nicht gefunden oder ist nicht erreichbar:\n\n{path}\n\n" +
+                    "Eintrag aus der Liste \"Zuletzt geöffnet\" entfernen?"))
+                    ChangeRecentProjects(r => r.Remove(path));
+                return;
+            }
+
+            if (ConfirmDiscardChanges())
+                OpenFile(path);
+        }
+
+        /// <summary>
+        /// Sucht die Datei im Hintergrund. Dauert es länger, nimmt das Fenster solange keine Eingaben an, damit sich das
+        /// aktuelle Projekt bis zum Öffnen nicht ändert; schließen lässt es sich weiterhin.
+        /// </summary>
+        /// <returns>null = das Fenster wurde inzwischen geschlossen oder sollte es werden.</returns>
+        private async Task<bool?> FindProjectAsync(string path)
+        {
+            var search = Task.Run(() => FileExists(path));
+            if (search.Wait(cUnnoticedSearchTime))
+                return search.Result;
+
+            var content = (UIElement)Content;
+            _isSearchingProject = true;
+            _isSearchCancelled = false;
+            content.IsEnabled = false;
+            _Editor.ShowInfo($"Suche {path}…");
+            try
+            {
+                bool isFound = await Task.WhenAny(search, Task.Delay(ProjectSearchTimeout)) == search && await search;
+                return _isSearchCancelled ? null : isFound;
+            }
+            finally
+            {
+                content.IsEnabled = true;
+                _isSearchingProject = false;
+                _Editor.UpdateDefaultModeStatus();
+            }
+        }
+
+        private void OpenFile(string path)
+        {
             bool isOpened = TryFileAction("Das Projekt konnte nicht geöffnet werden.", () =>
             {
                 // Neben einer Sicherung im Benutzerprofil liegt kein Projekt, das sich als Ziel vorschlagen ließe
@@ -309,8 +453,12 @@ namespace SmaHo_C_IDE
                 else
                     _Editor.OpenProject(path);
             });
-            if (isOpened)
-                Backups?.ProjectOpened(openedFrom: path);
+            if (!isOpened)
+                return;
+
+            Backups?.ProjectOpened(openedFrom: path);
+            if (!BackupFiles.IsBackup(path))
+                ChangeRecentProjects(r => r.Add(path));
         }
 
         private bool SaveProject()
@@ -324,7 +472,11 @@ namespace SmaHo_C_IDE
             string? path = target == null
                 ? ChooseFileToSave(_Editor.ProjectName, null)
                 : ChooseFileToSave(Path.GetFileName(target), Path.GetDirectoryName(target));
-            return path != null && SaveProjectTo(path);
+            if (path == null || !SaveProjectTo(path))
+                return false;
+
+            ChangeRecentProjects(r => r.Add(path));
+            return true;
         }
 
         private bool SaveProjectTo(string path)
@@ -573,6 +725,9 @@ namespace SmaHo_C_IDE
 
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
         {
+            if (_isSearchingProject)
+                return;
+
             if (_Editor.IsRenamingPage)
             {
                 // Dateibefehle bleiben möglich (sie übernehmen den Namen), Prüfen lässt die Eingabe offen,

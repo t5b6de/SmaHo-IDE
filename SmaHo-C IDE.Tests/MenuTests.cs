@@ -119,7 +119,8 @@ namespace SmaHo_C_IDE.Tests
         {
             string help = HelpText;
             foreach (string text in new[]
-                { "Werkzeuge", "Maus", "Tastenkürzel", "Automatische Sicherungen", ".shc0", ".shc9", @"%LOCALAPPDATA%\SmaHo-C IDE\Backups", "Projekt öffnen..." })
+                { "Werkzeuge", "Maus", "Tastenkürzel", "Automatische Sicherungen", ".shc0", ".shc9", @"%LOCALAPPDATA%\SmaHo-C IDE\Backups", "Projekt öffnen...",
+                  "Zuletzt geöffnet", "Liste leeren" })
                 StringAssert.Contains(help, text);
 
             // Der beschriebene Dateityp muss im Dialog wirklich so heißen

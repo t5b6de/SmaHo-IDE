@@ -19,9 +19,11 @@
     <DockPanel>
         <!-- Menüleiste -->
         <Menu DockPanel.Dock="Top">
-            <MenuItem Header="_Datei">
+            <MenuItem x:Name="FileMenu" Header="_Datei">
                 <MenuItem Header="Neues Projekt" InputGestureText="Strg+N" Click="NewProject_Click" />
                 <MenuItem Header="Projekt öffnen..." InputGestureText="Strg+O" Click="OpenProject_Click" />
+                <!-- Einträge werden in MainWindow.xaml.cs erzeugt -->
+                <MenuItem x:Name="RecentMenu" Header="Zuletzt geöffnet" IsEnabled="False" />
                 <Separator/>
                 <MenuItem Header="Projekt speichern" InputGestureText="Strg+S" Click="SaveProject_Click" />
                 <MenuItem Header="Projekt speichern unter..." InputGestureText="Strg+Umschalt+S" Click="SaveProjectAs_Click" />

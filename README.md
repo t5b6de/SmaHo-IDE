@@ -21,7 +21,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 
 ### Bereits implementiert
 - **Hauptfenster & Navigation** (`MainWindow.xaml`)
-  - Menüleiste mit Projektdateien, Drucken und PDF-Export (`Datei`), Undo/Redo, Ausschneiden/Kopieren/Einfügen, Namen der Ein-/Ausgänge und neuen Zeichnungen (`Bearbeiten`), Zoom, Raster und Gatter-Leiste (`Ansicht`), Schaltplanprüfung und Einstellungen (`Werkzeuge`) sowie Bedienungshilfe und Versionsangaben (`Hilfe`). Die Einträge für Controller und Debugfunktion sind bis zu ihrer Umsetzung ausgegraut.
+  - Menüleiste mit Projektdateien, zuletzt geöffneten Projekten, Drucken und PDF-Export (`Datei`), Undo/Redo, Ausschneiden/Kopieren/Einfügen, Namen der Ein-/Ausgänge und neuen Zeichnungen (`Bearbeiten`), Zoom, Raster und Gatter-Leiste (`Ansicht`), Schaltplanprüfung und Einstellungen (`Werkzeuge`) sowie Bedienungshilfe und Versionsangaben (`Hilfe`). Die Einträge für Controller und Debugfunktion sind bis zu ihrer Umsetzung ausgegraut.
   - Linke Werkzeugleiste mit Modus-Umschaltung (`Select`, `AddGate`, `Connect`, `Remove`) inkl. Tooltips, `Esc`-Abbruch und Statusleiste mit Live-Diagnose & Zählern der aktuellen Zeichnung.
   - Gatter-Leiste neben der Werkzeugleiste: alle Gattertypen mit Symbol und Namen in aufklappbaren Gruppen. Klick oder `Enter` startet das Platzieren, Ziehen auf die Zeichenfläche setzt genau ein Gatter. Die Gruppe `Beschriftung` enthält Texte und Rahmen. Der Button `Gatter hinzufügen` nimmt den zuletzt benutzten Typ; `Esc` oder Rechtsklick beendet das Platzieren. Breite, Sichtbarkeit (`Ansicht` > `Gatter-Leiste`) und aufgeklappte Gruppen bleiben gespeichert.
   - Mehrere Zeichnungen über Tabs (`+`-Tab für neue Zeichnungen), jede mit praktisch unbegrenzter Zeichenfläche.
@@ -30,6 +30,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
   - Einstellungsdialog (`Werkzeuge` > `Einstellungen...`) mit getrennten Bereichen für das Programm (Darstellung des Rasters, automatische Sicherung, Vorgaben für neue Projekte; gespeichert pro Benutzer unter `%APPDATA%\SmaHo-C IDE\settings.json`) und das aktuelle Projekt.
 - **Projektdateien & Undo/Redo**
   - Neu, Öffnen, Speichern und Speichern unter (`.smaho`, JSON) mit Rückfrage bei ungespeicherten Änderungen.
+  - Die letzten 10 Projekte unter `Datei` > `Zuletzt geöffnet`, das neueste oben, mit dem vollständigen Pfad als Tooltip. Fehlt eine Datei oder ist ihr Laufwerk nicht erreichbar, bietet die IDE an, den Eintrag zu entfernen; `Liste leeren` entfernt alle. Gespeichert pro Benutzer unter `%APPDATA%\SmaHo-C IDE\recent.json`.
   - Automatische Sicherung alle 5 Minuten (Abstand einstellbar, abschaltbar), sofern sich etwas geändert hat: `Hauptsteuerung.shc0` (neueste) bis `Hauptsteuerung.shc9` (älteste) neben der Projektdatei, jeweils vollständige Projektdateien. Öffnen über `Projekt öffnen...` mit dem Dateityp `Automatische Sicherungen`; Speichern fragt danach nach dem Ziel.
   - Noch nie gespeicherte Projekte werden bis zum ersten Speichern unter `%LOCALAPPDATA%\SmaHo-C IDE\Backups` gesichert. Nach einem Absturz bietet die IDE beim nächsten Start die neueste Sicherung an.
   - `Strg+Z` / `Strg+Y` für alle Änderungen am Schaltplan einschließlich Zeichnungen, bis zu 100 Schritte.

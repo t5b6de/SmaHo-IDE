@@ -1345,7 +1345,7 @@ namespace SmaHo_C_IDE.Application
                 ActivatePage(_pages[index]);
         }
 
-        private void UpdateDefaultModeStatus()
+        internal void UpdateDefaultModeStatus()
         {
             StatusSeverity = StatusSeverity.Info;
             StatusText = _currentMode switch

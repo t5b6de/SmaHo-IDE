@@ -17,7 +17,8 @@ namespace SmaHo_C_IDE
             var window = new MainWindow(
                 new AppSettingsStore(AppSettingsStore.UserFilePath),
                 new WindowsPrintOutput(),
-                editor => new AutoBackup(editor, new BackupSession(BackupSession.UserFolder)));
+                editor => new AutoBackup(editor, new BackupSession(BackupSession.UserFolder)),
+                new RecentProjectsStore(RecentProjectsStore.UserFilePath));
             window.Show();
             window.OfferCrashedSessions();
         }
