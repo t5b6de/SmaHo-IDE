@@ -65,11 +65,12 @@ Where wires of different nets cross without connection, the wire drawn last gets
 - **Validation (`CanConnect`)**:
   - Blocks connecting the same target or two points already in the same net.
   - Enforces at most **1 Output pin** per net (prevents Output-to-Output short circuits and merging two driven nets).
-  - Enforces at most **`MaxOutputUsage = 15` Input pins** per net (IDE limit; the firmware's list gates hold 16 targets and can be chained).
+  - No limit for Input pins. What the controller cannot hold is reported by the check only (`TooManyLists`, `TooManyEvents`), not while drawing or loading.
   - Allows Input-to-Input wiring and dragging in any direction (Output->Input, Input->Output, Pin->Wire, Wire->Wire).
 - **Merging & Branching (`TryConnect`)**:
   - Connecting onto a `NetSegment` splits it via `MultiPolylineConnector.SplitSegment` by inserting a `JunctionNetNode`.
   - Connecting two separate nets merges them via `MultiPolylineConnector.Absorb`.
+  - Nets can have hundreds of segments (256 outputs on one source). Code that adds many segments at once uses `AddSegmentWithoutRefresh` and calls `RefreshVisuals` once at the end; refreshing after each one made loading and undo several times slower.
 - **Disconnecting & Splitting (`RemoveSegment` & `RemoveGates`)**:
   - Removing a wire segment or deleting gates runs `MultiPolylineConnector.PruneJunctions()` (removes degree-0/1 stubs and merges degree-2 pass-through junctions back into a single segment) and `ExtractConnectedComponents()` (BFS).
   - If disconnected into 2+ components, splits cleanly into separate `MultiPolylineConnector` nets (updating driven/undriven styles automatically).

@@ -10,12 +10,10 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
 {
     /// <summary>
     /// Repräsentiert ein zusammenhängendes elektrisches Netz (Graph aus Pin-/Verzweigungsknoten und Leitungssegmenten)
-    /// auf einem <see cref="Canvas"/>. Ein Netz darf maximal einen Ausgang (Treiber) und bis zu 15 Eingänge besitzen.
+    /// auf einem <see cref="Canvas"/>. Ein Netz darf maximal einen Ausgang (Treiber) und beliebig viele Eingänge besitzen.
     /// </summary>
     public class MultiPolylineConnector : IDisposable
     {
-        public const int MaxOutputUsage = 15;
-
         private static readonly DoubleCollection UndrivenDashArray = (DoubleCollection)new DoubleCollection([5, 3]).GetAsFrozen();
 
         private readonly Canvas _canvas;
@@ -57,6 +55,13 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
 
         public void AddSegment(NetSegment segment)
         {
+            AddSegmentWithoutRefresh(segment);
+            RefreshVisuals();
+        }
+
+        /// <summary>Für viele Segmente nacheinander, deren Darstellung erst am Ende mit <see cref="RefreshVisuals"/> stimmen muss.</summary>
+        public void AddSegmentWithoutRefresh(NetSegment segment)
+        {
             if (!_nodes.Contains(segment.NodeA))
                 AddNode(segment.NodeA);
             if (!_nodes.Contains(segment.NodeB))
@@ -67,6 +72,10 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
 
             _segments.Add(segment);
             AttachSegmentVisual(segment);
+        }
+
+        public void RefreshVisuals()
+        {
             UpdateJunctionVisibility();
             UpdateVisualStyle();
         }
@@ -239,10 +248,9 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
                 AddNode(node);
 
             foreach (var seg in segments)
-                AddSegment(seg);
+                AddSegmentWithoutRefresh(seg);
 
-            UpdateJunctionVisibility();
-            UpdateVisualStyle();
+            RefreshVisuals();
         }
 
         /// <summary>
@@ -419,11 +427,9 @@ namespace SmaHo_C_IDE.Views.Controls.Routing
 
         private void UpdateJunctionVisibility()
         {
+            var degrees = _segments.SelectMany(s => new[] { s.NodeA, s.NodeB }).CountBy(node => node).ToDictionary();
             foreach (var (junction, dot) in _junctionDots)
-            {
-                int degree = GetIncidentSegments(junction).Count;
-                dot.Visibility = degree >= 3 ? Visibility.Visible : Visibility.Collapsed;
-            }
+                dot.Visibility = degrees.GetValueOrDefault(junction) >= 3 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private static void PositionJunctionDot(Ellipse dot, Point position)

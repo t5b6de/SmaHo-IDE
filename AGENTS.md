@@ -39,7 +39,7 @@ Code paths are relative to `SmaHo-C IDE/`; `Models/` and `Compiler/` lie in `Sma
 | Properties dialog of an element | `ViewModels/Settings/`, `Views/Dialogs/GateSettingsDialog` | gates.md, "Gate Settings Dialogs" | by gate |
 | Signals between pages | `ViewModels/SignalDirectory.cs`, `SignalFlagViewModel.cs` | gates.md, "Cross-Page Signals" | `SignalFlagTests` |
 | Ports and names of inputs/outputs | `Models/IoNameTable.cs`, `ViewModels/IoPortDirectory.cs`, `IoOverviewViewModel.cs` | gates.md, "I/O Ports and Names" | `IoNameTests`, `IoOverviewTests` |
-| Wires: nets, connecting, routing, dragging | `Application/NetGraphManager.cs`, `ViewModels/Routing/`, `Application/SegmentDragSession.cs` | routing-and-nets.md §1 | `WireDrawingTests` |
+| Wires: nets, connecting, routing, dragging | `Application/NetGraphManager.cs`, `ViewModels/Routing/`, `Application/SegmentDragSession.cs` | routing-and-nets.md §1 | `WireDrawingTests`, `LargeNetTests` |
 | Wires: splitting / arcs at crossings | `NetSegment.Splits` / `ViewModels/Routing/WireCrossings.cs` | routing-and-nets.md, "Split Points" / "Crossing Arcs" | `WireSplitTests`, `WireCrossingTests` |
 | Feedback loops in the editor | `Application/GateGraph.cs` | routing-and-nets.md, "Page-Wide Coordinator" | `GateGraphTests` |
 | Project file, loading, saving | `Models/Project/`, `SchematicEditor.ExportProject` / `LoadProject` | project-and-settings.md, "Project Model" | `ProjectFileTests`, `ProjectSerializerTests` (C) |
@@ -71,7 +71,7 @@ Code paths are relative to `SmaHo-C IDE/`; `Models/` and `Compiler/` lie in `Sma
 ## 5. Pitfalls
 - `GateConnectionModel` is not suitable for the compiler, which uses `Compiler/Netlist.cs`: gate IDs are only unique within one pool (`I0`, `B0`, `D0` all have ID 0), it carries no `GateType`, `FromIndex`/`ToIndex` are global anchor indices (an output index is offset by the gate's input count), and signal flags appear with ID -1.
 - Pin order = anchor order = firmware pin order (inputs, then outputs) and part of the file format. Never reorder the anchors of an existing gate.
-- `MultiPolylineConnector.MaxOutputUsage = 15` inputs per net is an IDE limit, not a firmware one. List gates (fan-out) are created by `EepromCompiler` and invisible to the user.
+- Nets have no limit for inputs in the editor; only the check reports what the controller cannot hold. List gates (fan-out) are created by `EepromCompiler` and invisible to the user.
 - Images do not fit firmware <= 2.1, whose smaller limits lead to other addresses and gate IDs.
 
 ## 6. Build and Test

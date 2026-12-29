@@ -113,13 +113,6 @@ namespace SmaHo_C_IDE.Application
                 return false;
             }
 
-            int inputCount = CountInputs(netA, start) + CountInputs(netB, end);
-            if (inputCount > MultiPolylineConnector.MaxOutputUsage)
-            {
-                message = $"Maximale Anzahl von {MultiPolylineConnector.MaxOutputUsage} Eingängen pro Netz überschritten.";
-                return false;
-            }
-
             hasFeedbackWarning = WouldCreateCycle(start, netA, end, netB);
             message = hasFeedbackWarning
                 ? "Warnung: Rückkopplung ohne Speicherglied – kann die Logik des Controllers blockieren."
@@ -455,13 +448,13 @@ namespace SmaHo_C_IDE.Application
                 int drawOrder = drawOrders.TryDequeue(out int known) ? known : _lastDrawOrder + 1;
                 _lastDrawOrder = Math.Max(_lastDrawOrder, drawOrder);
                 var splits = OrthogonalRouter.FindStraightPoints(segment.Points.Select(p => new Point(p.X, p.Y)).ToList());
-                net.AddSegment(new NetSegment(from, to, RestoreRoute(segment.Points, splits, from, to), _grid, drawOrder, splits));
+                net.AddSegmentWithoutRefresh(new NetSegment(from, to, RestoreRoute(segment.Points, splits, from, to), _grid, drawOrder, splits));
             }
 
             if (net.OutputPins.Count > 1)
                 throw new InvalidDataException("Ein Netz hat mehr als einen Ausgang.");
-            if (net.InputPins.Count > MultiPolylineConnector.MaxOutputUsage)
-                throw new InvalidDataException($"Ein Netz hat mehr als {MultiPolylineConnector.MaxOutputUsage} Eingänge.");
+
+            net.RefreshVisuals();
 
             var components = net.ExtractConnectedComponents();
             if (components.Count != 1 || components[0].Nodes.Count != net.Nodes.Count)
@@ -816,7 +809,8 @@ namespace SmaHo_C_IDE.Application
 
         private (NetNode Node, List<Point> Route) ReattachAtDivergence(MultiPolylineConnector net, NetNode node, List<Point> route)
         {
-            for (int guard = 0; guard < 32; guard++)
+            // Endet immer: Jeder Durchlauf kürzt die Führung um das gemeinsame Stück
+            while (true)
             {
                 NetSegment? bestSeg = null;
                 double bestShared = OrthogonalRouter.Epsilon;
@@ -962,7 +956,8 @@ namespace SmaHo_C_IDE.Application
                 foreach (var n in validNodes)
                     net.AddNode(n);
                 foreach (var s in validSegments)
-                    net.AddSegment(s);
+                    net.AddSegmentWithoutRefresh(s);
+                net.RefreshVisuals();
 
                 return;
             }
@@ -977,7 +972,8 @@ namespace SmaHo_C_IDE.Application
                 foreach (var n in compNodes)
                     splitNet.AddNode(n);
                 foreach (var s in compSegments)
-                    splitNet.AddSegment(s);
+                    splitNet.AddSegmentWithoutRefresh(s);
+                splitNet.RefreshVisuals();
 
                 _nets.Add(splitNet);
             }
@@ -1059,14 +1055,6 @@ namespace SmaHo_C_IDE.Application
                 return net.OutputPins.Count;
 
             return ep.Kind == EndpointKind.Pin && ep.IsOutput ? 1 : 0;
-        }
-
-        private static int CountInputs(MultiPolylineConnector? net, PreConnectedEndpoint ep)
-        {
-            if (net != null)
-                return net.InputPins.Count;
-
-            return ep.Kind == EndpointKind.Pin && !ep.IsOutput ? 1 : 0;
         }
 
         private static LogicGateBaseViewModel? GetCandidateDriverGate(PreConnectedEndpoint ep, MultiPolylineConnector? net)
