@@ -101,8 +101,7 @@ namespace SmaHo_C_IDE.Compiler
 
             foreach (var (source, sinks) in netlist.Sources)
             {
-                // Bei jeder Struktur stehen die Ziele am Anfang, beim MDS drei hintereinander
-                int address = EepromLayout.GetAddress(source.GateType, source.GateId) + (2 * source.Pin);
+                int address = EepromLayout.GetAddress(source.GateType, source.GateId) + (EepromLayout.TargetSize * source.Pin);
                 WriteUInt16(address, Connect(sinks.Select(EepromLayout.GetInputId).ToList()));
             }
 
@@ -118,16 +117,16 @@ namespace SmaHo_C_IDE.Compiler
             if (StandardGateModel.IsStandardType(gate.Type))
             {
                 var model = new StandardGateModel(gate.Id!.Value, gate.Type);
-                _image[EepromLayout.GetAddress(gate.Type, model.Id) + 2] = model.FirmwareTypeCode;
+                _image[EepromLayout.GetAddress(gate.Type, model.Id) + EepromLayout.StandardTypeOffset] = model.FirmwareTypeCode;
             }
             else if (DelayGateModel.IsDelayType(gate.Type))
             {
                 var model = new DelayGateModel(gate.Id!.Value, gate.Type);
                 model.ReadSettings(gate);
                 int address = EepromLayout.GetAddress(gate.Type, model.Id);
-                WriteUInt16(address + 2, model.Time1);
-                WriteUInt16(address + 4, model.Time2); // ohne zweite Zeit 0, sonst ignoriert die Firmware das Gatter
-                _image[address + 6] = model.FirmwareTypeCode;
+                WriteUInt16(address + EepromLayout.DelayTime1Offset, model.Time1);
+                WriteUInt16(address + EepromLayout.DelayTime2Offset, model.Time2); // ohne zweite Zeit 0, sonst ignoriert die Firmware das Gatter
+                _image[address + EepromLayout.DelayTypeOffset] = model.FirmwareTypeCode;
             }
         }
 
@@ -153,7 +152,7 @@ namespace SmaHo_C_IDE.Compiler
                 int address = EepromLayout.GetListAddress(first + i);
                 _image[address] = (byte)members.Count;
                 for (int m = 0; m < members.Count; m++)
-                    WriteUInt16(address + 1 + (2 * m), members[m]);
+                    WriteUInt16(address + EepromLayout.ListMembersOffset + (EepromLayout.TargetSize * m), members[m]);
             }
 
             return EepromLayout.GetListInputId(first);

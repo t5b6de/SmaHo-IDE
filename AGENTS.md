@@ -6,7 +6,7 @@
 WPF desktop schematic editor (`.NET 10`, `net10.0-windows`) for a custom Smart Home microcontroller programmed with logic gates (similar to Siemens LOGO!).
 
 - **Forward flow**: draw schematic -> compile to the controller's EEPROM image (done, checked with `F7`) -> upload over TCP (on hold until there is a test controller, roadmap §3).
-- **Reverse flow** (planned): read the EEPROM -> reconstruct the schematic with auto-layout. Positions live only in project files.
+- **Reverse flow** (decoding done, layout planned, roadmap §4): read the EEPROM -> reconstruct the schematic with auto-layout. Positions live only in project files.
 - **MCU semantics**: event-driven, not cyclic: only signal *changes* travel from gate to gate through a queue (127 usable entries). Feedback through flip-flops, delays or MDS is fine. A purely combinational loop that keeps toggling (e.g. `NOT` onto itself) **blocks the logic permanently**. The editor only warns; the compiler rejects such loops.
 - What users can do: `README.md` (German). What is open: [docs/roadmap-and-specs.md](docs/roadmap-and-specs.md) §2 and §5.
 
@@ -49,6 +49,7 @@ Code paths are relative to `SmaHo-C IDE/`; `Models/` and `Compiler/` lie in `Sma
 | Backups, crash recovery | `Application/AutoBackup.cs`, `Services/Backup*.cs` | project-and-settings.md, "Automatic Backups" | `BackupTests`, `BackupFilesTests` |
 | Schematic check (`F7`) | `ViewModels/SchematicCheckViewModel.cs`, `Views/Controls/CheckResultPanel` | compiler.md, "Checking the Schematic" | `SchematicCheckTests` |
 | Compiler, EEPROM image | `Compiler/NetlistCompiler.cs`, `EepromCompiler.cs`, `EepromLayout.cs` | compiler.md | `NetlistCompilerTests` (C), `EepromCompilerTests` (C) |
+| Reading an EEPROM image back | `Compiler/EepromDecoder.cs` | compiler.md, "Decoding an Image" | `EepromDecoderTests` (C) |
 | Export of the EEPROM image (`.bin`) | `MainWindow.ExportImage`, `Compiler/EepromFile.cs` | compiler.md, "Exporting the Image" | `ExportImageTests`, `EepromFileTests` (C) |
 | Printing, PDF | `Printing/`, `ViewModels/PrintViewModel.cs` | printing.md | `PrintDialogTests`, `PrintSheetTests` |
 | Debugger, packets | `SmaHo-C Debugger/` | debugger-protocol.md | – |

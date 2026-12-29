@@ -28,6 +28,12 @@
             _ => throw new InvalidOperationException(),
         };
 
+        /// <summary>Umkehrung von <see cref="FirmwareTypeCode"/>; null bei einem unbekannten Code.</summary>
+        public static GateType? FindType(byte firmwareTypeCode) => Enum.GetValues<GateType>()
+            .Where(IsStandardType)
+            .Select(type => (GateType?)type)
+            .FirstOrDefault(type => new StandardGateModel(PlaceholderId, type!.Value).FirmwareTypeCode == firmwareTypeCode);
+
         public static bool IsStandardType(GateType type) => type is
             GateType.And or GateType.Or or GateType.Not or GateType.Nand or
             GateType.Nor or GateType.Xor or GateType.RSFlipFlop or GateType.TFlipFlop;

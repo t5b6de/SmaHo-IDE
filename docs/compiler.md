@@ -18,9 +18,20 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/` and `Compiler/`, which li
 - **List gates**: a source with 2–16 sinks gets one list, more are chained (15 sinks + reference to the next list). Lists are numbered in netlist order. More than 45 lists is `TooManyLists`, naming all branching sources.
 - **`TooManyEvents`** (warning): a source puts more than `MaxEventsAtOnce` = 100 entries into the firmware queue (127 usable) through its lists, chain references included, so from 95 sinks on. Only direct sinks count, not what the triggered gates send on.
 - **Gate settings** are written through the models (`FirmwareTypeCode`, `ReadSettings`), so defaults and the unused second time (0) follow the same rules as in the editor.
+- Field offsets inside the structs are constants in `EepromLayout`, shared with the decoder.
 - **Names**: UTF-8 padded with `0x00`, also for ports without a gate; unnamed ports stay `0xFF`. Virtual inputs/outputs have their own areas at `0xA000` / `0xB000`, physical ones at `0xC000` / `0xE000`. `IoNameTable.Check` holds the rules for loading and compiling.
 
 - **`Usage`** (`ResourceUsage`): used/available for every `ControllerResource`, also when there are errors. Gates and ports are counted from the document, lists by the compiler. `Used` of the lists is null as soon as `NetlistCompiler` reports an error (no netlist); with `TooManyLists` or `InvalidIoName` it is known and may exceed `Available`.
+
+## Decoding an Image (`SmaHo-C.Core/Compiler/EepromDecoder.cs`)
+- `EepromDecoder.Decode(byte[])` -> `EepromDecodeResult(Project?, Netlist?, Messages)`, the reverse of `EepromCompiler`; both results are null as soon as there is an error. Not used by the IDE yet (roadmap §4).
+- **`Project`**: one page with all gates at the origin and one net per source, with a segment without points from the output to each input. It can be compiled again at once and gives the same image, but still needs a layout. **`Netlist`** is the same graph, in the form of `NetlistCompiler`, as input for the layout.
+- **Any content is allowed.** The image has no identifier, so types, times, targets, pins and drivers are all checked and errors refuse the image. Follow-up messages of an invalid gate are left out, and more than 20 messages of one kind are cut short.
+- **Lists** are followed with a set of visited lists per source: loops end, and lists that point to the same next list many times do not multiply the paths. A loop is an error even if no source leads to it.
+- **Accepted silently**, because the firmware ignores it too: the pin of a list target, list entries without a target, the same input twice from one source, an unused second time up to the limit, anything in the free area.
+- **Warnings** (the part is dropped): data in an entry marked as empty, a list without a source, an unreadable port name.
+- Combinational loops are decoded without a message; the schematic check reports them afterwards, where the user can see and fix them.
+- Unconnected inputs, outputs and MDS are lost, since only standard gates and delays have a type field. Names of ports are kept anyway.
 
 ## Exporting the Image (`MainWindow.ExportImage`, `Compiler/EepromFile.cs`)
 - `Datei > Exportieren (EEPROM-Abbild)...`: `SchematicEditor.CompileImage()` compiles the current state like the check and shows the messages in the same panel, which only opens by itself if there are any. Errors end the export there; otherwise one prompt (`Confirm`) names the number of warnings and the required firmware.

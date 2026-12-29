@@ -2,6 +2,24 @@ using SmaHo_C_IDE.Models;
 
 namespace SmaHo_C_IDE.Compiler
 {
+    internal enum EepromTargetKind
+    {
+        NotConnected,
+
+        /// <summary>Außerhalb aller Bereiche, die Firmware verwirft solche Ziele.</summary>
+        Invalid,
+
+        Standard,
+        Delay,
+        Mds,
+        List,
+        Output,
+        VirtualOutput,
+    }
+
+    /// <summary>Zerlegte <c>gateInputId</c>; <paramref name="Index"/> zählt innerhalb der Art.</summary>
+    internal readonly record struct EepromTarget(EepromTargetKind Kind, int Index = 0, int Pin = 0);
+
     /// <summary>
     /// Speicherkarte und ID-Schema des Controllers ab Firmware 2.2 (<c>eeprom-speicherlayout.md</c>, §3 bis §5).
     /// </summary>
@@ -26,6 +44,14 @@ namespace SmaHo_C_IDE.Compiler
 
         /// <summary><c>GATE_LIST_ENTRIES</c></summary>
         public const int ListEntries = 16;
+
+        // Felder innerhalb der Strukturen; die Ziele stehen immer am Anfang, beim MDS drei hintereinander
+        internal const int TargetSize = 2;
+        internal const int StandardTypeOffset = 2;
+        internal const int DelayTime1Offset = 2;
+        internal const int DelayTime2Offset = 4;
+        internal const int DelayTypeOffset = 6;
+        internal const int ListMembersOffset = 1;
 
         private const int InputSize = 2;
         private const int StandardSize = 3;
@@ -102,6 +128,40 @@ namespace SmaHo_C_IDE.Compiler
         }
 
         public static ushort GetListInputId(int list) => Combine(StandardCount + DelayCount + MdsCount + list, 0);
+
+        /// <summary>
+        /// Umkehrung von <see cref="GetInputId"/> und <see cref="GetListInputId"/>. Prüft nur die Bereiche; ob das Gatter
+        /// belegt ist und den Pin hat, geht aus der ID nicht hervor.
+        /// </summary>
+        internal static EepromTarget ParseInputId(ushort inputId)
+        {
+            if (inputId == NotConnected)
+                return new EepromTarget(EepromTargetKind.NotConnected);
+            if (inputId >= OutputIdBase)
+                return GetIo(EepromTargetKind.Output, GateType.DOut, inputId - OutputIdBase);
+            if (inputId >= VirtualOutputIdBase)
+                return GetIo(EepromTargetKind.VirtualOutput, GateType.VOut, inputId - VirtualOutputIdBase);
+
+            int gateId = inputId >> 2;
+            int pin = inputId & 3;
+            foreach (var (kind, count) in new[]
+            {
+                (EepromTargetKind.Standard, StandardCount),
+                (EepromTargetKind.Delay, DelayCount),
+                (EepromTargetKind.Mds, MdsCount),
+                (EepromTargetKind.List, ListCount)
+            })
+            {
+                if (gateId < count)
+                    return new EepromTarget(kind, gateId, kind == EepromTargetKind.List ? 0 : pin); // bei Listen ist der Pin bedeutungslos
+                gateId -= count;
+            }
+
+            return new EepromTarget(EepromTargetKind.Invalid);
+
+            static EepromTarget GetIo(EepromTargetKind kind, GateType type, int id) =>
+                id < IoPort.GetCount(type) ? new EepromTarget(kind, id) : new EepromTarget(EepromTargetKind.Invalid);
+        }
 
         private static ushort Combine(int gateId, int pin) => (ushort)((gateId << 2) | pin);
     }

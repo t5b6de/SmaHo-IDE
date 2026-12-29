@@ -103,6 +103,12 @@ namespace SmaHo_C_IDE.Models
             _ => string.Empty,
         };
 
+        /// <summary>Umkehrung von <see cref="FirmwareTypeCode"/>; null bei einem unbekannten Code.</summary>
+        public static GateType? FindType(byte firmwareTypeCode) => Enum.GetValues<GateType>()
+            .Where(IsDelayType)
+            .Select(type => (GateType?)type)
+            .FirstOrDefault(type => new DelayGateModel(PlaceholderId, type!.Value).FirmwareTypeCode == firmwareTypeCode);
+
         public static bool IsDelayType(GateType type) => type is
             GateType.DelayOn or GateType.DelayOff or GateType.DelayOnOff or GateType.DelayStoreOn or
             GateType.DelayPulse or GateType.DelayTriggerPulse or GateType.DelayStairLight;

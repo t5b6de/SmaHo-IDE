@@ -227,7 +227,7 @@ namespace SmaHo_C_IDE.Compiler
         private static NetlistPin ToNetlistPin(SchematicPin pin) => new(pin.Gate.Type, pin.Gate.Document.Id!.Value, pin.LocalIndex);
 
         /// <summary>Feste Reihenfolge, damit gleiche Schaltungen unabhängig von der Zeichenreihenfolge gleiche Ergebnisse liefern.</summary>
-        private static List<T> Sort<T>(IEnumerable<T> items, Func<T, NetlistPin> getPin) => items
+        internal static List<T> Sort<T>(IEnumerable<T> items, Func<T, NetlistPin> getPin) => items
             .OrderBy(i => getPin(i).GateType)
             .ThenBy(i => getPin(i).GateId)
             .ThenBy(i => getPin(i).Pin)
