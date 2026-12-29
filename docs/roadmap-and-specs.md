@@ -28,6 +28,10 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
   - Opening `.smaho` files by double-click: the setup registers the file type, but the IDE also has to open a file passed on the command line, which `App.OnStartup` ignores so far.
   - Suggested tool: Inno Setup, which supports both kinds of installation in one file (check the current license terms). Open: include .NET in the setup (larger, no requirements) or install the runtime; whether the debugger is an optional part; code signing, since Windows SmartScreen warns about unsigned setups.
   - Needs the application icons first.
+- **TODO – Frames: text position and several lines**: the title of a frame (`FrameAnnotation`) is fixed to the top left corner and has one line, cut off with "…".
+  - Setting in the properties dialog of the frame where the text appears. Suggested: top or bottom, each left, center or right; top left stays the default, so existing projects look the same. Whether the middle of the frame is offered too is open, there the text can lie behind gates.
+  - Text with several lines, broken at explicit line breaks like `TextAnnotation`. Open: whether lines that are too long also wrap at the frame width, and what happens if the text is higher than the frame.
+  - The area of the text also counts for clicking and moving (`TitleBounds`, `IsHit`), so it must follow position and height. New properties need a higher format version; print and PDF use the same control.
 - Upload to the controller: step E in §3 (on hold). Larger topics such as a language setting: §5.
 
 ### Ideas, Not Decided
