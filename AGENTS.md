@@ -65,6 +65,7 @@ Code paths are relative to `SmaHo-C IDE/`; `Models/` and `Compiler/` lie in `Sma
 - **Routes**: pass `NetSegment.Splits` to every `OrthogonalRouter.Simplify` call on an existing route.
 - **Gate properties** are edited in the shared `GateSettingsDialog`, no separate dialogs or inline editing.
 - **Tests never touch the user's data**: user profile and printers are connected only in `App.OnStartup`, keep it that way. The clipboard is connected by default, so tests must replace `SchematicEditor.Clipboard` (`FakeClipboard`). Use `FakePrintOutput` and temporary folders.
+- **Tests never depend on the user's keyboard, mouse or focus** (`TestEnvironment`): Windows reports keys pressed in other programs too. Query modifier keys only through `KeyboardModifiers.Current`, set them in tests with `KeyboardState`. Before keys that a WPF control evaluates itself, call `KeyboardState.ReleaseAllForWpf`. In a window use fixed points, not `Mouse.GetPosition`. Windows shown by tests stay off-screen, not activated and without a taskbar button.
 - **Wording**: user-facing texts are German. A tab is called **"Zeichnung"** there (UI, messages, printout, README), never "Seite"; a printed sheet is a "Blatt". In code, comments and `docs/` it stays `Page` / "Seite" / "page".
 - **Help**: changed tools, mouse actions or shortcuts must be updated in `Views/Dialogs/HelpWindow.xaml`.
 

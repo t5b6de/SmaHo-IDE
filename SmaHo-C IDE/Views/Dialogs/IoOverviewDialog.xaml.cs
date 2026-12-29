@@ -1,3 +1,4 @@
+using SmaHo_C_IDE.Helper;
 using SmaHo_C_IDE.ViewModels;
 using SmaHo_C_IDE.Views.Coloring;
 using System.Windows;
@@ -60,7 +61,7 @@ namespace SmaHo_C_IDE.Views.Dialogs
             int index = PortList.Items.IndexOf(row);
             switch (e.Key)
             {
-                case Key.Enter when Keyboard.Modifiers == ModifierKeys.Shift:
+                case Key.Enter when KeyboardModifiers.Current == ModifierKeys.Shift:
                 case Key.Up:
                     FocusRow(index - 1, -1);
                     break;

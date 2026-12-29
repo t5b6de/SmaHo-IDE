@@ -731,7 +731,7 @@ namespace SmaHo_C_IDE
 
         private bool HandleShortcut(Key key)
         {
-            switch (key, Keyboard.Modifiers)
+            switch (key, KeyboardModifiers.Current)
             {
                 case (Key.N, ModifierKeys.Control):
                     NewProject();
@@ -805,7 +805,7 @@ namespace SmaHo_C_IDE
                 _Editor.ZoomToFit();
                 e.Handled = true;
             }
-            else if (e.Key is Key.D0 or Key.NumPad0 && Keyboard.Modifiers == ModifierKeys.Control)
+            else if (e.Key is Key.D0 or Key.NumPad0 && KeyboardModifiers.Current == ModifierKeys.Control)
             {
                 _Editor.ZoomToOriginalSize();
                 e.Handled = true;

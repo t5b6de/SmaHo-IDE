@@ -80,6 +80,7 @@ namespace SmaHo_C_IDE.Tests
             if (args.Handled)
                 return;
 
+            KeyboardState.ReleaseAllForWpf();
             focused.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key) { RoutedEvent = Keyboard.KeyDownEvent });
         }
 

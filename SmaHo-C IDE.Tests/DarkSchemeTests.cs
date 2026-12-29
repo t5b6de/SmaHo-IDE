@@ -21,8 +21,6 @@ namespace SmaHo_C_IDE.Tests
 
         public DarkSchemeTests()
         {
-            // Ohne App ist die Schreibweise der Adressen von XAML-Dateien sonst noch nicht angemeldet
-            _ = System.Windows.Application.Current;
             _dark = ColorSchemeTests.LoadScheme("DarkTheme");
         }
 

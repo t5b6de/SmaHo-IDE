@@ -21,9 +21,6 @@ namespace SmaHo_C_IDE.Tests
     [STATestClass]
     public class ThemeSwitcherTests
     {
-        /// <summary>Ohne App ist die Schreibweise der Adressen von XAML-Dateien sonst noch nicht angemeldet.</summary>
-        public ThemeSwitcherTests() => _ = System.Windows.Application.Current;
-
         private static ThemeSwitcher For(FrameworkElement root) => new(root.Resources, () => true, () => false);
 
         private static void Pump() => Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
@@ -33,6 +30,7 @@ namespace SmaHo_C_IDE.Tests
             window.WindowStartupLocation = WindowStartupLocation.Manual;
             window.Left = -10000;
             window.ShowActivated = false;
+            window.ShowInTaskbar = false;
             if (window is MainWindow main)
                 main.Ask = _ => MessageBoxResult.No;
             window.Show();

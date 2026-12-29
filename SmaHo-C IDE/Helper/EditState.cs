@@ -20,7 +20,7 @@ namespace SmaHo_C_IDE.Helper
         public object? ClickedGate { get; set; }
 
         /// <summary>Gedrückte Zusatztasten. In Tests ersetzbar.</summary>
-        internal Func<ModifierKeys> GetModifiers { get; set; } = () => Keyboard.Modifiers;
+        internal Func<ModifierKeys> GetModifiers { get; set; } = () => KeyboardModifiers.Current;
 
         /// <summary>Umschalt oder Strg: Die Auswahl wird erweitert statt ersetzt.</summary>
         public bool IsExtendingSelection => (GetModifiers() & (ModifierKeys.Shift | ModifierKeys.Control)) != 0;

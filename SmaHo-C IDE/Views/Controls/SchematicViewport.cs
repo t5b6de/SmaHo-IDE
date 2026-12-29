@@ -1,3 +1,4 @@
+using SmaHo_C_IDE.Helper;
 using SmaHo_C_IDE.Services;
 using System.Windows;
 using System.Windows.Controls;
@@ -311,8 +312,8 @@ namespace SmaHo_C_IDE.Views.Controls
                 return;
 
             double notches = e.Delta / cWheelNotch;
-            bool shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
-            bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+            bool shift = KeyboardModifiers.Current.HasFlag(ModifierKeys.Shift);
+            bool ctrl = KeyboardModifiers.Current.HasFlag(ModifierKeys.Control);
 
             if (shift && ctrl)
                 ScrollBy(-notches * cScrollPerNotch, 0);

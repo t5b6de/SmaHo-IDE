@@ -236,7 +236,11 @@ namespace SmaHo_C_IDE.Tests
         {
             var header = Header(1);
             PressMouse(header);
-            Drag.MoveTo(Mouse.GetPosition(_tabs) + new Vector(1, 1));
+
+            // Mit fester Stelle statt der echten Maus, die der Benutzer gerade bewegen kann
+            Point pressed = RightIn(Area(1));
+            Drag.Press(Tab(1), pressed);
+            Drag.MoveTo(pressed + new Vector(1, 1));
             Drag.Release();
             Assert.IsFalse(Drag.IsDragging);
             Assert.AreEqual(1, _tabs.SelectedIndex);
@@ -459,6 +463,7 @@ namespace SmaHo_C_IDE.Tests
             Tab(0).Focus();
             var menu = Header(2).ContextMenu;
             menu.PlacementTarget = Header(2);
+            menu.Opacity = 0; // geht wirklich auf dem Bildschirm auf
             menu.IsOpen = true;
             ProcessLayout();
             Header(2).MoveRightItem.Focus();
