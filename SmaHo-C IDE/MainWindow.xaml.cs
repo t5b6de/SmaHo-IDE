@@ -1,5 +1,6 @@
 ﻿using Microsoft.Win32;
 using SmaHo_C_IDE.Application;
+using SmaHo_C_IDE.Compiler;
 using SmaHo_C_IDE.Helper;
 using SmaHo_C_IDE.Models;
 using SmaHo_C_IDE.Models.Project;
@@ -27,6 +28,7 @@ namespace SmaHo_C_IDE
         private const int WM_MOUSEHWHEEL = 0x020E;
 
         private const string cProjectFilter = "SmaHo-Projekt (*.smaho)|*.smaho";
+        private const string cImageFilter = "EEPROM-Abbild (*.bin)|*.bin";
         private const string cAllFilesFilter = "Alle Dateien (*.*)|*.*";
 
         internal static string OpenFilter =>
@@ -69,6 +71,9 @@ namespace SmaHo_C_IDE
 
         /// <summary>Fragt nach dem Ziel zum Speichern: vorgeschlagener Name und Ordner (null = zuletzt benutzter). In Tests ersetzbar.</summary>
         internal Func<string, string?, string?> ChooseFileToSave { get; set; }
+
+        /// <summary>Fragt nach dem Ziel für das EEPROM-Abbild, Angaben wie bei <see cref="ChooseFileToSave"/>. In Tests ersetzbar.</summary>
+        internal Func<string, string?, string?> ChooseImageToSave { get; set; }
 
         /// <summary>Frage mit Ja, Nein und Abbrechen. In Tests ersetzbar.</summary>
         internal Func<string, MessageBoxResult> Ask { get; set; }
@@ -138,18 +143,8 @@ namespace SmaHo_C_IDE
                 var dialog = new OpenFileDialog { Filter = OpenFilter };
                 return dialog.ShowDialog(this) == true ? dialog.FileName : null;
             };
-            ChooseFileToSave = (name, folder) =>
-            {
-                var dialog = new SaveFileDialog
-                {
-                    Filter = $"{cProjectFilter}|{cAllFilesFilter}",
-                    DefaultExt = ProjectSerializer.FileExtension,
-                    FileName = name
-                };
-                if (folder != null)
-                    dialog.InitialDirectory = folder;
-                return dialog.ShowDialog(this) == true ? dialog.FileName : null;
-            };
+            ChooseFileToSave = (name, folder) => ShowSaveDialog(cProjectFilter, ProjectSerializer.FileExtension, name, folder);
+            ChooseImageToSave = (name, folder) => ShowSaveDialog(cImageFilter, EepromFile.FileExtension, name, folder);
 
             bool isDamaged = false;
             _Editor = new SchematicEditor(PagesTabControl, settingsStore?.Load(out isDamaged));
@@ -181,6 +176,19 @@ namespace SmaHo_C_IDE
                         SavePaletteSettings();
                 };
             }
+        }
+
+        private string? ShowSaveDialog(string filter, string extension, string name, string? folder)
+        {
+            var dialog = new SaveFileDialog
+            {
+                Filter = $"{filter}|{cAllFilesFilter}",
+                DefaultExt = extension,
+                FileName = name
+            };
+            if (folder != null)
+                dialog.InitialDirectory = folder;
+            return dialog.ShowDialog(this) == true ? dialog.FileName : null;
         }
 
         private void BuildGridMenu()
@@ -354,6 +362,42 @@ namespace SmaHo_C_IDE
         private void Print_Click(object sender, RoutedEventArgs e) => Print(PrintTarget.Printer);
 
         private void ExportPdf_Click(object sender, RoutedEventArgs e) => Print(PrintTarget.Pdf);
+
+        private void ExportImage_Click(object sender, RoutedEventArgs e) => ExportImage();
+
+        /// <summary>Exportiert den aktuellen Stand als EEPROM-Abbild. Projekt, Verlauf und Änderungsstatus bleiben unverändert.</summary>
+        private void ExportImage()
+        {
+            if (_Editor.CompileImage() is not { } image)
+                return;
+
+            int warnings = _Editor.Check.WarningCount;
+            string warningText = warnings switch
+            {
+                0 => string.Empty,
+                1 => "Der Schaltplan hat 1 Warnung, sie steht in der Meldungsliste.\n\n",
+                _ => $"Der Schaltplan hat {warnings} Warnungen, sie stehen in der Meldungsliste.\n\n"
+            };
+            if (!Confirm(
+                $"{warningText}Das Abbild passt nur zu Firmware ab Version {EepromLayout.MinFirmwareVersion}. Ältere Versionen erwarten " +
+                "die Daten an anderen Adressen, und der Datei ist die Version nicht anzusehen.\n\n" +
+                (warnings > 0 ? "EEPROM-Abbild trotzdem exportieren?" : "EEPROM-Abbild exportieren?")))
+                return;
+
+            string? project = _Editor.ProjectPath ?? _Editor.TargetPath;
+            if (ChooseImageToSave(_Editor.ProjectName + EepromFile.FileExtension, Path.GetDirectoryName(project)) is not string path)
+                return;
+
+            bool isSaved = TryFileAction("Das EEPROM-Abbild konnte nicht gespeichert werden.", () =>
+            {
+                if (BackupFiles.IsBackup(path) || Path.GetExtension(path).Equals(ProjectSerializer.FileExtension, StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("Diese Dateiendung ist Projekten und ihren Sicherungen vorbehalten.");
+
+                EepromFile.Save(path, image);
+            });
+            if (isSaved)
+                _Editor.ShowInfo($"EEPROM-Abbild \"{Path.GetFileName(path)}\" exportiert.");
+        }
 
         private async void Print(PrintTarget target) => await PrintAsync(target);
 

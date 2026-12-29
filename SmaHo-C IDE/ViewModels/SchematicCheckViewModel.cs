@@ -101,10 +101,12 @@ namespace SmaHo_C_IDE.ViewModels
             : IsClean ? "keine Fehler, keine Warnungen"
             : $"{ErrorCount} Fehler, {WarningCount} {(WarningCount == 1 ? "Warnung" : "Warnungen")}";
 
-        public void ShowResult(IReadOnlyList<CheckMessageViewModel> messages, IEnumerable<ResourceUsage> usage)
+        /// <param name="expand">False lässt die Liste so weit auf- oder zugeklappt, wie sie ist.</param>
+        public void ShowResult(IReadOnlyList<CheckMessageViewModel> messages, IEnumerable<ResourceUsage> usage, bool expand)
         {
             Set(true, messages, usage.Select(u => new ResourceUsageViewModel(u)).ToList());
-            IsExpanded = true;
+            if (expand)
+                IsExpanded = true;
         }
 
         public void Clear() => Set(false, [], []);

@@ -2,7 +2,7 @@
 
 Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Home-Steuerung auf Mikrocontroller-Basis (Logikgatter-Programmierung ähnlich Siemens LOGO!).
 
-> **Projektstatus**: **Work in Progress (unvollständig)** – Schaltpläne lassen sich mit allen Gattertypen der Firmware zeichnen, verdrahten, speichern und laden, auch über mehrere Zeichnungen und mit Undo/Redo. Der Schaltplan lässt sich auf Fehler und auf die Auslastung des Controllers prüfen; das EEPROM-Abbild wird dabei bereits erzeugt. Übertragen zum und Lesen vom Controller fehlen noch.
+> **Projektstatus**: **Work in Progress (unvollständig)** – Schaltpläne lassen sich mit allen Gattertypen der Firmware zeichnen, verdrahten, speichern und laden, auch über mehrere Zeichnungen und mit Undo/Redo. Der Schaltplan lässt sich auf Fehler und auf die Auslastung des Controllers prüfen; das EEPROM-Abbild lässt sich als Binärdatei exportieren. Übertragen zum und Lesen vom Controller fehlen noch.
 
 ---
 
@@ -21,7 +21,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 
 ### Bereits implementiert
 - **Hauptfenster & Navigation** (`MainWindow.xaml`)
-  - Menüleiste mit Projektdateien, zuletzt geöffneten Projekten, Drucken und PDF-Export (`Datei`), Undo/Redo, Ausschneiden/Kopieren/Einfügen, Namen der Ein-/Ausgänge und neuen Zeichnungen (`Bearbeiten`), Zoom, Raster und Gatter-Leiste (`Ansicht`), Schaltplanprüfung und Einstellungen (`Werkzeuge`) sowie Bedienungshilfe und Versionsangaben (`Hilfe`). Die Einträge für Controller und Debugfunktion sind bis zu ihrer Umsetzung ausgegraut.
+  - Menüleiste mit Projektdateien, zuletzt geöffneten Projekten, Drucken, PDF-Export und Export des EEPROM-Abbilds (`Datei`), Undo/Redo, Ausschneiden/Kopieren/Einfügen, Namen der Ein-/Ausgänge und neuen Zeichnungen (`Bearbeiten`), Zoom, Raster und Gatter-Leiste (`Ansicht`), Schaltplanprüfung und Einstellungen (`Werkzeuge`) sowie Bedienungshilfe und Versionsangaben (`Hilfe`). Die Einträge für Controller und Debugfunktion sind bis zu ihrer Umsetzung ausgegraut.
   - Linke Werkzeugleiste mit Modus-Umschaltung (`Select`, `AddGate`, `Connect`, `Remove`) inkl. Tooltips, `Esc`-Abbruch und Statusleiste mit Live-Diagnose & Zählern der aktuellen Zeichnung.
   - Gatter-Leiste neben der Werkzeugleiste: alle Gattertypen mit Symbol und Namen in aufklappbaren Gruppen. Klick oder `Enter` startet das Platzieren, Ziehen auf die Zeichenfläche setzt genau ein Gatter. Die Gruppe `Beschriftung` enthält Texte und Rahmen. Der Button `Gatter hinzufügen` nimmt den zuletzt benutzten Typ; `Esc` oder Rechtsklick beendet das Platzieren. Breite, Sichtbarkeit (`Ansicht` > `Gatter-Leiste`) und aufgeklappte Gruppen bleiben gespeichert.
   - Mehrere Zeichnungen über Tabs (`+`-Tab für neue Zeichnungen), jede mit praktisch unbegrenzter Zeichenfläche.
@@ -43,6 +43,9 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
   - Ein- und ausklappbare Liste mit Fehlern und Warnungen. Doppelklick oder Enter springt zum Gatter, bei mehreren Fundstellen reihum; jede lässt sich auch einzeln anklicken.
   - Auslastung des Controllers: belegte und verfügbare Gatter, Listen sowie Ein- und Ausgänge. Mit Firmware 2.2 stehen 1000 Standardgatter, 45 Zeitfunktionen, 30 Modus-Schalter, 45 Listen sowie je 256 physische und 128 virtuelle Ein- und Ausgänge bereit.
   - Nach einer Änderung am Schaltplan bleibt die Liste stehen und wird als veraltet gekennzeichnet.
+- **EEPROM-Abbild exportieren** (`Datei` > `Exportieren (EEPROM-Abbild)...`, ohne Controller)
+  - Speichert das vollständige Abbild (65536 Byte, `.bin`) des aktuellen, auch ungespeicherten Stands, um es von Hand zu übertragen. Bei Fehlern im Schaltplan entsteht keine Datei, bei Warnungen fragt die IDE nach.
+  - Das Abbild enthält nur Logik und Namen der Ein-/Ausgänge, nicht die Zeichnung, und passt nur zu Firmware ab 2.2. Das Projekt muss daher zusätzlich gespeichert werden.
 - **Gatter-Verwaltung & Platzierung**
   - ID-Pool-Verwaltung je Gatterkategorie (`IdManager`) inkl. ID-Freigabe beim Löschen.
   - Alle Gattertypen der Firmware sind platzierbar, mit Ein-/Ausgangs-Ankern und ID-Anzeige:

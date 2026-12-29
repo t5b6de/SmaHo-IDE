@@ -22,9 +22,7 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 ### Open
 - **TODO – Application icons**:
   - Own icons for `SmaHo-C IDE` and `SmaHo-C Debugger`, shown in title bar, taskbar and Explorer; both still use the Windows default. One `.ico` per application with several sizes (about 16 to 256 px), set as `ApplicationIcon` in the `.csproj`. The two should look related but be easy to tell apart. The design is still open.
-- **EEPROM image as a binary file (next)**: raw 64 KiB dump (`.bin`) for transferring it by hand, no controller needed. Logic and names only, no project data (2026-12-28, see §4).
-  1. **Export**: `EepromCompiler.Compile` already returns the whole image, only the menu entry and saving are missing. Refuse on errors, show warnings. The file carries no version, so the dialog must say that it only fits firmware >= 2.2.
-  2. **Open a dump** as a new project: the reverse flow in §4 with a file instead of the controller as source.
+- **EEPROM image as a binary file (next)**: raw 64 KiB dump (`.bin`) for transferring it by hand, no controller needed. Logic and names only, no project data (2026-12-28, see §4). The export is done ([compiler.md](compiler.md), "Exporting the Image"); open is **opening a dump** as a new project: the reverse flow in §4 with a file instead of the controller as source.
 - Upload to the controller: step E in §3 (on hold). Larger topics such as a language setting: §5.
 
 ### Ideas, Not Decided

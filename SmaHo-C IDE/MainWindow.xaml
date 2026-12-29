@@ -32,6 +32,7 @@
                 <Separator/>
                 <MenuItem x:Name="PrintMenuItem" Header="Drucken..." InputGestureText="Strg+P" Click="Print_Click" />
                 <MenuItem x:Name="ExportPdfMenuItem" Header="Exportieren (PDF)..." Click="ExportPdf_Click" />
+                <MenuItem x:Name="ExportImageMenuItem" Header="Exportieren (EEPROM-Abbild)..." Click="ExportImage_Click" />
                 <Separator/>
                 <MenuItem x:Name="ExitMenuItem" Header="_Beenden" InputGestureText="Alt+F4" Click="Exit_Click" />
             </MenuItem>

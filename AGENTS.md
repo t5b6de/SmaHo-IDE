@@ -49,6 +49,7 @@ Code paths are relative to `SmaHo-C IDE/`; `Models/` and `Compiler/` lie in `Sma
 | Backups, crash recovery | `Application/AutoBackup.cs`, `Services/Backup*.cs` | project-and-settings.md, "Automatic Backups" | `BackupTests`, `BackupFilesTests` |
 | Schematic check (`F7`) | `ViewModels/SchematicCheckViewModel.cs`, `Views/Controls/CheckResultPanel` | compiler.md, "Checking the Schematic" | `SchematicCheckTests` |
 | Compiler, EEPROM image | `Compiler/NetlistCompiler.cs`, `EepromCompiler.cs`, `EepromLayout.cs` | compiler.md | `NetlistCompilerTests` (C), `EepromCompilerTests` (C) |
+| Export of the EEPROM image (`.bin`) | `MainWindow.ExportImage`, `Compiler/EepromFile.cs` | compiler.md, "Exporting the Image" | `ExportImageTests`, `EepromFileTests` (C) |
 | Printing, PDF | `Printing/`, `ViewModels/PrintViewModel.cs` | printing.md | `PrintDialogTests`, `PrintSheetTests` |
 | Debugger, packets | `SmaHo-C Debugger/` | debugger-protocol.md | – |
 

@@ -356,6 +356,28 @@ namespace SmaHo_C_IDE.Application
         /// </summary>
         public void CheckSchematic()
         {
+            Compile(alwaysExpand: true);
+            OnPageStatusChanged($"Schaltplan geprüft: {Check.SummaryText}.",
+                Check.ErrorCount > 0 ? StatusSeverity.Error : Check.WarningCount > 0 ? StatusSeverity.Warning : StatusSeverity.Info);
+        }
+
+        /// <summary>
+        /// Übersetzt den aktuellen, auch ungespeicherten Stand für den Export und ändert dabei wie
+        /// <see cref="CheckSchematic"/> nichts am Projekt. Fehler und Warnungen stehen danach in <see cref="Check"/>.
+        /// </summary>
+        /// <returns>Vollständiges EEPROM-Abbild; null, wenn der Schaltplan Fehler enthält.</returns>
+        public byte[]? CompileImage()
+        {
+            byte[]? image = Compile(alwaysExpand: false);
+            if (image == null)
+                OnPageStatusChanged($"EEPROM-Abbild nicht exportiert, der Schaltplan ist fehlerhaft: {Check.SummaryText}.", StatusSeverity.Error);
+
+            return image;
+        }
+
+        /// <param name="alwaysExpand">Meldungsliste auch dann aufklappen, wenn es nichts zu beanstanden gibt.</param>
+        private byte[]? Compile(bool alwaysExpand)
+        {
             // Die Gatterverweise gelten nur für diese Beschreibung, daher gleich in Gatter übersetzen
             var gates = new List<IReadOnlyList<LogicGateBaseViewModel>>();
             var document = CreateDocument(_pages.Select(page =>
@@ -368,10 +390,9 @@ namespace SmaHo_C_IDE.Application
             var result = EepromCompiler.Compile(document);
             Check.ShowResult(
                 result.Messages.Select(m => new CheckMessageViewModel(m.Severity, m.Text, m.Locations.Select(Resolve).ToList())).ToList(),
-                result.Usage);
-
-            OnPageStatusChanged($"Schaltplan geprüft: {Check.SummaryText}.",
-                Check.ErrorCount > 0 ? StatusSeverity.Error : Check.WarningCount > 0 ? StatusSeverity.Warning : StatusSeverity.Info);
+                result.Usage,
+                expand: alwaysExpand || result.Messages.Count > 0);
+            return result.Image;
 
             CheckLocation Resolve(MessageLocation location)
             {

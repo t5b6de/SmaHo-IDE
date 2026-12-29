@@ -187,6 +187,10 @@
                 </TableRowGroup>
             </Table>
 
+            <Paragraph Style="{StaticResource Heading}">EEPROM-Abbild exportieren</Paragraph>
+            <Paragraph>Datei &gt; Exportieren (EEPROM-Abbild)... übersetzt den aktuellen Stand des Projekts, auch ungespeichert, und speichert ihn als Binärdatei (.bin) mit dem vollständigen Speicherinhalt der Steuerung. Enthält der Schaltplan Fehler, entsteht keine Datei und die Meldungsliste klappt auf; bei Warnungen folgt eine Nachfrage.</Paragraph>
+            <Paragraph>Das Abbild passt nur zu Firmware ab Version 2.2. Es enthält die Logik und die Namen der Ein-/Ausgänge, aber nicht die Zeichnung: Das Projekt bitte zusätzlich speichern.</Paragraph>
+
             <Paragraph Style="{StaticResource Heading}">Zuletzt geöffnete Projekte</Paragraph>
             <Paragraph>Datei &gt; Zuletzt geöffnet zeigt die letzten 10 geöffneten oder neu gespeicherten Projekte, das neueste oben. Der Tooltip nennt den vollständigen Pfad. Automatische Sicherungen stehen nicht in der Liste.</Paragraph>
             <Paragraph>Wird eine Datei nicht gefunden, z. B. weil ein Netzlaufwerk nicht verbunden ist, bleibt das aktuelle Projekt offen und der Eintrag lässt sich entfernen. „Liste leeren“ entfernt alle Einträge, die Projektdateien bleiben erhalten.</Paragraph>

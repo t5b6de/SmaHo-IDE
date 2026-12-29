@@ -22,8 +22,13 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/` and `Compiler/`, which li
 
 - **`Usage`** (`ResourceUsage`): used/available for every `ControllerResource`, also when there are errors. Gates and ports are counted from the document, lists by the compiler. `Used` of the lists is null as soon as `NetlistCompiler` reports an error (no netlist); with `TooManyLists` or `InvalidIoName` it is known and may exceed `Available`.
 
+## Exporting the Image (`MainWindow.ExportImage`, `Compiler/EepromFile.cs`)
+- `Datei > Exportieren (EEPROM-Abbild)...`: `SchematicEditor.CompileImage()` compiles the current state like the check and shows the messages in the same panel, which only opens by itself if there are any. Errors end the export there; otherwise one prompt (`Confirm`) names the number of warnings and the required firmware.
+- The file is exactly the 65536 bytes of the EEPROM, **without identifier or version**, hence the notice about the firmware on every export. The project is not embedded and the free area stays `0xFF` (roadmap §4).
+- `EepromFile.Save` writes next to the target first and then replaces it, so a failure keeps the existing file. Targets with the extension of a project or backup are refused.
+
 ## Checking the Schematic (`SchematicCheckViewModel`, `Views/Controls/CheckResultPanel`)
-- `SchematicEditor.CheckSchematic()` (menu `Werkzeuge > Schaltplan prüfen`, `F7`) compiles the current state and fills `SchematicEditor.Check`, shown by the collapsible panel above the status bar. Works without a controller; the image is dropped.
+- `SchematicEditor.CheckSchematic()` (menu `Werkzeuge > Schaltplan prüfen`, `F7`) compiles the current state and fills `SchematicEditor.Check`, shown by the collapsible panel above the status bar. Works without a controller; the image is dropped. The export of the image shares this path and result.
 - **No side effects**: uses `EditorPage.Describe` instead of `ExportProject`, so running drags, click drawing and renaming a page continue. No undo step, no change of `IsModified`.
 - Changes to texts and frames also mark the result as outdated, although they cannot affect it (like renaming a page).
 - **Locations** are translated once, right after compiling, into `CheckLocation` (page ID + gate view model), because gate keys are renumbered on every export. `Describe(out gates)` returns the gates matching the keys. Gate labels keep the checked state; page numbers and names follow later changes (`UpdatePageLabels`).
