@@ -26,6 +26,7 @@
                 <MenuItem Header="Projekt öffnen..." InputGestureText="Strg+O" Click="OpenProject_Click" />
                 <!-- Einträge werden in MainWindow.xaml.cs erzeugt -->
                 <MenuItem x:Name="RecentMenu" Header="Zuletzt geöffnet" IsEnabled="False" />
+                <MenuItem x:Name="ImportImageMenuItem" Header="Importieren (EEPROM-Abbild)..." Click="ImportImage_Click" />
                 <Separator/>
                 <MenuItem Header="Projekt speichern" InputGestureText="Strg+S" Click="SaveProject_Click" />
                 <MenuItem Header="Projekt speichern unter..." InputGestureText="Strg+Umschalt+S" Click="SaveProjectAs_Click" />

@@ -24,8 +24,8 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/` and `Compiler/`, which li
 - **`Usage`** (`ResourceUsage`): used/available for every `ControllerResource`, also when there are errors. Gates and ports are counted from the document, lists by the compiler. `Used` of the lists is null as soon as `NetlistCompiler` reports an error (no netlist); with `TooManyLists` or `InvalidIoName` it is known and may exceed `Available`.
 
 ## Decoding an Image (`SmaHo-C.Core/Compiler/EepromDecoder.cs`)
-- `EepromDecoder.Decode(byte[])` -> `EepromDecodeResult(Project?, Netlist?, Messages)`, the reverse of `EepromCompiler`; both results are null as soon as there is an error. Not used by the IDE yet (roadmap §4).
-- **`Project`**: one page with all gates at the origin and one net per source, with a segment without points from the output to each input. It can be compiled again at once and gives the same image, but still needs a layout. **`Netlist`** is the same graph, in the form of `NetlistCompiler`, as input for the layout.
+- `EepromDecoder.Decode(byte[])` -> `EepromDecodeResult(Project?, Netlist?, Messages)`, the reverse of `EepromCompiler`; both results are null as soon as there is an error.
+- **`Project`**: one page with all gates at the origin and one net per source, with a segment without points from the output to each input. It can be compiled again at once and gives the same image, but still needs a layout ("Automatic Layout"). **`Netlist`** is the same graph, in the form of `NetlistCompiler`, as input for the layout.
 - **Any content is allowed.** The image has no identifier, so types, times, targets, pins and drivers are all checked and errors refuse the image. Follow-up messages of an invalid gate are left out, and more than 20 messages of one kind are cut short.
 - **Lists** are followed with a set of visited lists per source: loops end, and lists that point to the same next list many times do not multiply the paths. A loop is an error even if no source leads to it.
 - **Accepted silently**, because the firmware ignores it too: the pin of a list target, list entries without a target, the same input twice from one source, an unused second time up to the limit, anything in the free area.
@@ -42,6 +42,12 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/` and `Compiler/`, which li
 - **Large circuits**: long chains wrap into rows, very high columns are split, and fewer candidates are tried (`MediumGraph`, `LargeGraph`). A full image takes about a second.
 - **Sizes**: `GateGeometry` repeats the size and the pins of the gate controls, `AutoLayout` the size of the sheet, because `Core` cannot reference the IDE. `GatePinLayoutTests` and `AutoLayoutLoadTests` compare them.
 - **`DrawingAssert`** (tests) defines what counts as readable: nothing overlaps, wires touch gates only at pins, different nets only cross in the middle of straight pieces, every junction has at least three wires. Use it for every change of the layout, together with a look at rendered circuits: it does not notice detours or needless crossings.
+
+## Importing an Image (`MainWindow.ImportImageAsync`, `SchematicEditor.OpenImported`)
+- `Datei > Importieren (EEPROM-Abbild)...`: prompt for unsaved changes, file, then reading, decoding and layout in the background. The window is locked meanwhile (`RunLockedAsync`, shared with the search for recent projects) so that the current project cannot change; closing the window cancels.
+- The pages can only be built on the UI thread, which takes seconds for a full image. Status bar and wait cursor are drawn before that.
+- **Result**: an unsaved project named after the file, with the user's defaults for new projects. `ProjectPath` and `TargetPath` stay null, so saving asks for a name; `SaveProject` refuses `.bin`. The image does not appear under `Zuletzt geöffnet`.
+- **Messages**: errors leave the current project untouched. Warnings are part of the notice that always follows and names what an image does not contain. They are not put into the check panel, because they concern the file and not the schematic.
 
 ## Exporting the Image (`MainWindow.ExportImage`, `Compiler/EepromFile.cs`)
 - `Datei > Exportieren (EEPROM-Abbild)...`: `SchematicEditor.CompileImage()` compiles the current state like the check and shows the messages in the same panel, which only opens by itself if there are any. Errors end the export there; otherwise one prompt (`Confirm`) names the number of warnings and the required firmware.

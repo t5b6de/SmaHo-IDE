@@ -13,6 +13,29 @@ namespace SmaHo_C_IDE.Core.Tests
         public void Dispose() => Directory.Delete(_folder, recursive: true);
 
         [TestMethod]
+        public void Laedt_was_gespeichert_wurde()
+        {
+            byte[] image = Enumerable.Range(0, 65536).Select(i => (byte)(i * 7)).ToArray();
+            EepromFile.Save(FilePath, image);
+
+            CollectionAssert.AreEqual(image, EepromFile.Load(FilePath));
+        }
+
+        [TestMethod]
+        [DataRow(0)]
+        [DataRow(65535)]
+        [DataRow(65537)]
+        public void Laedt_nur_vollstaendige_Abbilder(int size)
+        {
+            File.WriteAllBytes(FilePath, new byte[size]);
+
+            var exception = Assert.ThrowsExactly<InvalidDataException>(() => EepromFile.Load(FilePath));
+
+            StringAssert.Contains(exception.Message, $"{size} Byte");
+            StringAssert.Contains(exception.Message, "65536");
+        }
+
+        [TestMethod]
         public void Ersetzt_die_vorhandene_Datei_ohne_Reste()
         {
             File.WriteAllText(FilePath, "alt");

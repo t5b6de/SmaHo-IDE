@@ -2,6 +2,7 @@
 using SmaHo_C_IDE.Application;
 using SmaHo_C_IDE.Compiler;
 using SmaHo_C_IDE.Helper;
+using SmaHo_C_IDE.Layout;
 using SmaHo_C_IDE.Models;
 using SmaHo_C_IDE.Models.Project;
 using SmaHo_C_IDE.Printing;
@@ -17,6 +18,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Threading;
 
 namespace SmaHo_C_IDE
 {
@@ -53,9 +55,12 @@ namespace SmaHo_C_IDE
         /// <summary>So lange darf die Suche nach einem Projekt die Oberfläche anhalten; danach wird sie sichtbar gesperrt.</summary>
         private static readonly TimeSpan cUnnoticedSearchTime = TimeSpan.FromMilliseconds(200);
 
-        /// <summary>Läuft gerade die Suche nach einem Projekt, während der das Fenster keine Eingaben annimmt?</summary>
-        private bool _isSearchingProject;
-        private bool _isSearchCancelled;
+        /// <summary>So viele Meldungen des Dekoders passen in ein Meldungsfenster.</summary>
+        private const int cMaxShownMessages = 10;
+
+        /// <summary>Läuft gerade eine Arbeit, während der das Fenster keine Eingaben annimmt (<see cref="RunLockedAsync"/>)?</summary>
+        private bool _isLocked;
+        private bool _isClosingWhileLocked;
 
         /// <summary>Automatische Sicherung; null = ausgeschaltet, z. B. in Tests.</summary>
         internal AutoBackup? Backups { get; }
@@ -75,11 +80,17 @@ namespace SmaHo_C_IDE
         /// <summary>Fragt nach dem Ziel für das EEPROM-Abbild, Angaben wie bei <see cref="ChooseFileToSave"/>. In Tests ersetzbar.</summary>
         internal Func<string, string?, string?> ChooseImageToSave { get; set; }
 
+        /// <summary>Fragt nach dem zu importierenden EEPROM-Abbild, null = abgebrochen. In Tests ersetzbar.</summary>
+        internal Func<string?> ChooseImageToOpen { get; set; }
+
         /// <summary>Frage mit Ja, Nein und Abbrechen. In Tests ersetzbar.</summary>
         internal Func<string, MessageBoxResult> Ask { get; set; }
 
         /// <summary>Zeigt eine Fehlermeldung. In Tests ersetzbar.</summary>
         internal Action<string> ShowError { get; set; }
+
+        /// <summary>Zeigt einen Hinweis. In Tests ersetzbar.</summary>
+        internal Action<string> ShowNotice { get; set; }
 
         /// <summary>Zeigt Name und Version. In Tests ersetzbar.</summary>
         internal Action ShowAbout { get; set; }
@@ -138,11 +149,9 @@ namespace SmaHo_C_IDE
 
             Ask = question => MessageBox.Show(this, question, "SmaHo IDE", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
             ShowError = message => MessageBox.Show(this, message, "SmaHo IDE", MessageBoxButton.OK, MessageBoxImage.Error);
-            ChooseFileToOpen = () =>
-            {
-                var dialog = new OpenFileDialog { Filter = OpenFilter };
-                return dialog.ShowDialog(this) == true ? dialog.FileName : null;
-            };
+            ShowNotice = message => MessageBox.Show(this, message, "SmaHo IDE", MessageBoxButton.OK, MessageBoxImage.Information);
+            ChooseFileToOpen = () => ShowOpenDialog(OpenFilter);
+            ChooseImageToOpen = () => ShowOpenDialog($"{cImageFilter}|{cAllFilesFilter}");
             ChooseFileToSave = (name, folder) => ShowSaveDialog(cProjectFilter, ProjectSerializer.FileExtension, name, folder);
             ChooseImageToSave = (name, folder) => ShowSaveDialog(cImageFilter, EepromFile.FileExtension, name, folder);
 
@@ -176,6 +185,12 @@ namespace SmaHo_C_IDE
                         SavePaletteSettings();
                 };
             }
+        }
+
+        private string? ShowOpenDialog(string filter)
+        {
+            var dialog = new OpenFileDialog { Filter = filter };
+            return dialog.ShowDialog(this) == true ? dialog.FileName : null;
         }
 
         private string? ShowSaveDialog(string filter, string extension, string name, string? folder)
@@ -290,7 +305,7 @@ namespace SmaHo_C_IDE
         protected override void OnClosing(CancelEventArgs e)
         {
             base.OnClosing(e);
-            _isSearchCancelled = true;
+            _isClosingWhileLocked = true;
             if (!e.Cancel && !ConfirmDiscardChanges())
                 e.Cancel = true;
 
@@ -447,7 +462,7 @@ namespace SmaHo_C_IDE
         /// <summary>Öffnet einen Eintrag aus "Zuletzt geöffnet". Fehlt die Datei, bleibt das aktuelle Projekt offen.</summary>
         internal async Task OpenRecentAsync(string path)
         {
-            if (_isSearchingProject)
+            if (_isLocked)
                 return;
 
             // Erst suchen, dann fragen: Ohne Datei gibt es keinen Grund, das aktuelle Projekt zu speichern
@@ -478,22 +493,117 @@ namespace SmaHo_C_IDE
             if (search.Wait(cUnnoticedSearchTime))
                 return search.Result;
 
+            bool isFound = false;
+            await RunLockedAsync($"Suche {path}…", async () =>
+                isFound = await Task.WhenAny(search, Task.Delay(ProjectSearchTimeout)) == search && await search);
+            return _isClosingWhileLocked ? null : isFound;
+        }
+
+        /// <summary>
+        /// Sperrt das Fenster während einer Arbeit im Hintergrund und nennt sie in der Statusleiste. Ob das Fenster inzwischen
+        /// geschlossen wurde oder werden sollte, steht danach in <see cref="_isClosingWhileLocked"/>.
+        /// </summary>
+        private async Task RunLockedAsync(string status, Func<Task> action)
+        {
             var content = (UIElement)Content;
-            _isSearchingProject = true;
-            _isSearchCancelled = false;
+            _isLocked = true;
+            _isClosingWhileLocked = false;
             content.IsEnabled = false;
-            _Editor.ShowInfo($"Suche {path}…");
+            _Editor.ShowInfo(status);
             try
             {
-                bool isFound = await Task.WhenAny(search, Task.Delay(ProjectSearchTimeout)) == search && await search;
-                return _isSearchCancelled ? null : isFound;
+                await action();
             }
             finally
             {
                 content.IsEnabled = true;
-                _isSearchingProject = false;
+                _isLocked = false;
                 _Editor.UpdateDefaultModeStatus();
             }
+        }
+
+        private async void ImportImage_Click(object sender, RoutedEventArgs e) => await ImportImageAsync();
+
+        /// <summary>
+        /// Öffnet ein EEPROM-Abbild als neues, ungespeichertes Projekt mit automatischer Anordnung. Bei Fehlern bleibt das
+        /// aktuelle Projekt unverändert.
+        /// </summary>
+        internal async Task ImportImageAsync()
+        {
+            if (_isLocked || !ConfirmDiscardChanges() || ChooseImageToOpen() is not string path)
+                return;
+
+            const string errorText = "Das EEPROM-Abbild konnte nicht importiert werden. Das aktuelle Projekt bleibt unverändert.";
+            string name = Path.GetFileName(path);
+            EepromDecodeResult? decoded = null;
+            ProjectDocument? project = null;
+            bool isOpened = false;
+            try
+            {
+                await RunLockedAsync($"EEPROM-Abbild \"{name}\" wird gelesen und angeordnet…", async () =>
+                {
+                    await Task.Run(() =>
+                    {
+                        decoded = EepromDecoder.Decode(EepromFile.Load(path));
+                        if (decoded is { Project: not null, Netlist: not null })
+                            project = AutoLayout.Arrange(decoded.Project, decoded.Netlist);
+                    });
+                    if (project == null || _isClosingWhileLocked)
+                        return;
+
+                    // Die Zeichnungen lassen sich nur in diesem Thread aufbauen, bei vollen Abbildern dauert das Sekunden.
+                    // Vorher und nachher zeichnen lassen, damit Statuszeile und Wartezeiger die ganze Zeit zu sehen sind.
+                    _Editor.ShowInfo($"EEPROM-Abbild \"{name}\": Zeichnungen werden aufgebaut…");
+                    Mouse.OverrideCursor = Cursors.Wait;
+                    try
+                    {
+                        await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
+                        if (_isClosingWhileLocked)
+                            return;
+
+                        _Editor.OpenImported(project, Path.GetFileNameWithoutExtension(path));
+                        isOpened = true;
+                        Backups?.ProjectOpened(openedFrom: null);
+                        await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
+                    }
+                    finally
+                    {
+                        Mouse.OverrideCursor = null;
+                    }
+                });
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                ShowError($"{errorText}\n\n{ex.Message}");
+                return;
+            }
+
+            if (_isClosingWhileLocked)
+                return;
+
+            if (!isOpened)
+            {
+                ShowError(
+                    $"{errorText}\n\n{DescribeMessages(decoded!, MessageSeverity.Error)}\n\n" +
+                    $"Lesbar sind nur Abbilder für Firmware ab Version {EepromLayout.MinFirmwareVersion}.");
+                return;
+            }
+
+            _Editor.ShowInfo($"EEPROM-Abbild \"{name}\" importiert, noch nicht als Projekt gespeichert.");
+            string warnings = DescribeMessages(decoded!, MessageSeverity.Warning);
+            ShowNotice(
+                (project!.Pages.All(p => p.Gates.Count == 0) ? "Das EEPROM-Abbild enthält keine Schaltung.\n\n" : string.Empty) +
+                (warnings.Length > 0 ? $"Diese Teile des Abbilds wurden weggelassen:\n\n{warnings}\n\n" : string.Empty) +
+                "Ein EEPROM-Abbild enthält nur die Logik, die Zeiten und die Namen der Ein-/Ausgänge. Die Zeichnungen wurden daraus " +
+                "automatisch neu angeordnet.\n\n" +
+                "Nicht enthalten sind die ursprüngliche Anordnung, Texte, Rahmen und Signal-Flaggen sowie unbenutzte Ein-/Ausgänge " +
+                "und Modus-Schalter.");
+        }
+
+        private static string DescribeMessages(EepromDecodeResult result, MessageSeverity severity)
+        {
+            var texts = result.Messages.Where(m => m.Severity == severity).Select(m => $"• {m.Text}").ToList();
+            return string.Join("\n", texts.Take(cMaxShownMessages)) + (texts.Count > cMaxShownMessages ? "\n• … und weitere" : string.Empty);
         }
 
         private void OpenFile(string path)
@@ -779,7 +889,7 @@ namespace SmaHo_C_IDE
 
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
         {
-            if (_isSearchingProject)
+            if (_isLocked)
                 return;
 
             if (_Editor.IsRenamingPage)

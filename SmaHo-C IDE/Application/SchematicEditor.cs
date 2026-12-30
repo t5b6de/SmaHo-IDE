@@ -50,8 +50,9 @@ namespace SmaHo_C_IDE.Application
         private string _savedState = string.Empty;
         private string? _projectPath;
 
-        /// <summary>Name aus einer geöffneten Sicherung, bis ein Ziel gewählt ist.</summary>
-        private string? _backupName;
+        /// <summary>Name einer geöffneten Sicherung oder eines importierten Abbilds, bis ein Ziel gewählt ist.</summary>
+        private string? _unsavedName;
+        private bool _isBackup;
 
         private EditorPage? _currentPage;
         internal EditorPage CurrentPage => _currentPage!;
@@ -236,12 +237,12 @@ namespace SmaHo_C_IDE.Application
             }
         }
 
-        public string ProjectName => ProjectPath == null ? _backupName ?? "Unbenannt" : Path.GetFileNameWithoutExtension(ProjectPath);
+        public string ProjectName => ProjectPath == null ? _unsavedName ?? "Unbenannt" : Path.GetFileNameWithoutExtension(ProjectPath);
 
         /// <summary>Vorschlag zum Speichern einer geöffneten Sicherung: die Projektdatei, zu der sie gehört; sonst null.</summary>
         public string? TargetPath { get; private set; }
 
-        public string WindowTitle => $"{ProjectName}{(_backupName == null ? "" : " (Sicherung)")} – SmaHo IDE";
+        public string WindowTitle => $"{ProjectName}{(_isBackup ? " (Sicherung)" : "")} – SmaHo IDE";
 
         /// <summary>True, wenn das Projekt vom zuletzt gespeicherten Stand abweicht.</summary>
         public bool IsModified => ProjectSerializer.Serialize(ExportProject()) != _savedState;
@@ -277,17 +278,32 @@ namespace SmaHo_C_IDE.Application
         {
             LoadProject(ProjectSerializer.Load(path));
             _savedState = string.Empty;
-            SetProject(null, Path.GetFileNameWithoutExtension(path), targetPath);
+            SetProject(null, Path.GetFileNameWithoutExtension(path), targetPath, isBackup: true);
             OnPageStatusChanged(
                 $"Sicherung von \"{ProjectName}\" vom {File.GetLastWriteTime(path):g} geöffnet. Speichern fragt nach dem Ziel.",
                 StatusSeverity.Info);
         }
 
-        /// <exception cref="IOException">Nicht möglich oder das Ziel ist eine Sicherung.</exception>
+        /// <summary>
+        /// Übernimmt ein aus einem EEPROM-Abbild gewonnenes Projekt mit den Vorgaben des Benutzers. Es gilt als ungespeichert
+        /// und kennt die Abbild-Datei nicht, damit Speichern nach dem Ziel fragt.
+        /// </summary>
+        /// <param name="name">Name bis zum ersten Speichern.</param>
+        public void OpenImported(ProjectDocument document, string name)
+        {
+            document.Settings = AppSettings.NewProject;
+            LoadProject(document);
+            _savedState = string.Empty;
+            SetProject(null, name);
+        }
+
+        /// <exception cref="IOException">Nicht möglich oder das Ziel ist eine Sicherung oder ein EEPROM-Abbild.</exception>
         public void SaveProject(string path)
         {
             if (BackupFiles.IsBackup(path))
                 throw new IOException("Dateien mit den Endungen .shc0 bis .shc9 sind automatischen Sicherungen vorbehalten.");
+            if (Path.GetExtension(path).Equals(EepromFile.FileExtension, StringComparison.OrdinalIgnoreCase))
+                throw new IOException($"Die Endung {EepromFile.FileExtension} ist EEPROM-Abbildern vorbehalten. Projekte haben die Endung {ProjectSerializer.FileExtension}.");
 
             string state = ProjectSerializer.Serialize(ExportProject());
             ProjectSerializer.Save(path, state);
@@ -302,9 +318,10 @@ namespace SmaHo_C_IDE.Application
             SetProject(path);
         }
 
-        private void SetProject(string? path, string? backupName = null, string? targetPath = null)
+        private void SetProject(string? path, string? unsavedName = null, string? targetPath = null, bool isBackup = false)
         {
-            _backupName = backupName;
+            _unsavedName = unsavedName;
+            _isBackup = isBackup;
             TargetPath = targetPath;
             ProjectPath = path;
         }

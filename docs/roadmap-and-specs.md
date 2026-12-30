@@ -22,7 +22,6 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 ### Open
 - **TODO – Application icons**:
   - Own icons for `SmaHo-C IDE` and `SmaHo-C Debugger`, shown in title bar, taskbar and Explorer; both still use the Windows default. One `.ico` per application with several sizes (about 16 to 256 px), set as `ApplicationIcon` in the `.csproj`. The two should look related but be easy to tell apart. The design is still open.
-- **EEPROM image as a binary file**: raw 64 KiB dump (`.bin`) for transferring it by hand, no controller needed. Logic and names only, no project data (2026-12-28, see §4). The export is done ([compiler.md](compiler.md), "Exporting the Image"); open is **opening a dump** as a new project: the reverse flow in §4 with a file instead of the controller as source.
 - **TODO – Installer (for the first release, date set by the user)**: a normal Windows setup, installed either for all users (administrator rights) or only for the current user (without them), chosen during setup.
   - Expected: start menu entry, optional desktop icon, entry in the installed apps with uninstall, update over an existing installation, German texts. Uninstalling keeps projects and asks before removing settings.
   - Opening `.smaho` files by double-click: the setup registers the file type, but the IDE also has to open a file passed on the command line, which `App.OnStartup` ignores so far.
@@ -37,6 +36,7 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 
 ### Decisions and Rejected Alternatives
 How the finished features work is described in the files listed in `AGENTS.md` §7.
+- **EEPROM image as a file**: raw 64 KiB dump (`.bin`) with logic and names only, no project data (2026-12-28, see §4).
 - **Gate properties**: always the shared `GateSettingsDialog` (double-click in every mode except `Remove`); no separate dialogs or inline editing.
 - **Gate symbols**: I/O gates keep the lettering `IN` / `OUT` / `VIN` / `VOUT`; pictograms were tried and rejected.
 - **Names on the gate**: smaller font first, then "…", never broken inside a word.
@@ -98,9 +98,8 @@ Split only where code has a second user or must stay free of WPF:
 - Router, `NetNode`/`NetSegment`, `EditorPage`, `NetGraphManager`, view models and views stay in the IDE: they use WPF types and have no second user. No separate projects for view models, views or services.
 - `Core` targets `net10.0` and must not reference WPF or the IDE.
 
-## 4. Reverse Flow: MCU Download -> Auto-Layout Schematic (Decoding and Layout Done)
-- **Sources**: first a binary file (see §2 "Open"), later the controller. Everything after reading the bytes is the same, so decoding belongs into `SmaHo-C.Core` (image -> `ProjectDocument`) and is testable without hardware.
-- **Work steps**: 1. decode the image (done, [compiler.md](compiler.md), "Decoding an Image"), 2. auto-layout (done, [compiler.md](compiler.md), "Automatic Layout"), 3. menu entry for opening a dump.
+## 4. Reverse Flow: MCU Download -> Auto-Layout Schematic (Done for Image Files)
+- **Open: the controller as source** (on hold like the upload, §3 step E). Everything after reading the bytes is done and shared with `Datei > Importieren (EEPROM-Abbild)...`: decoding, layout and opening as a new project, see [compiler.md](compiler.md).
 - **Kept**: logic, gate IDs, times, names of the ports. **Lost**: positions, drawings, signal flags, texts and frames; also unused inputs, outputs and MDS, because nothing in the image shows that they were placed.
 - Read EEPROM pages from controller via `READ_EE` (`0x0A`) / `DATA_EE` (`0xAA`): pages 0–44 for the logic, 320–511 for the names (320–351 virtual inputs, 352–383 virtual outputs, 384–447 inputs, 448–511 outputs). Works outside programming mode.
 - **Distribution over pages (decided 2026-12-30)**: by circuits, i.e. everything that is electrically connected stays together on one page. Small circuits (e.g. input -> T flip-flop -> output) share a page, placed below each other in the order of their lowest input, until it is full; only a large circuit gets a page of its own. A circuit is never cut apart automatically, not even with signal flags. The user joins or rearranges pages afterwards with cut and paste, which keeps the ports. "Full" means one A3 landscape sheet at 1:1.

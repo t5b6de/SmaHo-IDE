@@ -7,6 +7,19 @@ namespace SmaHo_C_IDE.Compiler
     {
         public const string FileExtension = ".bin";
 
+        /// <summary>Liest ein Abbild. Der Inhalt ist damit noch nicht geprüft, das macht <see cref="EepromDecoder"/>.</summary>
+        /// <exception cref="InvalidDataException">Falsche Größe; die Datei wird dann nicht gelesen.</exception>
+        public static byte[] Load(string path)
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (stream.Length != EepromLayout.Size)
+                throw new InvalidDataException($"Die Datei hat {stream.Length} Byte. Ein vollständiges EEPROM-Abbild hat genau {EepromLayout.Size} Byte.");
+
+            byte[] image = new byte[EepromLayout.Size];
+            stream.ReadExactly(image);
+            return image;
+        }
+
         /// <summary>Eine vorhandene Datei wird erst ersetzt, wenn das Abbild vollständig geschrieben ist.</summary>
         /// <exception cref="ArgumentException">Kein vollständiges Abbild.</exception>
         public static void Save(string path, byte[] image)

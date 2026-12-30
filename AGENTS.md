@@ -6,7 +6,7 @@
 WPF desktop schematic editor (`.NET 10`, `net10.0-windows`) for a custom Smart Home microcontroller programmed with logic gates (similar to Siemens LOGO!).
 
 - **Forward flow**: draw schematic -> compile to the controller's EEPROM image (done, checked with `F7`) -> upload over TCP (on hold until there is a test controller, roadmap §3).
-- **Reverse flow** (decoding and layout done, roadmap §4): read the EEPROM -> reconstruct the schematic with auto-layout. Positions live only in project files.
+- **Reverse flow** (done for image files, from the controller on hold, roadmap §4): read the EEPROM -> reconstruct the schematic with auto-layout. Positions live only in project files.
 - **MCU semantics**: event-driven, not cyclic: only signal *changes* travel from gate to gate through a queue (127 usable entries). Feedback through flip-flops, delays or MDS is fine. A purely combinational loop that keeps toggling (e.g. `NOT` onto itself) **blocks the logic permanently**. The editor only warns; the compiler rejects such loops.
 - What users can do: `README.md` (German). What is open: [docs/roadmap-and-specs.md](docs/roadmap-and-specs.md) §2 and §5.
 
@@ -51,7 +51,7 @@ Code paths are relative to `SmaHo-C IDE/`; `Models/`, `Compiler/` and `Layout/` 
 | Compiler, EEPROM image | `Compiler/NetlistCompiler.cs`, `EepromCompiler.cs`, `EepromLayout.cs` | compiler.md | `NetlistCompilerTests` (C), `EepromCompilerTests` (C) |
 | Reading an EEPROM image back | `Compiler/EepromDecoder.cs` | compiler.md, "Decoding an Image" | `EepromDecoderTests` (C) |
 | Automatic layout of a decoded image | `Layout/AutoLayout.cs`, `CircuitLayout.cs` | compiler.md, "Automatic Layout" | `AutoLayoutTests` (C), `AutoLayoutLoadTests` |
-| Export of the EEPROM image (`.bin`) | `MainWindow.ExportImage`, `Compiler/EepromFile.cs` | compiler.md, "Exporting the Image" | `ExportImageTests`, `EepromFileTests` (C) |
+| Export / import of the EEPROM image (`.bin`) | `MainWindow.ExportImage` / `ImportImageAsync`, `Compiler/EepromFile.cs` | compiler.md, "Exporting the Image" / "Importing an Image" | `ExportImageTests`, `ImportImageTests`, `EepromFileTests` (C) |
 | Printing, PDF | `Printing/`, `ViewModels/PrintViewModel.cs` | printing.md | `PrintDialogTests`, `PrintSheetTests` |
 | Debugger, packets | `SmaHo-C Debugger/` | debugger-protocol.md | – |
 

@@ -2,7 +2,7 @@
 
 Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Home-Steuerung auf Mikrocontroller-Basis (Logikgatter-Programmierung ähnlich Siemens LOGO!).
 
-> **Projektstatus**: **Work in Progress (unvollständig)** – Schaltpläne lassen sich mit allen Gattertypen der Firmware zeichnen, verdrahten, speichern und laden, auch über mehrere Zeichnungen und mit Undo/Redo. Der Schaltplan lässt sich auf Fehler und auf die Auslastung des Controllers prüfen; das EEPROM-Abbild lässt sich als Binärdatei exportieren. Übertragen zum und Lesen vom Controller fehlen noch.
+> **Projektstatus**: **Work in Progress (unvollständig)** – Schaltpläne lassen sich mit allen Gattertypen der Firmware zeichnen, verdrahten, speichern und laden, auch über mehrere Zeichnungen und mit Undo/Redo. Der Schaltplan lässt sich auf Fehler und auf die Auslastung des Controllers prüfen; das EEPROM-Abbild lässt sich als Binärdatei exportieren und wieder als Schaltplan importieren. Übertragen zum und Lesen vom Controller fehlen noch.
 
 ---
 
@@ -21,7 +21,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 
 ### Bereits implementiert
 - **Hauptfenster & Navigation** (`MainWindow.xaml`)
-  - Menüleiste mit Projektdateien, zuletzt geöffneten Projekten, Drucken, PDF-Export und Export des EEPROM-Abbilds (`Datei`), Undo/Redo, Ausschneiden/Kopieren/Einfügen, Namen der Ein-/Ausgänge und neuen Zeichnungen (`Bearbeiten`), Zoom, Raster und Gatter-Leiste (`Ansicht`), Schaltplanprüfung und Einstellungen (`Werkzeuge`) sowie Bedienungshilfe und Versionsangaben (`Hilfe`). Die Einträge für Controller und Debugfunktion sind bis zu ihrer Umsetzung ausgegraut.
+  - Menüleiste mit Projektdateien, zuletzt geöffneten Projekten, Drucken, PDF-Export sowie Import und Export des EEPROM-Abbilds (`Datei`), Undo/Redo, Ausschneiden/Kopieren/Einfügen, Namen der Ein-/Ausgänge und neuen Zeichnungen (`Bearbeiten`), Zoom, Raster und Gatter-Leiste (`Ansicht`), Schaltplanprüfung und Einstellungen (`Werkzeuge`) sowie Bedienungshilfe und Versionsangaben (`Hilfe`). Die Einträge für Controller und Debugfunktion sind bis zu ihrer Umsetzung ausgegraut.
   - Linke Werkzeugleiste mit Modus-Umschaltung (`Select`, `AddGate`, `Connect`, `Remove`) inkl. Tooltips, `Esc`-Abbruch und Statusleiste mit Live-Diagnose & Zählern der aktuellen Zeichnung.
   - Gatter-Leiste neben der Werkzeugleiste: alle Gattertypen mit Symbol und Namen in aufklappbaren Gruppen. Klick oder `Enter` startet das Platzieren, Ziehen auf die Zeichenfläche setzt genau ein Gatter. Die Gruppe `Beschriftung` enthält Texte und Rahmen. Der Button `Gatter hinzufügen` nimmt den zuletzt benutzten Typ; `Esc` oder Rechtsklick beendet das Platzieren. Breite, Sichtbarkeit (`Ansicht` > `Gatter-Leiste`) und aufgeklappte Gruppen bleiben gespeichert.
   - Mehrere Zeichnungen über Tabs (`+`-Tab für neue Zeichnungen), jede mit praktisch unbegrenzter Zeichenfläche.
@@ -46,6 +46,10 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 - **EEPROM-Abbild exportieren** (`Datei` > `Exportieren (EEPROM-Abbild)...`, ohne Controller)
   - Speichert das vollständige Abbild (65536 Byte, `.bin`) des aktuellen, auch ungespeicherten Stands, um es von Hand zu übertragen. Bei Fehlern im Schaltplan entsteht keine Datei, bei Warnungen fragt die IDE nach.
   - Das Abbild enthält nur Logik und Namen der Ein-/Ausgänge, nicht die Zeichnung, und passt nur zu Firmware ab 2.2. Das Projekt muss daher zusätzlich gespeichert werden.
+- **EEPROM-Abbild importieren** (`Datei` > `Importieren (EEPROM-Abbild)...`, ohne Controller)
+  - Öffnet ein Abbild (`.bin`) als neues, noch nicht gespeichertes Projekt. Speichern fragt nach einem Projektnamen, die Abbild-Datei bleibt unverändert.
+  - Die Zeichnungen werden automatisch angeordnet: Signalfluss von links nach rechts, Zusammenhängendes auf einer Zeichnung, kleine Schaltungen gemeinsam auf einem Blatt A3 quer, Rückkopplungen laufen unter den Gattern zurück.
+  - Nicht im Abbild enthalten sind die ursprüngliche Anordnung, Texte, Rahmen, Signal-Flaggen sowie unbenutzte Ein-/Ausgänge und Modus-Schalter. Fehlerhafte Abbilder werden mit einer Erklärung abgelehnt.
 - **Gatter-Verwaltung & Platzierung**
   - ID-Pool-Verwaltung je Gatterkategorie (`IdManager`) inkl. ID-Freigabe beim Löschen.
   - Alle Gattertypen der Firmware sind platzierbar, mit Ein-/Ausgangs-Ankern und ID-Anzeige:
@@ -104,7 +108,7 @@ dotnet test "SmaHo-C IDE.sln"
   - Der Compiler entsteht in `SmaHo-C.Core` in mehreren Schritten. Erledigt sind die Auslagerung der Modelle samt Pin-Tabelle, Prüfung des Schaltplans, Netzliste, EEPROM-Abbild samt Namen aller Ein-/Ausgänge, die Einbindung in die Oberfläche und die Anpassung an Firmware 2.2. Offen ist die Übertragung zum Controller, sie ist bis zu einem Testaufbau zurückgestellt.
   - **Hinweis zu Rückkopplungen**: Der Mikrocontroller arbeitet ereignisgesteuert und reicht nur Signaländerungen weiter. Eine schwingende Rückkopplung ohne Speicherglied (z. B. ein `NOT`-Gatter auf den eigenen Eingang) erzeugt endlos Ereignisse und blockiert die Logik dauerhaft. Der Editor warnt davor; der Compiler lehnt solche Schleifen ab.
 - **Rücklesen & Auto-Layout**:
-  - Auslesen der aktiven Logik vom Controller und automatische Generierung eines Schaltplans ohne gespeicherte Koordinaten (Auto-Layout). Das Dekodieren eines EEPROM-Abbilds und die automatische Anordnung sind in `SmaHo-C.Core` vorhanden, aber noch nicht in der Oberfläche nutzbar; es fehlt das Öffnen einer Abbild-Datei.
+  - Auslesen der aktiven Logik vom Controller. Dekodieren und automatische Anordnung sind über den Import einer Abbild-Datei bereits nutzbar; offen ist das Lesen über die Verbindung zum Controller.
 
 ---
 
