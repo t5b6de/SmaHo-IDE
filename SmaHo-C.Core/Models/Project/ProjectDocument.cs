@@ -14,8 +14,10 @@
         /// Version 3: Namen der Ein-/Ausgänge (<see cref="IoNames"/>).
         /// Version 4: Teilungsstellen von Leitungen als Zwischenpunkte auf einer Geraden (<see cref="SegmentDocument.Points"/>).
         /// Version 5: Texte und Rahmen (<see cref="PageDocument.Texts"/>, <see cref="PageDocument.Frames"/>).
+        /// Version 6: Lage und Umbruch des Rahmentitels, Titel mit mehreren Zeilen (<see cref="FrameDocument.TitlePosition"/>,
+        /// <see cref="FrameDocument.WrapTitle"/>).
         /// </summary>
-        public const int CurrentFormatVersion = 5;
+        public const int CurrentFormatVersion = 6;
 
         public int FormatVersion { get; set; } = CurrentFormatVersion;
         public ProjectSettings Settings { get; set; } = new();

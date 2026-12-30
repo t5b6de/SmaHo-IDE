@@ -76,7 +76,7 @@
                     </TableRow>
                     <TableRow>
                         <TableCell><Paragraph FontWeight="SemiBold">Doppelklick</Paragraph></TableCell>
-                        <TableCell><Paragraph>Einstellungen eines Gatters, Textes oder Rahmens öffnen; auf einem Reiter die Zeichnung umbenennen.</Paragraph></TableCell>
+                        <TableCell><Paragraph>Einstellungen eines Gatters, Textes oder Rahmens öffnen; auf einem Reiter die Zeichnung umbenennen. Bei einem Rahmen sind Titel (auch mehrzeilig), dessen Lage und die Farbe wählbar.</Paragraph></TableCell>
                     </TableRow>
                     <TableRow>
                         <TableCell><Paragraph FontWeight="SemiBold">Rechtsklick</Paragraph></TableCell>

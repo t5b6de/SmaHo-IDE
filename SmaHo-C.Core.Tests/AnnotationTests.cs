@@ -12,7 +12,7 @@ namespace SmaHo_C_IDE.Core.Tests
         private static TextDocument Text(string text = "Hinweis") => new() { X = 10, Y = -20, Text = text, Size = TextSize.Large, IsBold = true };
 
         private static FrameDocument Frame() =>
-            new() { X = -40, Y = 0, Width = 200, Height = 120, Title = "Küche", Color = FrameColor.Green };
+            new() { X = -40, Y = 0, Width = 200, Height = 120, Title = "Küche\nund Bad", TitlePosition = FrameTitlePosition.BottomRight, WrapTitle = true, Color = FrameColor.Green };
 
         [TestMethod]
         public void Datei_uebersteht_Schreiben_und_Lesen()
@@ -28,6 +28,30 @@ namespace SmaHo_C_IDE.Core.Tests
             Assert.AreEqual(Frame(), page.Frames.Single());
             StringAssert.Contains(json, "\"color\": \"Green\"");
             StringAssert.Contains(json, "\"size\": \"Large\"");
+            StringAssert.Contains(json, "\"titlePosition\": \"BottomRight\"");
+        }
+
+        [TestMethod]
+        public void Rahmen_aus_Format_5_behaelt_Titel_oben_links_in_einer_Zeile()
+        {
+            const string content = """ "frames": [ { "x": 0, "y": 0, "width": 100, "height": 80, "title": "Alt", "color": "Blue" } ] """;
+            var expected = new FrameDocument
+            {
+                Width = 100, Height = 80, Title = "Alt", TitlePosition = FrameTitlePosition.TopLeft, WrapTitle = false, Color = FrameColor.Blue
+            };
+
+            var file = ProjectSerializer.Deserialize($$"""{ "formatVersion": 5, "pages": [ { {{content}} } ] }""");
+            var fragment = ProjectSerializer.DeserializeFragment($$"""{ "formatVersion": 5, "content": { {{content}} } }""");
+
+            Assert.AreEqual(expected, AnnotationRules.Check(file.Pages[0].Frames.Single()));
+            Assert.AreEqual(expected, AnnotationRules.Check(fragment.Content!.Frames.Single()));
+        }
+
+        [TestMethod]
+        public void Mehrzeiliger_Titel_bricht_immer_um()
+        {
+            Assert.IsTrue(AnnotationRules.Check(Frame() with { Title = "a\r\nb", WrapTitle = false }).WrapTitle);
+            Assert.IsFalse(AnnotationRules.Check(Frame() with { Title = "a\r\n", WrapTitle = false }).WrapTitle);
         }
 
         [TestMethod]
@@ -48,6 +72,8 @@ namespace SmaHo_C_IDE.Core.Tests
         [DataRow("\"frames\": null")]
         [DataRow("\"frames\": [ null ]")]
         [DataRow("\"frames\": [ { \"width\": 100, \"height\": 100, \"color\": \"Pink\" } ]")]
+        [DataRow("\"frames\": [ { \"width\": 100, \"height\": 100, \"titlePosition\": \"Center\" } ]")]
+        [DataRow("\"frames\": [ { \"width\": 100, \"height\": 100, \"titlePosition\": 1 } ]")]
         [DataRow("\"frames\": [ { \"width\": \"breit\", \"height\": 100 } ]")]
         public void Unlesbare_Angaben_werden_abgelehnt(string content)
         {
@@ -82,7 +108,8 @@ namespace SmaHo_C_IDE.Core.Tests
             Assert.IsNotNull(AnnotationRules.ValidateText(new string('a', AnnotationRules.MaxTextLength + 1)));
             Assert.IsNull(AnnotationRules.ValidateTitle(new string('a', AnnotationRules.MaxTitleLength)));
             Assert.IsNotNull(AnnotationRules.ValidateTitle(new string('a', AnnotationRules.MaxTitleLength + 1)));
-            Assert.IsNotNull(AnnotationRules.ValidateTitle("zwei\nZeilen"));
+            Assert.IsNull(AnnotationRules.ValidateTitle("zwei\nZeilen"));
+            Assert.IsNotNull(AnnotationRules.ValidateTitle("a\0b"));
         }
 
         [TestMethod]
@@ -90,6 +117,7 @@ namespace SmaHo_C_IDE.Core.Tests
         {
             Assert.AreEqual("  a\nb\nc", AnnotationRules.NormalizeText("\r\n  a\r\nb\rc \r\n\r\n"));
             Assert.AreEqual("Bad", AnnotationRules.NormalizeTitle("  Bad "));
+            Assert.AreEqual("a\nb\nc", AnnotationRules.NormalizeTitle("\r\n a\r\nb\rc \r\n"));
             Assert.IsNull(AnnotationRules.NormalizeTitle("  "));
         }
 
@@ -119,10 +147,11 @@ namespace SmaHo_C_IDE.Core.Tests
         }
 
         [TestMethod]
-        public void Unbekannte_Groesse_und_Farbe_werden_abgelehnt()
+        public void Unbekannte_Groesse_Farbe_und_Lage_werden_abgelehnt()
         {
             Assert.ThrowsExactly<InvalidDataException>(() => AnnotationRules.Check(Text() with { Size = (TextSize)99 }));
             Assert.ThrowsExactly<InvalidDataException>(() => AnnotationRules.Check(Frame() with { Color = (FrameColor)99 }));
+            Assert.ThrowsExactly<InvalidDataException>(() => AnnotationRules.Check(Frame() with { TitlePosition = (FrameTitlePosition)99 }));
         }
 
         [TestMethod]

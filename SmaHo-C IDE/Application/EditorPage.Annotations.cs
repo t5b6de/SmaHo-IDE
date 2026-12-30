@@ -189,7 +189,7 @@ namespace SmaHo_C_IDE.Application
 
             // Der nächste Klick gehört nicht mehr zu diesem Ziehen
             EditState.ClickedGate = null;
-            CompletePlacing(new FrameAnnotation(new FrameDocument { X = area.X, Y = area.Y, Width = area.Width, Height = area.Height }));
+            CompletePlacing(new FrameAnnotation(new FrameDocument { X = area.X, Y = area.Y, Width = area.Width, Height = area.Height, WrapTitle = true }));
         }
 
         private static Rect GetArea(Point a, Point b)

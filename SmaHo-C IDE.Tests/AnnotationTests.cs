@@ -335,7 +335,7 @@ namespace SmaHo_C_IDE.Tests
 
             DrawFrame(new Point(1003, 602), new Point(798, 499));
 
-            Assert.AreEqual(new FrameDocument { X = 800, Y = 500, Width = 200, Height = 100 }, Document.Frames[2]);
+            Assert.AreEqual(new FrameDocument { X = 800, Y = 500, Width = 200, Height = 100, WrapTitle = true }, Document.Frames[2]);
             Assert.HasCount(3, Frames, "Vorschau entfernt");
             AssertStep(before, "Rahmen platziert");
         }
@@ -698,6 +698,357 @@ namespace SmaHo_C_IDE.Tests
             Click(FrameEdge);
             _editor.CurrentEditMode = EditMode.Connect;
             Assert.IsNull(Handles.Frame);
+        }
+
+        // ---- Titel eines Rahmens ----
+
+        private const string LongTitle = "Beleuchtung im Flur und im Treppenhaus mit Bewegungsmelder und Nachtabsenkung";
+
+        /// <summary>Lädt eine Seite mit genau einem Rahmen (100,100)-(400,300).</summary>
+        private FrameAnnotation LoadFrame(string title, FrameTitlePosition position = FrameTitlePosition.TopLeft, bool wrap = true,
+            double width = 300, double height = 200)
+        {
+            var document = new FrameDocument
+            {
+                X = 100, Y = 100, Width = width, Height = height, Title = title, TitlePosition = position, WrapTitle = wrap
+            };
+            _editor.LoadProject(new ProjectDocument { Pages = [new PageDocument { Title = "Titel", Frames = [document] }] });
+            return Frames.Single();
+        }
+
+        private static List<Rect> GetTextAreas(FrameAnnotation frame)
+        {
+            frame.InvalidateVisual();
+            frame.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            frame.Arrange(new Rect(frame.DesiredSize));
+            frame.UpdateLayout();
+            return [.. Flatten(VisualTreeHelper.GetDrawing(frame)).OfType<GlyphRunDrawing>()
+                .Select(g => Rect.Offset(g.Bounds, (Vector)frame.Position))];
+
+            static IEnumerable<Drawing> Flatten(Drawing drawing) =>
+                drawing is DrawingGroup group ? group.Children.SelectMany(Flatten) : [drawing];
+        }
+
+        [TestMethod]
+        [DataRow(FrameTitlePosition.TopLeft, 0.0, 0.0)]
+        [DataRow(FrameTitlePosition.TopCenter, 0.5, 0.0)]
+        [DataRow(FrameTitlePosition.TopRight, 1.0, 0.0)]
+        [DataRow(FrameTitlePosition.MiddleLeft, 0.0, 0.5)]
+        [DataRow(FrameTitlePosition.MiddleCenter, 0.5, 0.5)]
+        [DataRow(FrameTitlePosition.MiddleRight, 1.0, 0.5)]
+        [DataRow(FrameTitlePosition.BottomLeft, 0.0, 1.0)]
+        [DataRow(FrameTitlePosition.BottomCenter, 0.5, 1.0)]
+        [DataRow(FrameTitlePosition.BottomRight, 1.0, 1.0)]
+        public void Titel_liegt_an_der_gewaehlten_Stelle_und_ist_nur_dort_anklickbar(FrameTitlePosition position, double x, double y)
+        {
+            var frame = LoadFrame("Licht im Flur\nBad", position);
+            var title = frame.TitleBounds;
+
+            Assert.AreEqual(100 + x * (300 - title.Width), title.X, 1e-6);
+            Assert.AreEqual(100 + y * (200 - title.Height), title.Y, 1e-6);
+            Assert.IsGreaterThan(30, title.Height, "zwei Zeilen");
+            Assert.IsLessThan(150, title.Width);
+
+            // Beide Zeilen liegen im hinterlegten Bereich und sind für sich ausgerichtet
+            var lines = GetTextAreas(frame);
+            Assert.HasCount(2, lines);
+            foreach (var line in lines)
+            {
+                Assert.IsTrue(title.Contains(line), $"{line} in {title}");
+                double offset = x switch
+                {
+                    0 => line.Left - title.Left,
+                    1 => title.Right - line.Right,
+                    _ => (line.Left + line.Right - title.Left - title.Right) / 2 + 6
+                };
+                Assert.AreEqual(6, offset, 2);
+            }
+
+            // Am inneren Rand des Bereichs und an allen neun möglichen Stellen
+            var center = new Point(title.X + title.Width / 2, y == 1 ? title.Top + 2 : title.Bottom - 2);
+            foreach (double otherX in new[] { 0.15, 0.5, 0.85 })
+            {
+                foreach (double otherY in new[] { 118.0, 200.0, 282.0 })
+                {
+                    var point = new Point(100 + 300 * otherX, otherY);
+                    Click(center);
+                    Assert.AreSame(frame, Page.Selection.Elements.Single());
+                    Click(point);
+                    Assert.AreEqual(!title.Contains(point), Page.Selection.IsEmpty, point.ToString());
+                }
+            }
+
+            Drag(center, new Vector(40, 60));
+            Assert.AreEqual(new Point(140, 160), Frames.Single().Position);
+            Assert.AreEqual(title.Location + new Vector(40, 60), Frames.Single().TitleBounds.Location);
+        }
+
+        [TestMethod]
+        public void Hinterlegung_ist_nur_im_Inneren_des_Rahmens_abgerundet()
+        {
+            foreach (var position in Enum.GetValues<FrameTitlePosition>())
+            {
+                AssertCorners(LoadFrame("Licht", position));
+                AssertCorners(LoadFrame(LongTitle, position, width: 160));
+                AssertCorners(LoadFrame(new string('i', 100), position, width: 160, height: 40));
+            }
+
+            static void AssertCorners(FrameAnnotation frame)
+            {
+                GetTextAreas(frame);
+                var background = (RectangleGeometry)VisualTreeHelper.GetDrawing(frame).Children.OfType<DrawingGroup>()
+                    .Single(g => g.ClipGeometry != null).Children.OfType<GeometryDrawing>().Single().Geometry;
+                Assert.AreEqual(4, background.RadiusX);
+                Assert.AreEqual(4, background.RadiusY);
+
+                var title = Rect.Offset(frame.TitleBounds, -(Vector)frame.Position);
+                foreach (var (x, inwardX) in new[] { (title.Left, 1), (title.Right, -1) })
+                {
+                    foreach (var (y, inwardY) in new[] { (title.Top, 1), (title.Bottom, -1) })
+                    {
+                        bool isInside = x > 0.01 && x < frame.Width - 0.01 && y > 0.01 && y < frame.Height - 0.01;
+                        var corner = new Point(x + inwardX * 0.5, y + inwardY * 0.5);
+                        Assert.AreEqual(!isInside, background.FillContains(corner), $"{corner} in {title}");
+                    }
+                }
+            }
+        }
+
+        [TestMethod]
+        public void Schaltflaechen_im_Dialog_waehlen_jede_Lage()
+        {
+            var settings = new FrameSettingsViewModel(new FrameDocument { Title = "Bad", TitlePosition = FrameTitlePosition.BottomRight });
+            var dialog = new GateSettingsDialog(settings);
+            var content = (FrameworkElement)dialog.Content;
+            content.Measure(new Size(600, 600));
+            content.Arrange(new Rect(0, 0, 600, 600));
+            content.UpdateLayout();
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            var buttons = FindAll(content).ToDictionary(b => b.Name);
+            Assert.HasCount(6, buttons);
+            AssertChecked("BottomButton", "RightButton");
+
+            var chosen = new List<FrameTitlePosition>();
+            foreach (string row in new[] { "TopButton", "MiddleButton", "BottomButton" })
+            {
+                foreach (string column in new[] { "LeftButton", "CenterButton", "RightButton" })
+                {
+                    buttons[row].IsChecked = true;
+                    buttons[column].IsChecked = true;
+                    AssertChecked(row, column);
+                    chosen.Add(settings.TitlePosition);
+                }
+            }
+
+            CollectionAssert.AreEqual(Enum.GetValues<FrameTitlePosition>(), chosen);
+
+            void AssertChecked(string row, string column) => CollectionAssert.AreEquivalent(
+                new[] { row, column }, buttons.Values.Where(b => b.IsChecked == true).Select(b => b.Name).ToList());
+
+            static IEnumerable<RadioButton> FindAll(DependencyObject parent) =>
+                Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(parent)).Select(i => VisualTreeHelper.GetChild(parent, i))
+                    .SelectMany(child => (child is RadioButton button ? new[] { button } : []).Concat(FindAll(child)));
+        }
+
+        [TestMethod]
+        public void Langer_Titel_bricht_an_der_Rahmenbreite_um()
+        {
+            var wide = LoadFrame(LongTitle, width: 800);
+            Assert.AreEqual(20, wide.TitleBounds.Height);
+
+            var frame = LoadFrame(LongTitle, width: 160);
+            Assert.AreEqual(LongTitle, frame.DisplayedTitle);
+            Assert.IsGreaterThan(50, frame.TitleBounds.Height);
+            Assert.IsLessThanOrEqualTo(160, frame.TitleBounds.Width);
+            Assert.IsTrue(GetTextAreas(frame).All(frame.TitleBounds.Contains));
+
+            // Auch ein einzelnes zu langes Wort
+            foreach (double height in new[] { 200.0, 40.0 })
+            {
+                frame = LoadFrame("Flur " + new string('W', 60), width: 160, height: height);
+                Assert.AreEqual(height == 40, frame.DisplayedTitle!.EndsWith('…'));
+                Assert.IsGreaterThan(30, frame.TitleBounds.Height);
+                Assert.IsTrue(GetTextAreas(frame).All(frame.TitleBounds.Contains));
+            }
+        }
+
+        [TestMethod]
+        [DataRow("1\n2\n3\n4\n5", "1\n2…")]
+        [DataRow("1\n2", "1\n2")]
+        [DataRow("1\n\n\n\n5", "1…")]
+        public void Zu_hoher_Titel_endet_mit_Auslassungszeichen(string title, string expected)
+        {
+            foreach (var position in Enum.GetValues<FrameTitlePosition>())
+            {
+                var frame = LoadFrame(title, position, height: 40);
+
+                Assert.AreEqual(expected, frame.DisplayedTitle);
+                Assert.AreEqual(new Rect(100, 100, 300, 40), frame.Bounds);
+                Assert.IsTrue(frame.Bounds.Contains(frame.TitleBounds));
+                Assert.IsTrue(GetTextAreas(frame).All(frame.TitleBounds.Contains));
+                Assert.AreEqual(title, Document.Frames[0].Title, "Gespeichert wird der ganze Titel");
+            }
+        }
+
+        [TestMethod]
+        public void Kuerzen_trennt_keine_zusammengesetzten_Zeichen()
+        {
+            const string emoji = "👩‍🔧";
+            var frame = LoadFrame(string.Concat(Enumerable.Repeat(emoji, 20)), width: 60, height: 40);
+
+            string shown = frame.DisplayedTitle!;
+            Assert.EndsWith("…", shown);
+            Assert.AreEqual("", shown[..^1].Replace(emoji, "").Replace("\n", ""));
+        }
+
+        [TestMethod]
+        public void Titel_passt_sich_beim_Ziehen_sofort_an()
+        {
+            var frame = LoadFrame(LongTitle, FrameTitlePosition.BottomRight);
+            double height = frame.TitleBounds.Height;
+            Click(new Point(200, 101));
+            string before = Text;
+
+            StartDrag(new Point(100, 200), new Vector(200, 0));
+            Assert.AreEqual(100, frame.Width);
+            Assert.IsGreaterThan(height, frame.TitleBounds.Height);
+            Assert.AreEqual(frame.Bounds.BottomRight, frame.TitleBounds.BottomRight);
+            Page.HandleSelectMouseMove(new Point(300, 200));
+            Release();
+            AssertStep(before, "Rahmengröße geändert");
+
+            Click(new Point(350, 101));
+            string shown = Frames.Single().DisplayedTitle!;
+            Assert.IsFalse(shown.EndsWith('…'));
+            StartDrag(new Point(350, 100), new Vector(0, 160));
+            Assert.AreEqual(40, Frames.Single().Height);
+            Assert.EndsWith("…", Frames.Single().DisplayedTitle!);
+            _editor.HandleEscape();
+            Assert.AreEqual(shown, Frames.Single().DisplayedTitle);
+        }
+
+        [TestMethod]
+        public void Dialog_aendert_Lage_und_Zeilen_als_einen_Schritt()
+        {
+            string before = Text;
+            AnswerDialog(s =>
+            {
+                var frame = (FrameSettingsViewModel)s;
+                Assert.AreEqual(FrameTitlePosition.TopLeft, frame.TitlePosition);
+                frame.TitleText = "Licht\r\nFlur\r\n";
+                frame.TitlePosition = FrameTitlePosition.BottomCenter;
+                Assert.IsNull(frame.Validate());
+            });
+
+            Click(FrameEdge);
+            Click(FrameEdge, clickCount: 2);
+
+            Assert.AreEqual("Licht\nFlur", Document.Frames[0].Title);
+            Assert.AreEqual(FrameTitlePosition.BottomCenter, Document.Frames[0].TitlePosition);
+            Assert.AreEqual(Frames[0].Bounds.Bottom, Frames[0].TitleBounds.Bottom);
+            AssertStep(before, "Rahmen geändert");
+            Assert.AreEqual("Licht\r\nFlur".ReplaceLineEndings(), new FrameSettingsViewModel(Document.Frames[0]).TitleText);
+
+            string text = Text;
+            _editor.LoadProject(ProjectSerializer.Deserialize(text));
+            Assert.AreEqual(text, Text);
+        }
+
+        [TestMethod]
+        public void Kopieren_behaelt_Lage_und_Zeilen_des_Titels()
+        {
+            LoadFrame("Licht\nFlur", FrameTitlePosition.BottomRight);
+            Click(new Point(200, 101));
+            _editor.Copy();
+            _editor.Paste(atMouse: false);
+
+            var frames = Document.Frames;
+            Assert.HasCount(2, frames);
+            Assert.AreEqual(frames[0], frames[1] with { X = frames[0].X, Y = frames[0].Y });
+        }
+
+        [TestMethod]
+        public void Gatter_und_Leitungen_haben_Vorrang_vor_dem_Titel()
+        {
+            var project = CreateSample();
+            var document = project.Pages[0].Frames[0];
+            (document.Title, document.TitlePosition, document.WrapTitle) = ("1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11", FrameTitlePosition.TopCenter, true);
+            _editor.LoadProject(project);
+            var wire = Document.Nets[0].Segments[0].Points;
+            var point = new Point((wire[0].X + wire[1].X) / 2, wire[0].Y);
+            Frames[0].SetPosition(point.X - 200, 0);
+            Assert.IsTrue(Frames[0].TitleBounds.Contains(point));
+
+            Press(point);
+
+            Assert.IsTrue(Page.IsOperationRunning);
+            Assert.IsTrue(Page.Selection.IsEmpty);
+            Release();
+        }
+
+        /// <summary>Rahmen aus einer Datei vor Format 6, dessen Titel nicht in die Breite passt.</summary>
+        private FrameAnnotation LoadOldFrame()
+        {
+            string json = $$"""
+                { "formatVersion": 5, "pages": [ { "title": "Alt", "frames": [
+                    { "x": 100, "y": 100, "width": 160, "height": 200, "title": "{{LongTitle}}", "color": "Blue" } ] } ] }
+                """;
+            _editor.LoadProject(ProjectSerializer.Deserialize(json));
+            return Frames.Single();
+        }
+
+        private static void AssertSingleLine(FrameAnnotation frame)
+        {
+            Assert.AreEqual(new Point(100, 100), frame.TitleBounds.Location);
+            Assert.AreEqual(20, frame.TitleBounds.Height);
+            Assert.IsTrue(GetTextAreas(frame).All(frame.TitleBounds.Contains));
+        }
+
+        [TestMethod]
+        public void Titel_aus_alter_Datei_sieht_aus_wie_bisher()
+        {
+            AssertSingleLine(LoadOldFrame());
+
+            // Auch nach dem Speichern im neuen Format, dem Kopieren und einer anderen Farbe
+            _editor.LoadProject(ProjectSerializer.Deserialize(Text));
+            AssertSingleLine(Frames.Single());
+
+            AnswerDialog(s => ((FrameSettingsViewModel)s).Color = FrameColor.Red);
+            Click(new Point(200, 101));
+            Click(new Point(200, 101), clickCount: 2);
+            Assert.AreEqual(FrameColor.Red, Document.Frames[0].Color);
+            AssertSingleLine(Frames.Single());
+
+            _editor.Copy();
+            _editor.Paste(atMouse: false);
+            Assert.IsTrue(Frames.All(f => f.TitleBounds.Height == 20));
+        }
+
+        [TestMethod]
+        public void Titel_aus_alter_Datei_bricht_nach_einer_Aenderung_um()
+        {
+            LoadOldFrame();
+            string before = Text;
+            AnswerDialog(s => ((FrameSettingsViewModel)s).TitlePosition = FrameTitlePosition.TopRight);
+            Click(new Point(200, 101));
+            Click(new Point(200, 101), clickCount: 2);
+            Assert.IsGreaterThan(50, Frames.Single().TitleBounds.Height);
+            AssertStep(before, "Rahmen geändert");
+            _editor.Undo();
+            AssertSingleLine(Frames.Single());
+
+            // Zurück an den Anfang gezogen ist nichts geändert
+            Click(new Point(200, 101));
+            StartDrag(new Point(260, 200), new Vector(40, 0));
+            Assert.IsGreaterThan(30, Frames.Single().TitleBounds.Height);
+            Page.HandleSelectMouseMove(new Point(260, 200));
+            Release();
+            Assert.AreEqual(before, Text);
+            AssertSingleLine(Frames.Single());
+
+            Drag(new Point(260, 200), new Vector(40, 0));
+            Assert.IsGreaterThan(30, Frames.Single().TitleBounds.Height);
+            AssertStep(before, "Rahmengröße geändert");
         }
 
         // ---- Löschen und Zwischenablage ----

@@ -267,6 +267,35 @@ namespace SmaHo_C_IDE.Tests
         }
 
         [TestMethod]
+        public void Rahmentitel_wird_mit_Lage_und_allen_Zeilen_gedruckt()
+        {
+            var project = new ProjectDocument
+            {
+                Pages =
+                [
+                    new PageDocument
+                    {
+                        Title = "Flur",
+                        Frames =
+                        [
+                            new FrameDocument
+                            {
+                                Width = 300, Height = 200, Title = "Oben\nUnten", TitlePosition = FrameTitlePosition.BottomRight, WrapTitle = true
+                            }
+                        ]
+                    }
+                ]
+            };
+
+            var pages = StaTask.Run(() => PageRenderer.Render(new PrintSource(project, [""], 0, "Haus"))).GetAwaiter().GetResult();
+
+            var drawing = pages[0].Elements.Single().Drawing;
+            Assert.AreEqual("Oben|Unten", GetText(drawing));
+            foreach (var line in Flatten(drawing).OfType<GlyphRunDrawing>())
+                Assert.IsTrue(new Rect(200, 150, 100, 50).Contains(line.Bounds), line.Bounds.ToString());
+        }
+
+        [TestMethod]
         public void Ausgabe_enthaelt_weder_Bilder_noch_Farben_der_Oberflaeche()
         {
             var uiColors = new[] { SchemeColors.SelectionOutline, SchemeColors.SelectionHalo, SchemeColors.SelectionBand, SchemeColors.DrawingArea, SchemeColors.GridDot, SchemeColors.GridLine }

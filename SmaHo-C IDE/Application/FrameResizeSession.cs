@@ -12,6 +12,7 @@ namespace SmaHo_C_IDE.Application
     internal sealed class FrameResizeSession(FrameAnnotation frame, FrameEdges edges, DrawingGrid grid)
     {
         private readonly Rect _start = frame.Bounds;
+        private readonly bool _startWrapsTitle = frame.WrapsTitle;
 
         public bool HasChanged => frame.Bounds != _start;
 
@@ -32,7 +33,11 @@ namespace SmaHo_C_IDE.Application
 
             // Größe von Rundungsresten befreien, sie steht so in der Projektdatei
             Point size = DrawingGrid.Clean(new Point(right - left, bottom - top));
-            frame.SetBounds(new Rect(left, top, size.X, size.Y));
+            var bounds = new Rect(left, top, size.X, size.Y);
+
+            // Titel aus älteren Dateien brechen ab der ersten Größenänderung um, zurück am Anfang ist nichts geändert
+            frame.WrapsTitle = _startWrapsTitle || bounds != _start;
+            frame.SetBounds(bounds);
         }
     }
 }

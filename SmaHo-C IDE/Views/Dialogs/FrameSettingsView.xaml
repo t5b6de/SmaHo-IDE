@@ -5,13 +5,60 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:settings="clr-namespace:SmaHo_C_IDE.ViewModels.Settings"
+             xmlns:helper="clr-namespace:SmaHo_C_IDE.Helper"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=settings:FrameSettingsViewModel}">
+    <UserControl.Resources>
+        <helper:EnumToBoolConverter x:Key="EnumToBoolConverter" />
+        <Style x:Key="AlignmentIconStyle" TargetType="Path">
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="16" />
+            <Setter Property="Stroke" Value="{DynamicResource {x:Static coloring:SchemeColors.IconLine}}" />
+            <Setter Property="StrokeThickness" Value="1" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+        </Style>
+    </UserControl.Resources>
     <StackPanel Width="340">
-        <TextBlock Text="Titel (kann leer bleiben):" Margin="0,0,0,4" />
-        <TextBox x:Name="TitleBox" Text="{Binding TitleText, UpdateSourceTrigger=PropertyChanged}" />
+        <TextBlock Text="Titel (kann leer bleiben, Enter beginnt eine neue Zeile):" Margin="0,0,0,4" />
+        <TextBox x:Name="TitleBox" Text="{Binding TitleText, UpdateSourceTrigger=PropertyChanged}"
+                 AcceptsReturn="True" Height="80"
+                 HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
         <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-            <TextBlock Text="Farbe:" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <TextBlock Text="Lage des Titels:" VerticalAlignment="Center" Width="96" />
+            <StackPanel>
+                <!-- Optionsfelder im Aussehen von Umschaltflächen: je Zeile ist genau eines gewählt -->
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                    <RadioButton x:Name="TopButton" Style="{DynamicResource {x:Type ToggleButton}}" Width="28" Height="26" Margin="0,0,2,0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip="Oben" AutomationProperties.Name="Oben"
+                                 IsChecked="{Binding VerticalTitleAlignment, Converter={StaticResource EnumToBoolConverter}, ConverterParameter={x:Static VerticalAlignment.Top}}">
+                        <Path Style="{StaticResource AlignmentIconStyle}" Data="M1,0.5 H15 M4,4.5 H12 M1,8.5 H15" />
+                    </RadioButton>
+                    <RadioButton x:Name="MiddleButton" Style="{DynamicResource {x:Type ToggleButton}}" Width="28" Height="26" Margin="0,0,2,0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip="Senkrecht mittig" AutomationProperties.Name="Senkrecht mittig"
+                                 IsChecked="{Binding VerticalTitleAlignment, Converter={StaticResource EnumToBoolConverter}, ConverterParameter={x:Static VerticalAlignment.Center}}">
+                        <Path Style="{StaticResource AlignmentIconStyle}" Data="M1,3.5 H15 M4,7.5 H12 M1,11.5 H15" />
+                    </RadioButton>
+                    <RadioButton x:Name="BottomButton" Style="{DynamicResource {x:Type ToggleButton}}" Width="28" Height="26" Margin="0,0,2,0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip="Unten" AutomationProperties.Name="Unten"
+                                 IsChecked="{Binding VerticalTitleAlignment, Converter={StaticResource EnumToBoolConverter}, ConverterParameter={x:Static VerticalAlignment.Bottom}}">
+                        <Path Style="{StaticResource AlignmentIconStyle}" Data="M1,6.5 H15 M4,10.5 H12 M1,14.5 H15" />
+                    </RadioButton>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="LeftButton" Style="{DynamicResource {x:Type ToggleButton}}" Width="28" Height="26" Margin="0,0,2,0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip="Links" AutomationProperties.Name="Links"
+                                 IsChecked="{Binding HorizontalTitleAlignment, Converter={StaticResource EnumToBoolConverter}, ConverterParameter={x:Static HorizontalAlignment.Left}}">
+                        <Path Style="{StaticResource AlignmentIconStyle}" Data="M1,1.5 H15 M1,5.5 H10 M1,9.5 H15 M1,13.5 H10" />
+                    </RadioButton>
+                    <RadioButton x:Name="CenterButton" Style="{DynamicResource {x:Type ToggleButton}}" Width="28" Height="26" Margin="0,0,2,0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip="Waagerecht mittig" AutomationProperties.Name="Waagerecht mittig"
+                                 IsChecked="{Binding HorizontalTitleAlignment, Converter={StaticResource EnumToBoolConverter}, ConverterParameter={x:Static HorizontalAlignment.Center}}">
+                        <Path Style="{StaticResource AlignmentIconStyle}" Data="M1,1.5 H15 M4,5.5 H12 M1,9.5 H15 M4,13.5 H12" />
+                    </RadioButton>
+                    <RadioButton x:Name="RightButton" Style="{DynamicResource {x:Type ToggleButton}}" Width="28" Height="26" Margin="0,0,2,0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip="Rechts" AutomationProperties.Name="Rechts"
+                                 IsChecked="{Binding HorizontalTitleAlignment, Converter={StaticResource EnumToBoolConverter}, ConverterParameter={x:Static HorizontalAlignment.Right}}">
+                        <Path Style="{StaticResource AlignmentIconStyle}" Data="M1,1.5 H15 M6,5.5 H15 M1,9.5 H15 M6,13.5 H15" />
+                    </RadioButton>
+                </StackPanel>
+            </StackPanel>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+            <TextBlock Text="Farbe:" VerticalAlignment="Center" Width="96" />
             <ComboBox Width="130" ItemsSource="{x:Static settings:FrameSettingsViewModel.Colors}"
                       SelectedValuePath="Color" SelectedValue="{Binding Color}" TextSearch.TextPath="Name">
                 <ComboBox.ItemTemplate>

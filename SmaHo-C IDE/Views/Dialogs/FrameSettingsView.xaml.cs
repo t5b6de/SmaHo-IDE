@@ -3,7 +3,7 @@ using System.Windows.Controls;
 namespace SmaHo_C_IDE.Views.Dialogs
 {
     /// <summary>
-    /// Titel und Farbe eines Rahmens (Inhalt des <see cref="GateSettingsDialog"/>).
+    /// Titel, seine Lage und Farbe eines Rahmens (Inhalt des <see cref="GateSettingsDialog"/>).
     /// </summary>
     public partial class FrameSettingsView : UserControl
     {

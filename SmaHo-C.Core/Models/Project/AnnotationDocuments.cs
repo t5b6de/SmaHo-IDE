@@ -19,6 +19,20 @@ namespace SmaHo_C_IDE.Models.Project
         Red
     }
 
+    /// <summary>Lage des Titels im Rahmen. Die Namen stehen in der Projektdatei, daher nicht umbenennen.</summary>
+    public enum FrameTitlePosition
+    {
+        TopLeft,
+        TopCenter,
+        TopRight,
+        MiddleLeft,
+        MiddleCenter,
+        MiddleRight,
+        BottomLeft,
+        BottomCenter,
+        BottomRight
+    }
+
     /// <summary>
     /// Freier Text auf der Zeichenfläche. Dient nur der Dokumentation: ohne ID, ohne Verweise, vom Compiler ignoriert.
     /// </summary>
@@ -46,8 +60,16 @@ namespace SmaHo_C_IDE.Models.Project
         public double Width { get; set; }
         public double Height { get; set; }
 
-        /// <summary>Einzeilig; null, wenn der Rahmen keinen Titel hat.</summary>
+        /// <summary>Zeilen durch "\n" getrennt; null, wenn der Rahmen keinen Titel hat.</summary>
         public string? Title { get; set; }
+
+        public FrameTitlePosition TitlePosition { get; set; } = FrameTitlePosition.TopLeft;
+
+        /// <summary>
+        /// Zu lange Zeilen umbrechen. Fehlt in Dateien bis Format 5: Deren Titel bleiben einzeilig und sehen aus wie bisher,
+        /// bis Titel, Lage oder Rahmengröße geändert werden. Neue Rahmen brechen immer um.
+        /// </summary>
+        public bool WrapTitle { get; set; }
 
         public FrameColor Color { get; set; } = FrameColor.Gray;
     }

@@ -28,10 +28,6 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
   - Opening `.smaho` files by double-click: the setup registers the file type, but the IDE also has to open a file passed on the command line, which `App.OnStartup` ignores so far.
   - Suggested tool: Inno Setup, which supports both kinds of installation in one file (check the current license terms). Open: include .NET in the setup (larger, no requirements) or install the runtime; whether the debugger is an optional part; code signing, since Windows SmartScreen warns about unsigned setups.
   - Needs the application icons first.
-- **TODO – Frames: text position and several lines**: the title of a frame (`FrameAnnotation`) is fixed to the top left corner and has one line, cut off with "…".
-  - Setting in the properties dialog of the frame where the text appears. Suggested: top or bottom, each left, center or right; top left stays the default, so existing projects look the same. Whether the middle of the frame is offered too is open, there the text can lie behind gates.
-  - Text with several lines, broken at explicit line breaks like `TextAnnotation`. Open: whether lines that are too long also wrap at the frame width, and what happens if the text is higher than the frame.
-  - The area of the text also counts for clicking and moving (`TitleBounds`, `IsHit`), so it must follow position and height. New properties need a higher format version; print and PDF use the same control.
 - Upload to the controller: step E in §3 (on hold). Larger topics such as a language setting: §5.
 
 ### Ideas, Not Decided
@@ -108,6 +104,7 @@ Split only where code has a second user or must stay free of WPF:
 - **Kept**: logic, gate IDs, times, names of the ports. **Lost**: positions, drawings, signal flags, texts and frames; also unused inputs, outputs and MDS, because nothing in the image shows that they were placed.
 - Read EEPROM pages from controller via `READ_EE` (`0x0A`) / `DATA_EE` (`0xAA`): pages 0–44 for the logic, 320–511 for the names (320–351 virtual inputs, 352–383 virtual outputs, 384–447 inputs, 448–511 outputs). Works outside programming mode.
 - **Auto-layout requirement**: Controller binary contains **no `(X, Y)` positions**. IDE must compute clean layered/left-to-right coordinates (e.g., Sugiyama-style topological layering: Inputs on left -> logic layers -> Outputs on right) and route wires cleanly.
+- **Distribution over pages (decided 2026-12-30)**: by circuits, i.e. everything that is electrically connected stays together on one page. Small circuits (e.g. input -> T flip-flop -> output) share a page, placed below each other in the order of their lowest input, until it is full; only a large circuit gets a page of its own. A circuit is never cut apart automatically, not even with signal flags. The user joins or rearranges pages afterwards with cut and paste, which keeps the ports. Suggested measure for "full": one A3 landscape sheet at 1:1.
 - **Project inside the image (option, the user is still thinking about it; for now the image contains only the logic)**: the firmware docs suggest storing IDE data in the free EEPROM area `0x1674`–`0x9FFF` (about 35 KB), which the firmware ignores. With the compressed project file there, own dumps open exactly as drawn. Needs an identifier, a version and a checksum over the logic: if the logic was changed elsewhere, or the project does not fit, only the reconstruction is left. Main concern: higher controller limits would shrink the free area, so large projects may no longer fit. Do not reserve or write the area until this is decided.
 - Coordinates are only persisted once the user saves a `.smaho` (project) file.
 

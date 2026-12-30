@@ -14,8 +14,9 @@ namespace SmaHo_C_IDE.Models.Project
         /// <summary>Einheitliche Zeilenumbrüche, ohne Leerraum am Ende und ohne leere Zeilen am Anfang.</summary>
         public static string NormalizeText(string text) => text.ReplaceLineEndings("\n").TrimEnd().TrimStart('\n');
 
-        /// <summary>Entfernt äußeren Leerraum; ein leerer Titel wird zu null.</summary>
-        public static string? NormalizeTitle(string? title) => string.IsNullOrWhiteSpace(title) ? null : title.Trim();
+        /// <summary>Einheitliche Zeilenumbrüche, ohne äußeren Leerraum; ein leerer Titel wird zu null.</summary>
+        public static string? NormalizeTitle(string? title) =>
+            string.IsNullOrWhiteSpace(title) ? null : title.ReplaceLineEndings("\n").Trim();
 
         /// <param name="text">Ergebnis von <see cref="NormalizeText"/>.</param>
         /// <returns>Fehlermeldung oder null, wenn der Text gültig ist.</returns>
@@ -26,7 +27,7 @@ namespace SmaHo_C_IDE.Models.Project
             if (text.Length > MaxTextLength)
                 return $"Der Text ist zu lang ({text.Length} Zeichen, höchstens {MaxTextLength}).";
 
-            return text.Any(c => char.IsControl(c) && c is not ('\n' or '\t')) ? "Der Text enthält unzulässige Steuerzeichen." : null;
+            return HasForbiddenControl(text) ? "Der Text enthält unzulässige Steuerzeichen." : null;
         }
 
         /// <param name="title">Ergebnis von <see cref="NormalizeTitle"/>.</param>
@@ -38,8 +39,10 @@ namespace SmaHo_C_IDE.Models.Project
             if (title.Length > MaxTitleLength)
                 return $"Der Titel ist zu lang ({title.Length} Zeichen, höchstens {MaxTitleLength}).";
 
-            return title.Any(char.IsControl) ? "Der Titel enthält unzulässige Steuerzeichen." : null;
+            return HasForbiddenControl(title) ? "Der Titel enthält unzulässige Steuerzeichen." : null;
         }
+
+        private static bool HasForbiddenControl(string text) => text.Any(c => char.IsControl(c) && c is not ('\n' or '\t'));
 
         /// <summary>Prüft einen gelesenen Text und gibt ihn bereinigt als Kopie zurück.</summary>
         /// <exception cref="InvalidDataException">Angaben ungültig.</exception>
@@ -61,12 +64,16 @@ namespace SmaHo_C_IDE.Models.Project
         public static FrameDocument Check(FrameDocument document)
         {
             var frame = document with { Title = NormalizeTitle(document.Title) };
+            // Ohne Umbruch wären weitere Zeilen unsichtbar; alte Dateien enthalten keine
+            frame.WrapTitle |= frame.Title?.Contains('\n') == true;
             if (!IsCoordinate(frame.X) || !IsCoordinate(frame.Y))
                 throw new InvalidDataException("Ein Rahmen hat eine ungültige Position.");
             if (!IsFrameSize(frame.Width) || !IsFrameSize(frame.Height))
                 throw new InvalidDataException("Ein Rahmen hat eine ungültige Größe.");
             if (!Enum.IsDefined(frame.Color))
                 throw new InvalidDataException("Ein Rahmen hat eine unbekannte Farbe.");
+            if (!Enum.IsDefined(frame.TitlePosition))
+                throw new InvalidDataException("Ein Rahmen hat eine unbekannte Lage des Titels.");
             if (ValidateTitle(frame.Title) is string error)
                 throw new InvalidDataException($"Ein Rahmen ist ungültig: {error}");
 
