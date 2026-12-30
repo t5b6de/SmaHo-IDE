@@ -11,7 +11,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 | Projekt | Technologie | Beschreibung | Stand |
 |---|---|---|---|
 | **SmaHo-C IDE** | .NET 10 / WPF (C#) | Grafischer Schaltplaneditor für Logikgatter-Schaltungen | Teilimplementiert (`dev`) |
-| **SmaHo-C.Core** | .NET 10 (C#, ohne WPF) | Modelle, Projektdatei, Pin-Tabelle der Gattertypen sowie der Compiler vom Schaltplan zum EEPROM-Abbild und der Dekoder für den Rückweg | Aktiv |
+| **SmaHo-C.Core** | .NET 10 (C#, ohne WPF) | Modelle, Projektdatei, Pin-Tabelle der Gattertypen sowie der Compiler vom Schaltplan zum EEPROM-Abbild; für den Rückweg der Dekoder und die automatische Anordnung | Aktiv |
 | **SmaHo-C Debugger** | .NET 10 / WPF (C#) | TCP-Protokoll-Debugger zur Rohpaket-Kommunikation mit dem Controller (`0x5A`-Framing, EEPROM-Blöcke, CRC-8) | Grundfunktionalität vorhanden |
 | **SmaHo-C.Core.Tests**, **SmaHo-C IDE.Tests** | MSTest | Automatische Tests ohne bzw. mit WPF | Aktiv |
 
@@ -104,7 +104,7 @@ dotnet test "SmaHo-C IDE.sln"
   - Der Compiler entsteht in `SmaHo-C.Core` in mehreren Schritten. Erledigt sind die Auslagerung der Modelle samt Pin-Tabelle, Prüfung des Schaltplans, Netzliste, EEPROM-Abbild samt Namen aller Ein-/Ausgänge, die Einbindung in die Oberfläche und die Anpassung an Firmware 2.2. Offen ist die Übertragung zum Controller, sie ist bis zu einem Testaufbau zurückgestellt.
   - **Hinweis zu Rückkopplungen**: Der Mikrocontroller arbeitet ereignisgesteuert und reicht nur Signaländerungen weiter. Eine schwingende Rückkopplung ohne Speicherglied (z. B. ein `NOT`-Gatter auf den eigenen Eingang) erzeugt endlos Ereignisse und blockiert die Logik dauerhaft. Der Editor warnt davor; der Compiler lehnt solche Schleifen ab.
 - **Rücklesen & Auto-Layout**:
-  - Auslesen der aktiven Logik vom Controller und automatische Generierung eines Schaltplans ohne gespeicherte Koordinaten (Auto-Layout). Das Dekodieren eines EEPROM-Abbilds in Gatter, Zeiten, Verbindungen und Namen ist in `SmaHo-C.Core` vorhanden, aber noch nicht in der Oberfläche nutzbar; es fehlen die automatische Anordnung und das Öffnen einer Abbild-Datei.
+  - Auslesen der aktiven Logik vom Controller und automatische Generierung eines Schaltplans ohne gespeicherte Koordinaten (Auto-Layout). Das Dekodieren eines EEPROM-Abbilds und die automatische Anordnung sind in `SmaHo-C.Core` vorhanden, aber noch nicht in der Oberfläche nutzbar; es fehlt das Öffnen einer Abbild-Datei.
 
 ---
 

@@ -89,7 +89,7 @@ Split only where code has a second user or must stay free of WPF:
 
 | Project | Target | Content | When |
 |---|---|---|---|
-| `SmaHo-C.Core` | `net10.0` | `Models/` (incl. `ProjectDocument`, `ProjectSerializer`), `Compiler/` (netlist, validation, EEPROM image) | Done (steps A to D2) |
+| `SmaHo-C.Core` | `net10.0` | `Models/` (incl. `ProjectDocument`, `ProjectSerializer`), `Compiler/` (netlist, validation, EEPROM image, decoder), `Layout/` | Done |
 | `SmaHo-C.Protocol` | `net10.0` | Packets, commands, CRC, TCP; extracted from `SmaHo-C Debugger` | When the IDE gets the upload |
 | `SmaHo-C IDE` | WPF | References `Core` and `Protocol` | – |
 | `SmaHo-C Debugger` | WPF | References `Protocol` | – |
@@ -98,13 +98,12 @@ Split only where code has a second user or must stay free of WPF:
 - Router, `NetNode`/`NetSegment`, `EditorPage`, `NetGraphManager`, view models and views stay in the IDE: they use WPF types and have no second user. No separate projects for view models, views or services.
 - `Core` targets `net10.0` and must not reference WPF or the IDE.
 
-## 4. Reverse Flow: MCU Download -> Auto-Layout Schematic (Decoding Done)
+## 4. Reverse Flow: MCU Download -> Auto-Layout Schematic (Decoding and Layout Done)
 - **Sources**: first a binary file (see §2 "Open"), later the controller. Everything after reading the bytes is the same, so decoding belongs into `SmaHo-C.Core` (image -> `ProjectDocument`) and is testable without hardware.
-- **Work steps**: 1. decode the image (done, [compiler.md](compiler.md), "Decoding an Image"), 2. auto-layout, 3. menu entry for opening a dump.
+- **Work steps**: 1. decode the image (done, [compiler.md](compiler.md), "Decoding an Image"), 2. auto-layout (done, [compiler.md](compiler.md), "Automatic Layout"), 3. menu entry for opening a dump.
 - **Kept**: logic, gate IDs, times, names of the ports. **Lost**: positions, drawings, signal flags, texts and frames; also unused inputs, outputs and MDS, because nothing in the image shows that they were placed.
 - Read EEPROM pages from controller via `READ_EE` (`0x0A`) / `DATA_EE` (`0xAA`): pages 0–44 for the logic, 320–511 for the names (320–351 virtual inputs, 352–383 virtual outputs, 384–447 inputs, 448–511 outputs). Works outside programming mode.
-- **Auto-layout requirement**: Controller binary contains **no `(X, Y)` positions**. IDE must compute clean layered/left-to-right coordinates (e.g., Sugiyama-style topological layering: Inputs on left -> logic layers -> Outputs on right) and route wires cleanly.
-- **Distribution over pages (decided 2026-12-30)**: by circuits, i.e. everything that is electrically connected stays together on one page. Small circuits (e.g. input -> T flip-flop -> output) share a page, placed below each other in the order of their lowest input, until it is full; only a large circuit gets a page of its own. A circuit is never cut apart automatically, not even with signal flags. The user joins or rearranges pages afterwards with cut and paste, which keeps the ports. Suggested measure for "full": one A3 landscape sheet at 1:1.
+- **Distribution over pages (decided 2026-12-30)**: by circuits, i.e. everything that is electrically connected stays together on one page. Small circuits (e.g. input -> T flip-flop -> output) share a page, placed below each other in the order of their lowest input, until it is full; only a large circuit gets a page of its own. A circuit is never cut apart automatically, not even with signal flags. The user joins or rearranges pages afterwards with cut and paste, which keeps the ports. "Full" means one A3 landscape sheet at 1:1.
 - **Project inside the image (option, the user is still thinking about it; for now the image contains only the logic)**: the firmware docs suggest storing IDE data in the free EEPROM area `0x1674`–`0x9FFF` (about 35 KB), which the firmware ignores. With the compressed project file there, own dumps open exactly as drawn. Needs an identifier, a version and a checksum over the logic: if the logic was changed elsewhere, or the project does not fit, only the reconstruction is left. Main concern: higher controller limits would shrink the free area, so large projects may no longer fit. Do not reserve or write the area until this is decided.
 - Coordinates are only persisted once the user saves a `.smaho` (project) file.
 

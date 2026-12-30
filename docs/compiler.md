@@ -33,6 +33,16 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/` and `Compiler/`, which li
 - Combinational loops are decoded without a message; the schematic check reports them afterwards, where the user can see and fix them.
 - Unconnected inputs, outputs and MDS are lost, since only standard gates and delays have a type field. Names of ports are kept anyway.
 
+## Automatic Layout (`SmaHo-C.Core/Layout/AutoLayout.cs`)
+- `AutoLayout.Arrange(project, netlist)` turns the result of the decoder into a complete project with positions, pages, routes and junctions. The input stays unchanged. The result depends only on the content, not on the order of gates or nets.
+- **Pages**: electrically connected gates stay together. Small circuits are stacked below each other, ordered by their lowest input (circuits without an input last); next to a full stack the next one starts, until the A3 sheet (`SheetWidth` × `SheetHeight`) is full. A circuit larger than the sheet gets its own page, and the page begun before it is filled further.
+- **One circuit** (`CircuitLayout`, layered drawing after Sugiyama): columns (`ColumnAssignment`: longest path, inputs in the first and outputs in the last column, feedback found by depth-first search) -> order inside the columns (`CrossingReduction`) -> heights (`HeightAssignment`) -> vertical wire pieces in the channels between the columns (`ChannelRouter`) -> routes and junctions (`WireBuilder`). Wires across several columns pass through reserved gaps (nodes without a gate), feedback runs back below the gates.
+- **Several candidates**: crossings can only be estimated before heights and tracks are known. `CrossingReduction` therefore returns several orders, and `CircuitLayout` keeps the one with the lowest cost of the finished wires. Choosing by the estimate alone tangled small circuits with two feedbacks.
+- **Large nets** count less when aligning rows (weight divided by the number of branches), otherwise a single "all off" input pulls all rooms of a house together.
+- **Large circuits**: long chains wrap into rows, very high columns are split, and fewer candidates are tried (`MediumGraph`, `LargeGraph`). A full image takes about a second.
+- **Sizes**: `GateGeometry` repeats the size and the pins of the gate controls, `AutoLayout` the size of the sheet, because `Core` cannot reference the IDE. `GatePinLayoutTests` and `AutoLayoutLoadTests` compare them.
+- **`DrawingAssert`** (tests) defines what counts as readable: nothing overlaps, wires touch gates only at pins, different nets only cross in the middle of straight pieces, every junction has at least three wires. Use it for every change of the layout, together with a look at rendered circuits: it does not notice detours or needless crossings.
+
 ## Exporting the Image (`MainWindow.ExportImage`, `Compiler/EepromFile.cs`)
 - `Datei > Exportieren (EEPROM-Abbild)...`: `SchematicEditor.CompileImage()` compiles the current state like the check and shows the messages in the same panel, which only opens by itself if there are any. Errors end the export there; otherwise one prompt (`Confirm`) names the number of warnings and the required firmware.
 - The file is exactly the 65536 bytes of the EEPROM, **without identifier or version**, hence the notice about the firmware on every export. The project is not embedded and the free area stays `0xFF` (roadmap §4).

@@ -179,44 +179,7 @@ namespace SmaHo_C_IDE.Core.Tests
         [DataRow(3)]
         public void Grosse_zufaellige_Schaltung(int seed)
         {
-            var random = new Random(seed);
-            var types = ControllerTypes.Select(t => (GateType)t[0]).ToList();
-            var gates = new List<GateDocument>();
-            foreach (var pool in types.GroupBy(GatePool.Get))
-            {
-                // Nicht aufsteigend, damit die Reihenfolge der Datei keine Rolle spielt
-                foreach (int id in Enumerable.Range(0, pool.Key.Count).OrderBy(_ => random.Next()))
-                    gates.Add(_page.Add(pool.ElementAt(random.Next(pool.Count())), id, (ushort)random.Next(54001), (ushort)random.Next(54001)));
-            }
-
-            var outputs = gates.SelectMany((g, i) => Enumerable.Range(0, GatePinLayout.Get(g.Type).OutputCount).Select(o => (Rank: i, Gate: g, Pin: g.Out(o)))).ToList();
-            var branched = outputs.OrderBy(_ => random.Next()).Take(20).ToList();
-            var free = new Queue<(int Rank, GateDocument Gate, EndpointDocument Pin)>(outputs.Except(branched).OrderBy(_ => random.Next()));
-            var wires = new Dictionary<EndpointDocument, List<EndpointDocument>>();
-            for (int rank = 0; rank < gates.Count; rank++)
-            {
-                for (int i = 0; i < GatePinLayout.Get(gates[rank].Type).InputCount; i++)
-                {
-                    var source = random.Next(4) == 0 || free.Count == 0 ? branched[random.Next(branched.Count)] : free.Dequeue();
-                    if (!LogicGateBaseModel.IsSequentialType(source.Gate.Type) && source.Rank >= rank)
-                        continue;
-                    if (!wires.TryGetValue(source.Pin, out var sinks))
-                        wires.Add(source.Pin, sinks = []);
-                    if (sinks.Count < 32) // höchstens drei Verteiler je Quelle
-                        sinks.Add(gates[rank].In(i));
-                }
-            }
-
-            int lists = 0;
-            foreach (var (source, sinks) in wires)
-            {
-                int needed = sinks.Count <= 1 ? 0 : (sinks.Count + 13) / 15;
-                if (lists + needed > 45)
-                    sinks.RemoveRange(1, sinks.Count - 1);
-                else
-                    lists += needed;
-                _page.Wire([source, .. sinks]);
-            }
+            _page.AddFullRandomCircuit(seed);
 
             AssertRoundTrip();
         }

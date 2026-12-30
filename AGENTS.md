@@ -6,21 +6,21 @@
 WPF desktop schematic editor (`.NET 10`, `net10.0-windows`) for a custom Smart Home microcontroller programmed with logic gates (similar to Siemens LOGO!).
 
 - **Forward flow**: draw schematic -> compile to the controller's EEPROM image (done, checked with `F7`) -> upload over TCP (on hold until there is a test controller, roadmap §3).
-- **Reverse flow** (decoding done, layout planned, roadmap §4): read the EEPROM -> reconstruct the schematic with auto-layout. Positions live only in project files.
+- **Reverse flow** (decoding and layout done, roadmap §4): read the EEPROM -> reconstruct the schematic with auto-layout. Positions live only in project files.
 - **MCU semantics**: event-driven, not cyclic: only signal *changes* travel from gate to gate through a queue (127 usable entries). Feedback through flip-flops, delays or MDS is fine. A purely combinational loop that keeps toggling (e.g. `NOT` onto itself) **blocks the logic permanently**. The editor only warns; the compiler rejects such loops.
 - What users can do: `README.md` (German). What is open: [docs/roadmap-and-specs.md](docs/roadmap-and-specs.md) §2 and §5.
 
 ## 2. Repository Layout
 | Path | Role |
 |---|---|
-| `SmaHo-C.Core/` | Library without WPF (`net10.0`): `Models/` incl. project file and pin table, `Compiler/`. Must never reference WPF or the IDE |
+| `SmaHo-C.Core/` | Library without WPF (`net10.0`): `Models/` incl. project file and pin table, `Compiler/`, `Layout/`. Must never reference WPF or the IDE |
 | `SmaHo-C IDE/` | Editor (WPF): `Application/` (logic of editor and pages), `ViewModels/`, `Views/`, `Services/`, `Helper/`, `Printing/` |
 | `SmaHo-C.Core.Tests/`, `SmaHo-C IDE.Tests/` | MSTest; tests that need only `Core` belong into the first |
 | `SmaHo-C Debugger/` | TCP raw-packet debugger, reference for the future upload |
 | `../SmahoC-Firmware/docs/` | Sibling repo (may be missing), **source of truth** for gate behaviour (`logikprozessor.md`), EEPROM (`eeprom-speicherlayout.md`) and packets (`uart-protokoll.md`). Target: firmware >= 2.2 |
 
 ## 3. Where to Find What
-Code paths are relative to `SmaHo-C IDE/`; `Models/` and `Compiler/` lie in `SmaHo-C.Core/`. Test classes are in `SmaHo-C IDE.Tests/`, those marked (C) in `SmaHo-C.Core.Tests/`.
+Code paths are relative to `SmaHo-C IDE/`; `Models/`, `Compiler/` and `Layout/` lie in `SmaHo-C.Core/`. Test classes are in `SmaHo-C IDE.Tests/`, those marked (C) in `SmaHo-C.Core.Tests/`.
 
 | Task | Start in | Read | Tests |
 |---|---|---|---|
@@ -50,6 +50,7 @@ Code paths are relative to `SmaHo-C IDE/`; `Models/` and `Compiler/` lie in `Sma
 | Schematic check (`F7`) | `ViewModels/SchematicCheckViewModel.cs`, `Views/Controls/CheckResultPanel` | compiler.md, "Checking the Schematic" | `SchematicCheckTests` |
 | Compiler, EEPROM image | `Compiler/NetlistCompiler.cs`, `EepromCompiler.cs`, `EepromLayout.cs` | compiler.md | `NetlistCompilerTests` (C), `EepromCompilerTests` (C) |
 | Reading an EEPROM image back | `Compiler/EepromDecoder.cs` | compiler.md, "Decoding an Image" | `EepromDecoderTests` (C) |
+| Automatic layout of a decoded image | `Layout/AutoLayout.cs`, `CircuitLayout.cs` | compiler.md, "Automatic Layout" | `AutoLayoutTests` (C), `AutoLayoutLoadTests` |
 | Export of the EEPROM image (`.bin`) | `MainWindow.ExportImage`, `Compiler/EepromFile.cs` | compiler.md, "Exporting the Image" | `ExportImageTests`, `EepromFileTests` (C) |
 | Printing, PDF | `Printing/`, `ViewModels/PrintViewModel.cs` | printing.md | `PrintDialogTests`, `PrintSheetTests` |
 | Debugger, packets | `SmaHo-C Debugger/` | debugger-protocol.md | – |
@@ -95,7 +96,7 @@ dotnet test "SmaHo-C IDE.Tests" --no-build --artifacts-path <same folder> --filt
 | [gates.md](docs/gates.md) | Gate classes, symbols, pin table, ID pools, properties dialogs, signals, I/O ports |
 | [routing-and-nets.md](docs/routing-and-nets.md) | Nets, router, drawing and dragging wires, splits, arcs, feedback |
 | [project-and-settings.md](docs/project-and-settings.md) | Project file, undo, settings, recent projects, backups |
-| [compiler.md](docs/compiler.md) | Netlist, validation, EEPROM image, schematic check |
+| [compiler.md](docs/compiler.md) | Netlist, validation, EEPROM image, decoding, automatic layout, schematic check |
 | [printing.md](docs/printing.md) | Sheets, printer, PDF |
 | [debugger-protocol.md](docs/debugger-protocol.md) | Packets and commands of the controller |
 | [how-to.md](docs/how-to.md) | Step-by-step lists for typical extensions |

@@ -1,5 +1,6 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SmaHo_C_IDE.Helper;
+using SmaHo_C_IDE.Layout;
 using SmaHo_C_IDE.Models;
 using System.Windows;
 using System.Windows.Controls;
@@ -12,6 +13,9 @@ namespace SmaHo_C_IDE.Tests
     {
         public static IEnumerable<object[]> GateTypes() =>
             Enum.GetValues<GateType>().Where(t => t != GateType.None).Select(t => new object[] { t });
+
+        /// <summary>Ohne Signal-Flaggen, die in einem EEPROM-Abbild nicht vorkommen.</summary>
+        public static IEnumerable<object[]> ControllerTypes() => GateTypes().Where(t => GatePool.Find((GateType)t[0]) != null);
 
         [TestMethod]
         [DynamicData(nameof(GateTypes))]
@@ -32,6 +36,19 @@ namespace SmaHo_C_IDE.Tests
             Assert.IsTrue(outputs.All(p => p.X > 0 && p.Y > 0), "Ausgang nicht am rechten Rand.");
             CollectionAssert.AreEqual(inputs.OrderBy(p => p.Y).Distinct().ToList(), inputs);
             CollectionAssert.AreEqual(outputs.OrderBy(p => p.Y).Distinct().ToList(), outputs);
+        }
+
+        /// <summary>Die automatische Anordnung in SmaHo-C.Core kennt die Controls nicht und rechnet mit eigenen Maßen.</summary>
+        [TestMethod]
+        [DynamicData(nameof(ControllerTypes))]
+        public void Control_hat_die_Masse_der_automatischen_Anordnung(GateType type)
+        {
+            var control = new GateFactory(new IdManager()).CreatePreview(type);
+
+            Assert.AreEqual((GateGeometry.Width, GateGeometry.Height), (control.Width, control.Height));
+            int inputs = GatePinLayout.Get(type).InputCount;
+            for (int pin = 0; pin < control.ViewModel.Anchors.Count(); pin++)
+                Assert.AreEqual(new Point(pin < inputs ? 0 : GateGeometry.Width, GateGeometry.GetPinOffset(type, pin)), control.ViewModel.Anchors[pin]);
         }
 
         /// <summary>Beschriftete Anschlüsse: Der Text neben dem Pin gehört zum Namen an dieser Stelle der Tabelle.</summary>
