@@ -6,6 +6,7 @@
         xmlns:services="clr-namespace:SmaHo_C_IDE.Services"
         xmlns:viewmodels="clr-namespace:SmaHo_C_IDE.ViewModels"
         Style="{DynamicResource {x:Static coloring:ControlKeys.WindowStyle}}"
+        Icon="../../Resources/Print.ico"
         Title="{Binding Title, Mode=OneTime}"
         Width="980" Height="680" MinWidth="700" MinHeight="560"
         ShowInTaskbar="False"

@@ -13,6 +13,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
 namespace SmaHo_C_IDE.Tests
@@ -313,6 +314,7 @@ namespace SmaHo_C_IDE.Tests
             {
                 var window = create();
                 string name = window.GetType().Name;
+                Assert.IsInstanceOfType<BitmapFrame>(window.Icon, $"{name}: Symbol fehlt");
                 var light = window.Background;
                 var theme = For(window);
                 theme.Apply(AppTheme.Dark);

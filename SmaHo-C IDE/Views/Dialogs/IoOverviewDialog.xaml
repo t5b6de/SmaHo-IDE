@@ -8,6 +8,7 @@
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=viewModels:IoOverviewViewModel}"
         Style="{DynamicResource {x:Static coloring:ControlKeys.WindowStyle}}"
+        Icon="../../Resources/IoNames.ico"
         Title="Namen der Ein-/Ausgänge"
         Width="700" Height="640" MinWidth="480" MinHeight="320"
         ShowInTaskbar="False"

@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:coloring="clr-namespace:SmaHo_C_IDE.Views.Coloring"
         Style="{DynamicResource {x:Static coloring:ControlKeys.WindowStyle}}"
+        Icon="../../Resources/Help.ico"
         Title="Bedienungshilfe – SmaHo IDE"
         Width="680" Height="720" MinWidth="420" MinHeight="300"
         ShowInTaskbar="False"

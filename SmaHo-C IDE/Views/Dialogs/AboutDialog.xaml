@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:coloring="clr-namespace:SmaHo_C_IDE.Views.Coloring"
         Style="{DynamicResource {x:Static coloring:ControlKeys.WindowStyle}}"
+        Icon="../../Resources/Info.ico"
         Title="Über SmaHo-C IDE"
         Width="380"
         SizeToContent="Height"
@@ -10,8 +11,13 @@
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner">
     <StackPanel Margin="16">
-        <TextBlock Text="SmaHo-C IDE" FontSize="20" FontWeight="SemiBold" />
-        <TextBlock Text="Schaltplaneditor für die SmaHo-C Smart-Home-Steuerung" Foreground="{DynamicResource {x:Static coloring:SchemeColors.SecondaryText}}" TextWrapping="Wrap" Margin="0,2,0,12" />
+        <DockPanel Margin="0,0,0,12">
+            <Image Source="../../Resources/App.png" Width="64" Height="64" Margin="0,0,14,0" RenderOptions.BitmapScalingMode="HighQuality" />
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="SmaHo-C IDE" FontSize="20" FontWeight="SemiBold" />
+                <TextBlock Text="Schaltplaneditor für die SmaHo-C Smart-Home-Steuerung" Foreground="{DynamicResource {x:Static coloring:SchemeColors.SecondaryText}}" TextWrapping="Wrap" Margin="0,2,0,0" />
+            </StackPanel>
+        </DockPanel>
         <TextBlock x:Name="VersionLabel" />
         <TextBlock x:Name="FirmwareLabel" Margin="0,4,0,0" />
         <Button Content="Schließen" Width="80" IsDefault="True" IsCancel="True" HorizontalAlignment="Right" Margin="0,16,0,0" />

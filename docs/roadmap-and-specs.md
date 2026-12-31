@@ -20,22 +20,22 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 ## 2. Open Work and Decisions
 
 ### Open
-- **TODO – Application icons**:
-  - Own icons for `SmaHo-C IDE` and `SmaHo-C Debugger`, shown in title bar, taskbar and Explorer; both still use the Windows default. One `.ico` per application with several sizes (about 16 to 256 px), set as `ApplicationIcon` in the `.csproj`. The two should look related but be easy to tell apart. The design is still open.
 - **TODO – Installer (for the first release, date set by the user)**: a normal Windows setup, installed either for all users (administrator rights) or only for the current user (without them), chosen during setup.
   - Expected: start menu entry, optional desktop icon, entry in the installed apps with uninstall, update over an existing installation, German texts. Uninstalling keeps projects and asks before removing settings.
   - Opening `.smaho` files by double-click: the setup registers the file type, but the IDE also has to open a file passed on the command line, which `App.OnStartup` ignores so far.
-  - Suggested tool: Inno Setup, which supports both kinds of installation in one file (check the current license terms). Open: include .NET in the setup (larger, no requirements) or install the runtime; whether the debugger is an optional part; code signing, since Windows SmartScreen warns about unsigned setups.
-  - Needs the application icons first.
+  - Suggested tool: Inno Setup, which supports both kinds of installation in one file (check the current license terms). Open: include .NET in the setup (larger, no requirements) or install the runtime; code signing, since Windows SmartScreen warns about unsigned setups.
 - Upload to the controller: step E in §3 (on hold). Larger topics such as a language setting: §5.
 
 ### Ideas, Not Decided
+- **Live view of the running logic (idea, still vague)**: the controller gets an operating mode in which it reports the states of all gates, and the IDE shows them in the schematic by coloring the wires. Needs an extension of the firmware and the connection to the controller (§3 step E).
 - **Line elements (idea, not decided whether to implement)**: lines for drawing, for documentation only and without any technical meaning, like texts and frames (ignored by nets, router and compiler). Same choice of colors as for frames (`FrameColor`, `SchemeColors.GetFrame`).
 - **Stable gate keys in project files (idea)**: `key` is renumbered on every export, so deleting a gate changes all following references and inflates Git diffs.
 - **Own colors for printing**, chosen in the settings (could use the same list as the gate colors, [editor.md](editor.md), "Colors"; until then the printout keeps the default colors).
 
 ### Decisions and Rejected Alternatives
 How the finished features work is described in the files listed in `AGENTS.md` §7.
+- **Icons** (2026-12-31): green controller chip with a house for the program, green tiles with a white sign for the dialogs. Rejected: house with a gate on a tile, `&` gate, house made of wires.
+- **`SmaHo-C Debugger`** was only a test tool and is not developed further (no icon, not part of the setup). Debugging functions go into the firmware and the IDE (2026-12-31).
 - **Converter for firmware 1.20** (`Tools/V1-Konverter`): creates no virtual inputs or outputs, the user adds the connection to ioBroker by hand; functions the two real dumps do not use are refused instead of approximated (2026-12-30).
 - **EEPROM image as a file**: raw 64 KiB dump (`.bin`) with logic and names only, no project data (2026-12-28, see §4).
 - **Gate properties**: always the shared `GateSettingsDialog` (double-click in every mode except `Remove`); no separate dialogs or inline editing.
@@ -93,7 +93,6 @@ Split only where code has a second user or must stay free of WPF:
 | `SmaHo-C.Core` | `net10.0` | `Models/` (incl. `ProjectDocument`, `ProjectSerializer`), `Compiler/` (netlist, validation, EEPROM image, decoder), `Layout/` | Done |
 | `SmaHo-C.Protocol` | `net10.0` | Packets, commands, CRC, TCP; extracted from `SmaHo-C Debugger` | When the IDE gets the upload |
 | `SmaHo-C IDE` | WPF | References `Core` and `Protocol` | – |
-| `SmaHo-C Debugger` | WPF | References `Protocol` | – |
 
 - Tests that need only `Core` go into `SmaHo-C.Core.Tests`, everything that needs the editor or controls into `SmaHo-C IDE.Tests`. The namespaces were kept when moving `Models/` (`SmaHo_C_IDE.Models...`); new code in `Core` follows them.
 - Router, `NetNode`/`NetSegment`, `EditorPage`, `NetGraphManager`, view models and views stay in the IDE: they use WPF types and have no second user. No separate projects for view models, views or services.

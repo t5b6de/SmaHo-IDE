@@ -11,6 +11,7 @@
         xmlns:controls="clr-namespace:SmaHo_C_IDE.Views.Controls"
         xmlns:modes="clr-namespace:SmaHo_C_IDE.Services"
         Style="{DynamicResource {x:Static coloring:ControlKeys.WindowStyle}}"
+        Icon="Resources/App.ico"
         mc:Ignorable="d"
         PreviewKeyDown="Window_PreviewKeyDown"
         Title="{Binding WindowTitle}" Height="800" Width="1200">

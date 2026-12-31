@@ -7,6 +7,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <ApplicationIcon>Resources\App.ico</ApplicationIcon>
     <!-- Jahr.Monat.Nummer des Releases, bei jedem Release anpassen (ohne führende Null beim Monat) -->
     <Version>26.12.1</Version>
   </PropertyGroup>
@@ -17,6 +18,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SmaHo-C.Core\SmaHo-C.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Erzeugt aus den Vorlagen in Tools\Symbole -->
+    <Resource Include="Resources\*.ico;Resources\*.png" />
   </ItemGroup>
 
   <ItemGroup>

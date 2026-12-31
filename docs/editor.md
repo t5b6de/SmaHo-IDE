@@ -10,6 +10,7 @@ Read only the section you need. Paths are relative to `SmaHo-C IDE/`, except `Mo
   - Left `StackPanel` binds `ToggleButton.IsChecked` to `SchematicEditor.CurrentEditMode` via `Helper/EnumToBoolConverter.cs`.
   - `AddGate` button calls `SchematicEditor.StartPlacingLastType()`: places the type used last and shows the palette if it is hidden; without a last type it only shows the palette. All types are chosen in the palette (see "Gate Palette").
   - Bottom `StatusBar` displays `StatusText` (colored by `StatusSeverity`: `Info`, `Warning`, `Error`), `PageStatsText` and `ZoomText`. `Esc` cancels the active operation, or else clears the selection, or else returns to `EditMode.Select`; a right click on the drawing area cancels the active operation or ends placing or splitting; `Ctrl+A` selects all gates, texts and frames of the page and `Del` deletes the selection (both, like `Ctrl+C`/`X`/`V`, are left to a focused text field or menu); `Backspace` removes the last corner while click drawing.
+  - **Icons** (`Resources/`): `App.ico` is `ApplicationIcon` and belongs to `MainWindow`, every other window has its own. `AboutDialog` shows the logo from `App.png` (512 px), because WPF picks a small image of an `.ico` and scales it up on high DPI. The files are generated from the SVG in `Tools/Symbole/` (steps in its `LIESMICH.md`), never edit them directly. In XAML refer to them relative to the file (`../../Resources/…`).
   - `Views/Toolbar/` and `Views/Pages/` exist in `.csproj` as empty folders.
 
 ## Application Layer (`Application/`)

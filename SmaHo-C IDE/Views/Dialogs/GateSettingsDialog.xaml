@@ -5,6 +5,7 @@
         xmlns:settings="clr-namespace:SmaHo_C_IDE.ViewModels.Settings"
         xmlns:dialogs="clr-namespace:SmaHo_C_IDE.Views.Dialogs"
         Style="{DynamicResource {x:Static coloring:ControlKeys.WindowStyle}}"
+        Icon="../../Resources/ElementSettings.ico"
         Title="Gattereinstellungen"
         SizeToContent="WidthAndHeight"
         MinWidth="360"
