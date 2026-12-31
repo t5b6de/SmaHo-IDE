@@ -315,29 +315,95 @@ namespace SmaHo_C_IDE
         }
 
         /// <summary>
+        /// Öffnet nach dem Anzeigen des Fensters die auf der Befehlszeile übergebene Datei und bietet danach die Sicherungen
+        /// abgestürzter Fenster an.
+        /// </summary>
+        /// <param name="arguments">Dateipfade, auch relativ; geöffnet wird nur der erste.</param>
+        internal async Task StartAsync(params string[] arguments)
+        {
+            // Vor dem Öffnen beginnen: Danach gälte das Projekt als in einem Fenster offen, und seine Sicherung würde nicht angeboten
+            var search = Backups?.FindCrashedAsync() ?? Task.FromResult<IReadOnlyList<CrashedSession>>([]);
+
+            string[] files = arguments.Where(a => !string.IsNullOrWhiteSpace(a)).ToArray();
+            string? openedFile = null;
+            if (files.Length > 0)
+            {
+                // Beim Öffnen ginge eine Warnung aus dem Konstruktor unbemerkt verloren
+                string? warning = _Editor.StatusSeverity == StatusSeverity.Warning ? _Editor.StatusText : null;
+                string path;
+                try
+                {
+                    path = Path.GetFullPath(files[0]);
+                }
+                catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException)
+                {
+                    path = files[0]; // wird nicht gefunden und so gemeldet
+                }
+
+                if (BackupFiles.IsBackup(path))
+                {
+                    if (!search.IsCompleted)
+                    {
+                        await RunLockedAsync($"Öffne {path}…", () => Task.WhenAny(search, Task.Delay(ProjectSearchTimeout)));
+                        if (_isClosingWhileLocked)
+                            return;
+                    }
+
+                    // Genau die Sicherung, die sonst angeboten würde: Der Benutzer hat sich schon für sie entschieden
+                    if (search.IsCompleted
+                        && (await search).FirstOrDefault(s => string.Equals(s.BackupPath, path, StringComparison.OrdinalIgnoreCase)) is { } chosen
+                        && ConfirmDiscardChanges() && OpenCrashed(chosen))
+                    {
+                        foreach (var remaining in (await search).Where(s => s != chosen))
+                            Backups!.Release(remaining);
+                        ShowSkippedFiles(files);
+                        return;
+                    }
+                }
+
+                if (await FindProjectAsync(path) is not bool isFound)
+                    return;
+
+                if (!isFound)
+                    ShowError($"Die Datei wurde nicht gefunden oder ist nicht erreichbar:\n\n{path}");
+                else if (ConfirmDiscardChanges() && OpenFile(path))
+                    openedFile = Path.GetFileName(path);
+
+                if (warning != null && _Editor.StatusSeverity != StatusSeverity.Warning)
+                    _Editor.ShowWarning(warning);
+                ShowSkippedFiles(files);
+            }
+
+            OfferCrashedSessions(await search, openedFile);
+        }
+
+        private void ShowSkippedFiles(string[] files)
+        {
+            if (files.Length > 1)
+                ShowNotice($"Jedes Fenster öffnet nur ein Projekt. Nicht geöffnet:\n\n{string.Join("\n", files.Skip(1))}");
+        }
+
+        /// <summary>
         /// Bietet nach einem Absturz die Sicherungen an, die neueste zuerst. Sobald eine geöffnet ist, bleiben die übrigen
         /// für den nächsten Start.
         /// </summary>
-        internal async void OfferCrashedSessions()
+        /// <param name="openedFile">Beim Start übergebene und schon geöffnete Datei, die eine Sicherung ersetzen würde.</param>
+        private void OfferCrashedSessions(IReadOnlyList<CrashedSession> crashed, string? openedFile)
         {
-            if (Backups == null)
-                return;
-
-            var crashed = await Backups.FindCrashedAsync();
             for (int i = 0; i < crashed.Count; i++)
             {
                 var session = crashed[i];
-                switch (Ask(GetCrashQuestion(session)))
+                switch (Ask(GetCrashQuestion(session, openedFile)))
                 {
                     case MessageBoxResult.Yes when ConfirmDiscardChanges() && OpenCrashed(session):
                         foreach (var remaining in crashed.Skip(i + 1))
-                            Backups.Release(remaining);
+                            Backups!.Release(remaining);
                         return;
                     case MessageBoxResult.No:
-                        Backups.Decline(session);
+                        Backups!.Decline(session);
                         break;
                     default:
-                        Backups.Release(session);
+                        Backups!.Release(session);
                         break;
                 }
             }
@@ -352,12 +418,12 @@ namespace SmaHo_C_IDE
             return true;
         }
 
-        private static string GetCrashQuestion(CrashedSession session) =>
+        private static string GetCrashQuestion(CrashedSession session, string? openedFile) =>
             $"Das Projekt \"{session.ProjectName}\" wurde nicht ordentlich beendet. " +
             $"Es gibt eine automatische Sicherung vom {session.Time:dd.MM.yyyy, HH:mm:ss} mit ungespeicherten Änderungen.\n\n" +
             (session.IsProjectNewer ? "Achtung: Die Projektdatei wurde danach noch einmal gespeichert.\n\n" : string.Empty) +
             "Sicherung öffnen?\n\n" +
-            "Ja: öffnen; Speichern fragt danach nach dem Ziel.\n" +
+            $"Ja: öffnen{(openedFile == null ? string.Empty : $" anstelle von \"{openedFile}\"")}; Speichern fragt danach nach dem Ziel.\n" +
             (session.IsInUserFolder
                 ? "Nein: verwerfen. Der Stand ist nirgends sonst gespeichert und wird endgültig gelöscht.\n"
                 : "Nein: nicht mehr anbieten. Die Sicherung bleibt neben dem Projekt erhalten.\n") +
@@ -606,7 +672,8 @@ namespace SmaHo_C_IDE
             return string.Join("\n", texts.Take(cMaxShownMessages)) + (texts.Count > cMaxShownMessages ? "\n• … und weitere" : string.Empty);
         }
 
-        private void OpenFile(string path)
+        /// <returns>false = nicht möglich und gemeldet; das bisherige Projekt bleibt offen.</returns>
+        private bool OpenFile(string path)
         {
             bool isOpened = TryFileAction("Das Projekt konnte nicht geöffnet werden.", () =>
             {
@@ -617,11 +684,12 @@ namespace SmaHo_C_IDE
                     _Editor.OpenProject(path);
             });
             if (!isOpened)
-                return;
+                return false;
 
             Backups?.ProjectOpened(openedFrom: path);
             if (!BackupFiles.IsBackup(path))
                 ChangeRecentProjects(r => r.Add(path));
+            return true;
         }
 
         private bool SaveProject()

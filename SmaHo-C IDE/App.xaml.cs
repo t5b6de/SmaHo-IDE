@@ -3,6 +3,7 @@ using SmaHo_C_IDE.Printing;
 using SmaHo_C_IDE.Services;
 using SmaHo_C_IDE.Views.Coloring;
 using System.Windows;
+using System.Windows.Threading;
 
 namespace SmaHo_C_IDE
 {
@@ -12,7 +13,7 @@ namespace SmaHo_C_IDE
     public partial class App : System.Windows.Application
     {
         // Nur hier kommen die echten Benutzereinstellungen, Sicherungen, Drucker und Designs von Windows ins Spiel, damit Tests sie nie berühren
-        protected override void OnStartup(StartupEventArgs e)
+        protected override async void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
             var window = new MainWindow(
@@ -22,7 +23,11 @@ namespace SmaHo_C_IDE
                 new RecentProjectsStore(RecentProjectsStore.UserFilePath),
                 ThemeSwitcher.CreateFor(this));
             window.Show();
-            window.OfferCrashedSessions();
+
+            // Erst das Fenster zeichnen lassen, damit Meldungen zur übergebenen Datei nicht über einer leeren Fläche stehen
+            if (e.Args.Length > 0)
+                await Dispatcher.Yield(DispatcherPriority.ContextIdle);
+            await window.StartAsync(e.Args);
         }
     }
 

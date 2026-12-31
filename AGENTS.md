@@ -47,6 +47,7 @@ Code paths are relative to `SmaHo-C IDE/`; `Models/`, `Compiler/` and `Layout/` 
 | Undo / Redo | `Application/UndoHistory.cs` | project-and-settings.md, "Undo / Redo" | `UndoRedoTests` |
 | Program and project settings | `Services/AppSettings.cs`, `AppSettingsStore.cs`, `Views/Dialogs/SettingsDialog` | project-and-settings.md, "Application and Project Settings" | `AppSettingsTests` |
 | Recent projects | `Services/RecentProjectsStore.cs` | project-and-settings.md, "Recently Opened Projects" | `RecentProjectsTests` |
+| Opening a file passed at startup | `MainWindow.StartAsync` | project-and-settings.md, "Opening a File at Startup" | `StartFileTests` |
 | Backups, crash recovery | `Application/AutoBackup.cs`, `Services/Backup*.cs` | project-and-settings.md, "Automatic Backups" | `BackupTests`, `BackupFilesTests` |
 | Schematic check (`F7`) | `ViewModels/SchematicCheckViewModel.cs`, `Views/Controls/CheckResultPanel` | compiler.md, "Checking the Schematic" | `SchematicCheckTests` |
 | Compiler, EEPROM image | `Compiler/NetlistCompiler.cs`, `EepromCompiler.cs`, `EepromLayout.cs` | compiler.md | `NetlistCompilerTests` (C), `EepromCompilerTests` (C) |
