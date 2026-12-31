@@ -145,7 +145,7 @@ namespace SmaHo_C_IDE.Tests
                 questions.Add(question);
                 return answers[questions.Count - 1];
             };
-            window.OfferCrashedSessions();
+            window.StartAsync().GetAwaiter().GetResult();
             Assert.HasCount(answers.Length, questions);
             return (window, questions);
         }

@@ -391,10 +391,7 @@ namespace SmaHo_C_IDE.Tests
 
             var window = CreateWindow(withBackups: true);
             window.Ask = _ => MessageBoxResult.Yes;
-            window.OfferCrashedSessions();
-            var end = DateTime.UtcNow.AddSeconds(30);
-            while (!Editor(window).IsModified && DateTime.UtcNow < end)
-                Wait(Task.Delay(5));
+            Wait(window.StartAsync());
 
             Assert.AreEqual("geändert", Editor(window).CurrentPage.Title);
             Assert.IsEmpty(Store.Load());

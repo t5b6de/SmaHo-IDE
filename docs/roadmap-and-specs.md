@@ -22,7 +22,7 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 ### Open
 - **TODO – Installer (for the first release, date set by the user)**: a normal Windows setup, installed either for all users (administrator rights) or only for the current user (without them), chosen during setup.
   - Expected: start menu entry, optional desktop icon, entry in the installed apps with uninstall, update over an existing installation, German texts. Uninstalling keeps projects and asks before removing settings.
-  - Opening `.smaho` files by double-click: the setup registers the file type with the icon inside the exe (`DefaultIcon` = `<path>\SmaHo-C IDE.exe,-32513`), but the IDE also has to open a file passed on the command line, which `App.OnStartup` ignores so far.
+  - Opening `.smaho` files by double-click: the setup registers the file type with the icon inside the exe (`DefaultIcon` = `<path>\SmaHo-C IDE.exe,-32513`) and the command `"<path>\SmaHo-C IDE.exe" "%1"` (quotes are needed for paths with spaces). The IDE already opens a file passed on the command line.
   - Suggested tool: Inno Setup, which supports both kinds of installation in one file (check the current license terms). Open: include .NET in the setup (larger, no requirements) or install the runtime (if as a self-contained single file: check that the exe still has both icons, only the other kinds of publishing were tested); code signing, since Windows SmartScreen warns about unsigned setups.
 - Upload to the controller: step E in §3 (on hold). Larger topics such as a language setting: §5.
 
