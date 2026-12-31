@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2BAF74"/><stop offset="1" stop-color="#167A4D"/></linearGradient>
+    <clipPath id="p">
+      <path d="M34 10 H158 L206 58 V246 H34 Z"/>
+    </clipPath>
+  </defs>
+  <path d="M34 10 H158 L206 58 V246 H34 Z" fill="#fff"/>
+  <g clip-path="url(#p)">
+    <path d="M34 50 H52 M34 82 H52 M100 66 H206 M120 66 V124 H43 V166 H52 M34 198 H52 M100 182 H128" fill="none" stroke="#3A4652" stroke-width="6" stroke-linejoin="round"/>
+    <circle cx="120" cy="66" r="7" fill="#3A4652"/>
+    <rect x="52" y="32" width="48" height="68" rx="3" fill="#FFDD85" stroke="#3A4652" stroke-width="5"/>
+    <path d="M47,47 L36.7,37 C34.6,34.8 36.2,33 38.7,33 C41,33 42.3,34.3 42.3,36 C42.3,38.2 40,39 37.8,40.2 C35.4,41.5 34,42.4 34,44 C34,46 35.8,47 38.2,47 C42.4,47 45.2,44 46,40" transform="translate(76.0 66.0) scale(2.4) translate(-40.5 -40)" fill="none" stroke="#3A4652" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="52" y="148" width="48" height="68" rx="3" fill="#FFDD85" stroke="#3A4652" stroke-width="5"/>
+    <path d="M31,34 L39,38 L31,42 M31,46 H39 M43,36.5 L47,33.5 V47" transform="translate(76.0 182.0) scale(2.4) translate(-39 -40)" fill="none" stroke="#3A4652" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <path d="M34 10 H158 L206 58 V246 H34 Z" fill="none" stroke="#A7B2BE" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M158 10 V58 H206 Z" fill="#DCE2E8" stroke="#A7B2BE" stroke-width="7" stroke-linejoin="round"/>
+  <g transform="translate(114 110.32) scale(0.56)">
+    <path d="M88 16 V240 M16 88 H240 M128 16 V240 M16 128 H240 M168 16 V240 M16 168 H240" stroke="#8593A3" stroke-width="16" stroke-linecap="round"/>
+    <rect x="40" y="40" width="176" height="176" rx="26" fill="url(#g)"/>
+    <path d="M128 76 L186 128 H170 V180 H142 V146 H114 V180 H86 V128 H70 Z" fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round"/>
+  </g>
+</svg>

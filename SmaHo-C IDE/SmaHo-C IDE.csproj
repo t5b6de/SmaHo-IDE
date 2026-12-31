@@ -21,8 +21,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Erzeugt aus den Vorlagen in Tools\Symbole -->
-    <Resource Include="Resources\*.ico;Resources\*.png" />
+    <!-- Erzeugt aus den Vorlagen in Tools\Symbole. Project.ico kommt nur in die exe, siehe FileIcon.targets -->
+    <Resource Include="Resources\*.ico;Resources\*.png" Exclude="Resources\Project.ico" />
   </ItemGroup>
 
   <ItemGroup>
@@ -35,5 +35,7 @@
       <SubType>Code</SubType>
     </Compile>
   </ItemGroup>
+
+  <Import Project="FileIcon.targets" />
 
 </Project>

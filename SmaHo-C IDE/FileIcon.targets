@@ -1,0 +1,97 @@
+<Project>
+
+  <!--
+    Bettet das Symbol der Projektdateien als zweites Windows-Symbol in die exe ein. ApplicationIcon erlaubt nur eines, und
+    Win32Resource würde Programmsymbol und Versionsangaben ersetzen. Das Setup verweist darauf mit "SmaHo-C IDE.exe,-32513".
+  -->
+  <UsingTask TaskName="AddFileIcon" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Exe ParameterType="System.String" Required="true" />
+      <Icon ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Code Type="Class" Language="cs"><![CDATA[
+using System;
+using System.ComponentModel;
+using System.IO;
+using System.Runtime.InteropServices;
+using Microsoft.Build.Framework;
+using Microsoft.Build.Utilities;
+
+public class AddFileIcon : Task
+{
+    private const int RT_ICON = 3;
+    private const int RT_GROUP_ICON = 14;
+
+    // Der Compiler vergibt 32512 für das Programmsymbol; Windows zeigt für die exe das Symbol mit der kleinsten Nummer
+    private const int GroupId = 32513;
+    private const int FirstImageId = 101;
+
+    public string Exe { get; set; }
+    public string Icon { get; set; }
+
+    public override bool Execute()
+    {
+        byte[] icon = File.ReadAllBytes(Icon);
+        int count = BitConverter.ToInt16(icon, 4);
+        // Das Verzeichnis in der exe hat je Bild eine Nummer (2 Byte) statt der Position in der Datei (4 Byte)
+        var group = new byte[6 + 14 * count];
+        Array.Copy(icon, group, 6);
+
+        IntPtr update = BeginUpdateResource(Exe, false);
+        if (update == IntPtr.Zero)
+            throw new Win32Exception();
+
+        bool done = false;
+        try
+        {
+            for (int i = 0; i < count; i++)
+            {
+                int entry = 6 + 16 * i;
+                var image = new byte[BitConverter.ToInt32(icon, entry + 8)];
+                Array.Copy(icon, BitConverter.ToInt32(icon, entry + 12), image, 0, image.Length);
+                Array.Copy(icon, entry, group, 6 + 14 * i, 12);
+                BitConverter.GetBytes((short)(FirstImageId + i)).CopyTo(group, 6 + 14 * i + 12);
+                Add(update, RT_ICON, FirstImageId + i, image);
+            }
+            Add(update, RT_GROUP_ICON, GroupId, group);
+            done = true;
+        }
+        finally
+        {
+            if (!EndUpdateResource(update, !done) && done)
+                throw new Win32Exception();
+        }
+        return true;
+    }
+
+    private static void Add(IntPtr update, int type, int id, byte[] data)
+    {
+        if (!UpdateResource(update, (IntPtr)type, (IntPtr)id, 0, data, data.Length))
+            throw new Win32Exception();
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr BeginUpdateResource(string file, bool deleteExisting);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool UpdateResource(IntPtr update, IntPtr type, IntPtr name, ushort language, byte[] data, int size);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool EndUpdateResource(IntPtr update, bool discard);
+}
+]]></Code>
+    </Task>
+  </UsingTask>
+
+  <!-- Ändert die exe im obj-Ordner, bevor sie in Ausgabe- und Publish-Ordner kopiert wird -->
+  <Target Name="AddFileIconToExe" AfterTargets="_CreateAppHost" Condition="'$(UseAppHost)' == 'true'"
+          Inputs="@(IntermediateAssembly);$(AppHostIntermediatePath);Resources\Project.ico;$(MSBuildThisFileFullPath)" Outputs="$(IntermediateOutputPath)FileIcon.stamp">
+    <AddFileIcon Exe="$([System.IO.Path]::GetFullPath('$(AppHostIntermediatePath)'))" Icon="$(MSBuildThisFileDirectory)Resources\Project.ico" />
+    <Touch Files="$(IntermediateOutputPath)FileIcon.stamp" AlwaysCreate="true" />
+    <ItemGroup>
+      <FileWrites Include="$(IntermediateOutputPath)FileIcon.stamp" />
+    </ItemGroup>
+  </Target>
+
+</Project>

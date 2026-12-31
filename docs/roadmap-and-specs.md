@@ -22,8 +22,8 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 ### Open
 - **TODO – Installer (for the first release, date set by the user)**: a normal Windows setup, installed either for all users (administrator rights) or only for the current user (without them), chosen during setup.
   - Expected: start menu entry, optional desktop icon, entry in the installed apps with uninstall, update over an existing installation, German texts. Uninstalling keeps projects and asks before removing settings.
-  - Opening `.smaho` files by double-click: the setup registers the file type, but the IDE also has to open a file passed on the command line, which `App.OnStartup` ignores so far.
-  - Suggested tool: Inno Setup, which supports both kinds of installation in one file (check the current license terms). Open: include .NET in the setup (larger, no requirements) or install the runtime; code signing, since Windows SmartScreen warns about unsigned setups.
+  - Opening `.smaho` files by double-click: the setup registers the file type with the icon inside the exe (`DefaultIcon` = `<path>\SmaHo-C IDE.exe,-32513`), but the IDE also has to open a file passed on the command line, which `App.OnStartup` ignores so far.
+  - Suggested tool: Inno Setup, which supports both kinds of installation in one file (check the current license terms). Open: include .NET in the setup (larger, no requirements) or install the runtime (if as a self-contained single file: check that the exe still has both icons, only the other kinds of publishing were tested); code signing, since Windows SmartScreen warns about unsigned setups.
 - Upload to the controller: step E in §3 (on hold). Larger topics such as a language setting: §5.
 
 ### Ideas, Not Decided
@@ -34,7 +34,7 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 
 ### Decisions and Rejected Alternatives
 How the finished features work is described in the files listed in `AGENTS.md` §7.
-- **Icons** (2026-12-31): green controller chip with a house for the program, green tiles with a white sign for the dialogs. Rejected: house with a gate on a tile, `&` gate, house made of wires.
+- **Icons** (2026-12-31): green controller chip with a house for the program, green tiles with a white sign for the dialogs, a sheet with a schematic and the chip in front for project files. Rejected: house with a gate on a tile, `&` gate, house made of wires.
 - **`SmaHo-C Debugger`** was only a test tool and is not developed further (no icon, not part of the setup). Debugging functions go into the firmware and the IDE (2026-12-31).
 - **Converter for firmware 1.20** (`Tools/V1-Konverter`): creates no virtual inputs or outputs, the user adds the connection to ioBroker by hand; functions the two real dumps do not use are refused instead of approximated (2026-12-30).
 - **EEPROM image as a file**: raw 64 KiB dump (`.bin`) with logic and names only, no project data (2026-12-28, see §4).
