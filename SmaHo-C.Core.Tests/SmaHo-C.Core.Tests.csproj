@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SmaHo-C.Core\SmaHo-C.Core.csproj" />
+    <ProjectReference Include="..\Tools\V1-Konverter\V1-Konverter.csproj" />
   </ItemGroup>
 
 </Project>

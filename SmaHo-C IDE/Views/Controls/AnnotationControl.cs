@@ -13,7 +13,19 @@ namespace SmaHo_C_IDE.Views.Controls
     /// </summary>
     public abstract class AnnotationControl : FrameworkElement, IPageElement
     {
+        /// <summary>Eckenradius wie beim Körper der Gatter.</summary>
+        protected const double CornerRadius = 4;
+        /// <summary>Schriftgröße eines Rahmentitels und eines Textes in "Normal"; beide sollen gleich aussehen.</summary>
+        protected const double NormalFontSize = 12;
+
+        /// <summary>Strichstärke eines Rahmentitels und eines fetten Textes.</summary>
+        protected static readonly FontWeight BoldWeight = FontWeights.SemiBold;
+
+        private const double cStrokeThickness = 1.5;
+        private const double cHaloThickness = 6;
+
         private bool _isSelected;
+        private bool _isPreviewing;
 
         public abstract AnnotationType Type { get; }
 
@@ -29,6 +41,9 @@ namespace SmaHo_C_IDE.Views.Controls
                 InvalidateVisual();
             }
         }
+
+        /// <summary>Während der Vorschau ausgeblendet, sonst verdeckte die Hervorhebung die gewählten Farben.</summary>
+        protected bool ShowsSelection => IsSelected && !_isPreviewing;
 
         public Point Position { get; private set; }
 
@@ -53,6 +68,27 @@ namespace SmaHo_C_IDE.Views.Controls
         /// <summary>Kopie der Eigenschaften für den Dialog; danach ist <see cref="Refresh"/> aufzurufen.</summary>
         public abstract GateSettingsViewModelBase CreateSettingsViewModel();
 
+        /// <summary>
+        /// Zeigt die Eingaben des Dialogs, ohne die Beschreibung des Elements zu ändern: Projekt, Verlauf und Sicherungen
+        /// sehen sie erst nach <see cref="GateSettingsViewModelBase.Apply"/>. Bei ungültigen Eingaben bleibt die letzte Vorschau.
+        /// </summary>
+        public void ShowPreview(GateSettingsViewModelBase settings)
+        {
+            _isPreviewing = true;
+            SetPreview(settings);
+            Refresh();
+        }
+
+        public void EndPreview()
+        {
+            _isPreviewing = false;
+            SetPreview(null);
+            Refresh();
+        }
+
+        /// <param name="settings">null = wieder die eigene Beschreibung zeigen.</param>
+        protected abstract void SetPreview(GateSettingsViewModelBase? settings);
+
         /// <summary>Übernimmt geänderte Eigenschaften in die Anzeige.</summary>
         public abstract void Refresh();
 
@@ -66,9 +102,26 @@ namespace SmaHo_C_IDE.Views.Controls
             null,
             VisualTreeHelper.GetDpi(this).PixelsPerDip);
 
-        protected void DrawText(DrawingContext context, FormattedText text, Point position)
+        /// <summary>Umriss und Fläche mit den runden Ecken der Gatter, ausgewählt mit Hervorhebung.</summary>
+        /// <param name="fill">null = ohne Fläche.</param>
+        /// <param name="outline">null = nur ausgewählt mit Umriss.</param>
+        protected void DrawBox(DrawingContext context, ResourceKey? fill, ResourceKey? outline)
         {
-            text.SetForegroundBrush(this.GetBrush(SchemeColors.AnnotationText));
+            var area = new Rect(0, 0, Width, Height);
+            if (ShowsSelection)
+            {
+                context.DrawRoundedRectangle(null, this.GetPen(SchemeColors.SelectionHalo, cHaloThickness), area, CornerRadius, CornerRadius);
+                outline = SchemeColors.SelectionOutline;
+            }
+
+            context.DrawRoundedRectangle(
+                fill == null ? null : this.GetBrush(fill), outline == null ? null : this.GetPen(outline, cStrokeThickness),
+                area, CornerRadius, CornerRadius);
+        }
+
+        protected void DrawText(DrawingContext context, FormattedText text, Point position, ResourceKey color)
+        {
+            text.SetForegroundBrush(this.GetBrush(color));
             context.DrawText(text, position);
         }
     }

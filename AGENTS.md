@@ -53,6 +53,7 @@ Code paths are relative to `SmaHo-C IDE/`; `Models/`, `Compiler/` and `Layout/` 
 | Automatic layout of a decoded image | `Layout/AutoLayout.cs`, `CircuitLayout.cs` | compiler.md, "Automatic Layout" | `AutoLayoutTests` (C), `AutoLayoutLoadTests` |
 | Export / import of the EEPROM image (`.bin`) | `MainWindow.ExportImage` / `ImportImageAsync`, `Compiler/EepromFile.cs` | compiler.md, "Exporting the Image" / "Importing an Image" | `ExportImageTests`, `ImportImageTests`, `EepromFileTests` (C) |
 | Printing, PDF | `Printing/`, `ViewModels/PrintViewModel.cs` | printing.md | `PrintDialogTests`, `PrintSheetTests` |
+| One-time converter for firmware 1.20 dumps | `Tools/V1-Konverter/` (from the repository root) | Tools/V1-Konverter/LIESMICH.md | `V1ConverterTests` (C) |
 | Debugger, packets | `SmaHo-C Debugger/` | debugger-protocol.md | – |
 
 **Step-by-step lists** for a new gate type, tool, setting, project file property or element: [docs/how-to.md](docs/how-to.md).

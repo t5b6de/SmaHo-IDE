@@ -17,11 +17,6 @@ namespace SmaHo_C_IDE.Views.Controls
     /// </summary>
     public sealed class FrameAnnotation : AnnotationControl
     {
-        /// <summary>Eckenradius wie beim Körper der Gatter.</summary>
-        private const double cCornerRadius = 4;
-        private const double cStrokeThickness = 1.5;
-        private const double cHaloThickness = 6;
-        private const double cTitleFontSize = 12;
         private const double cTitleMargin = 6;
         /// <summary>Kleinster Abstand über und unter dem Titel.</summary>
         private const double cTitlePadding = 2;
@@ -30,9 +25,12 @@ namespace SmaHo_C_IDE.Views.Controls
         private const string cEllipsis = "…";
 
         private readonly FrameDocument _document;
+        private FrameDocument? _preview;
         private FormattedText? _title;
         /// <summary>Hinterlegter Bereich, bezogen auf die linke obere Ecke des Rahmens.</summary>
         private Rect _titleArea = Rect.Empty;
+
+        private FrameDocument Shown => _preview ?? _document;
 
         public override AnnotationType Type => AnnotationType.Frame;
 
@@ -81,16 +79,19 @@ namespace SmaHo_C_IDE.Views.Controls
 
         public override GateSettingsViewModelBase CreateSettingsViewModel() => new FrameSettingsViewModel(_document);
 
+        protected override void SetPreview(GateSettingsViewModelBase? settings) =>
+            _preview = settings == null ? null : ((FrameSettingsViewModel)settings).CreatePreview() ?? _preview;
+
         public override void Refresh()
         {
             _title = null;
             _titleArea = Rect.Empty;
-            if (_document.Title != null)
+            if (Shown.Title != null)
             {
-                _title = _document.WrapTitle ? CreateWrappedTitle(_document.Title) : CreateSingleLineTitle(_document.Title);
+                _title = Shown.WrapTitle ? CreateWrappedTitle(Shown.Title) : CreateSingleLineTitle(Shown.Title);
                 _titleArea = GetTitleArea(_title);
                 // Erst nach dem Messen: Die Ausrichtung gilt für die ganze verfügbare Breite
-                _title.TextAlignment = FrameTitleAlignment.GetHorizontal(_document.TitlePosition) switch
+                _title.TextAlignment = FrameTitleAlignment.GetHorizontal(Shown.TitlePosition) switch
                 {
                     HorizontalAlignment.Center => TextAlignment.Center,
                     HorizontalAlignment.Right => TextAlignment.Right,
@@ -103,7 +104,7 @@ namespace SmaHo_C_IDE.Views.Controls
 
         private FormattedText CreateTitle(string text)
         {
-            var title = CreateText(text, cTitleFontSize, FontWeights.SemiBold);
+            var title = CreateText(text, NormalFontSize, BoldWeight);
             title.MaxTextWidth = Math.Max(1, Width - 2 * cTitleMargin);
             return title;
         }
@@ -166,7 +167,7 @@ namespace SmaHo_C_IDE.Views.Controls
                 while (characters.MoveNext())
                 {
                     string character = characters.GetTextElement();
-                    if (line.Length > 0 && CreateText(line + character, cTitleFontSize, FontWeights.SemiBold).Width > maxWidth)
+                    if (line.Length > 0 && CreateText(line + character, NormalFontSize, BoldWeight).Width > maxWidth)
                     {
                         result.Append(line).Append('\n');
                         line = string.Empty;
@@ -182,14 +183,14 @@ namespace SmaHo_C_IDE.Views.Controls
         private Rect GetTitleArea(FormattedText title)
         {
             double width = Math.Min(Width, title.Width + 2 * cTitleMargin);
-            double height = Math.Min(Height, _document.WrapTitle ? Math.Max(cTitleHeight, title.Height + 2 * cTitlePadding) : cTitleHeight);
-            double x = FrameTitleAlignment.GetHorizontal(_document.TitlePosition) switch
+            double height = Math.Min(Height, Shown.WrapTitle ? Math.Max(cTitleHeight, title.Height + 2 * cTitlePadding) : cTitleHeight);
+            double x = FrameTitleAlignment.GetHorizontal(Shown.TitlePosition) switch
             {
                 HorizontalAlignment.Center => (Width - width) / 2,
                 HorizontalAlignment.Right => Width - width,
                 _ => 0
             };
-            double y = FrameTitleAlignment.GetVertical(_document.TitlePosition) switch
+            double y = FrameTitleAlignment.GetVertical(Shown.TitlePosition) switch
             {
                 VerticalAlignment.Center => (Height - height) / 2,
                 VerticalAlignment.Bottom => Height - height,
@@ -205,30 +206,25 @@ namespace SmaHo_C_IDE.Views.Controls
         private Rect GetTitleBackground()
         {
             const double tolerance = 0.01;
-            double left = _titleArea.Left < tolerance ? -cCornerRadius : _titleArea.Left;
-            double top = _titleArea.Top < tolerance ? -cCornerRadius : _titleArea.Top;
-            double right = _titleArea.Right > Width - tolerance ? Width + cCornerRadius : _titleArea.Right;
-            double bottom = _titleArea.Bottom > Height - tolerance ? Height + cCornerRadius : _titleArea.Bottom;
+            double left = _titleArea.Left < tolerance ? -CornerRadius : _titleArea.Left;
+            double top = _titleArea.Top < tolerance ? -CornerRadius : _titleArea.Top;
+            double right = _titleArea.Right > Width - tolerance ? Width + CornerRadius : _titleArea.Right;
+            double bottom = _titleArea.Bottom > Height - tolerance ? Height + CornerRadius : _titleArea.Bottom;
             return new Rect(new Point(left, top), new Point(right, bottom));
         }
 
         protected override void OnRender(DrawingContext drawingContext)
         {
-            var colors = SchemeColors.GetFrame(_document.Color);
-            var area = new Rect(0, 0, Width, Height);
-            if (IsSelected)
-                drawingContext.DrawRoundedRectangle(null, this.GetPen(SchemeColors.SelectionHalo, cHaloThickness), area, cCornerRadius, cCornerRadius);
-
-            var stroke = this.GetPen(IsSelected ? SchemeColors.SelectionOutline : colors.Outline, cStrokeThickness);
-            drawingContext.DrawRoundedRectangle(this.GetBrush(colors.Fill), stroke, area, cCornerRadius, cCornerRadius);
+            var colors = SchemeColors.GetFrame(Shown.Color);
+            DrawBox(drawingContext, colors.Fill, colors.Outline);
             if (_title == null)
                 return;
 
             // Der Titel darf nicht über die runden Ecken hinausragen
-            drawingContext.PushClip(new RectangleGeometry(area, cCornerRadius, cCornerRadius));
-            drawingContext.DrawRoundedRectangle(this.GetBrush(colors.Title), null, GetTitleBackground(), cCornerRadius, cCornerRadius);
+            drawingContext.PushClip(new RectangleGeometry(new Rect(0, 0, Width, Height), CornerRadius, CornerRadius));
+            drawingContext.DrawRoundedRectangle(this.GetBrush(colors.Title), null, GetTitleBackground(), CornerRadius, CornerRadius);
             drawingContext.Pop();
-            DrawText(drawingContext, _title, new Point(cTitleMargin, _titleArea.Y + (_titleArea.Height - _title.Height) / 2));
+            DrawText(drawingContext, _title, new Point(cTitleMargin, _titleArea.Y + (_titleArea.Height - _title.Height) / 2), SchemeColors.AnnotationText);
         }
     }
 }

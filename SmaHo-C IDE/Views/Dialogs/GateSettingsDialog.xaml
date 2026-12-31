@@ -47,6 +47,6 @@
             </StackPanel>
         </StackPanel>
 
-        <ContentControl Content="{Binding}" Focusable="False" />
+        <ContentControl x:Name="SettingsContent" Focusable="False" />
     </DockPanel>
 </Window>

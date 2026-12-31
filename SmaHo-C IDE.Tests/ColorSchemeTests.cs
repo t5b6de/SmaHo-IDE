@@ -111,7 +111,8 @@ namespace SmaHo_C_IDE.Tests
                         ],
                         Frames = Enum.GetValues<FrameColor>().Select((c, i) =>
                             new FrameDocument { X = i * 160, Y = 900, Width = 120, Height = 80, Title = "Titel", Color = c }).ToList(),
-                        Texts = [new TextDocument { X = 0, Y = 1000, Text = "Hinweis" }]
+                        Texts = Enum.GetValues<TextColor>().Select((c, i) =>
+                            new TextDocument { X = i * 160, Y = 1000, Text = "Hinweis", Color = c, HasFrame = i % 2 == 1, HasBackground = i > 2 }).ToList()
                     }
                 ]
             };

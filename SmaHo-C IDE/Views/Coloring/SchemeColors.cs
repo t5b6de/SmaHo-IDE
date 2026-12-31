@@ -137,8 +137,23 @@ namespace SmaHo_C_IDE.Views.Coloring
 
         // ---- Texte und Rahmen ----
 
-        /// <summary>Freie Texte und Titel der Rahmen.</summary>
+        /// <summary>Freie Texte ohne eigene Farbe und Titel der Rahmen.</summary>
         public static ResourceKey AnnotationText { get; } = CreateKey();
+
+        /// <summary>Blauer Text.</summary>
+        public static ResourceKey AnnotationTextBlue { get; } = CreateKey();
+
+        /// <summary>Grüner Text.</summary>
+        public static ResourceKey AnnotationTextGreen { get; } = CreateKey();
+
+        /// <summary>Oranger Text.</summary>
+        public static ResourceKey AnnotationTextOrange { get; } = CreateKey();
+
+        /// <summary>Roter Text.</summary>
+        public static ResourceKey AnnotationTextRed { get; } = CreateKey();
+
+        /// <summary>Lila Text.</summary>
+        public static ResourceKey AnnotationTextPurple { get; } = CreateKey();
 
         /// <summary>Grauer Rahmen: Umriss.</summary>
         public static ResourceKey FrameGrayOutline { get; } = CreateKey();
@@ -287,6 +302,17 @@ namespace SmaHo_C_IDE.Views.Coloring
 
         /// <summary>Werte im Schriftfeld.</summary>
         public static ResourceKey PrintTitleBlockValue { get; } = CreateKey();
+
+        /// <summary>Schriftfarbe eines freien Textes.</summary>
+        public static ResourceKey GetText(TextColor color) => color switch
+        {
+            TextColor.Blue => AnnotationTextBlue,
+            TextColor.Green => AnnotationTextGreen,
+            TextColor.Orange => AnnotationTextOrange,
+            TextColor.Red => AnnotationTextRed,
+            TextColor.Purple => AnnotationTextPurple,
+            _ => AnnotationText
+        };
 
         /// <summary>Umriss, Fläche und Titel eines Rahmens.</summary>
         public static (ResourceKey Outline, ResourceKey Fill, ResourceKey Title) GetFrame(FrameColor color) => color switch

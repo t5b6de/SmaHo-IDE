@@ -9,7 +9,7 @@ namespace SmaHo_C_IDE.Core.Tests
     [TestClass]
     public class AnnotationTests
     {
-        private static TextDocument Text(string text = "Hinweis") => new() { X = 10, Y = -20, Text = text, Size = TextSize.Large, IsBold = true };
+        private static TextDocument Text(string text = "Hinweis") => new() { X = 10, Y = -20, Text = text, Size = TextSize.Large, IsBold = true, Color = TextColor.Purple, HasFrame = true, HasBackground = true, FrameColor = FrameColor.Red };
 
         private static FrameDocument Frame() =>
             new() { X = -40, Y = 0, Width = 200, Height = 120, Title = "Küche\nund Bad", TitlePosition = FrameTitlePosition.BottomRight, WrapTitle = true, Color = FrameColor.Green };
@@ -27,6 +27,8 @@ namespace SmaHo_C_IDE.Core.Tests
             Assert.AreEqual(Text("Zeile 1\nZeile 2"), page.Texts.Single());
             Assert.AreEqual(Frame(), page.Frames.Single());
             StringAssert.Contains(json, "\"color\": \"Green\"");
+            StringAssert.Contains(json, "\"color\": \"Purple\"");
+            StringAssert.Contains(json, "\"frameColor\": \"Red\"");
             StringAssert.Contains(json, "\"size\": \"Large\"");
             StringAssert.Contains(json, "\"titlePosition\": \"BottomRight\"");
         }
@@ -45,6 +47,15 @@ namespace SmaHo_C_IDE.Core.Tests
 
             Assert.AreEqual(expected, AnnotationRules.Check(file.Pages[0].Frames.Single()));
             Assert.AreEqual(expected, AnnotationRules.Check(fragment.Content!.Frames.Single()));
+        }
+
+        [TestMethod]
+        public void Text_aus_Format_6_bleibt_ohne_Rahmen_in_der_Standardfarbe()
+        {
+            var file = ProjectSerializer.Deserialize("""{ "formatVersion": 6, "pages": [ { "texts": [ { "x": 0, "y": 0, "text": "Alt", "size": "Large" } ] } ] }""");
+
+            var expected = new TextDocument { Text = "Alt", Size = TextSize.Large, Color = TextColor.Default, HasFrame = false, HasBackground = false };
+            Assert.AreEqual(expected, AnnotationRules.Check(file.Pages[0].Texts.Single()));
         }
 
         [TestMethod]
@@ -69,6 +80,8 @@ namespace SmaHo_C_IDE.Core.Tests
         [DataRow("\"texts\": [ { \"text\": null } ]")]
         [DataRow("\"texts\": [ { \"text\": \"A\", \"size\": \"Riesig\" } ]")]
         [DataRow("\"texts\": [ { \"text\": \"A\", \"size\": 1 } ]")]
+        [DataRow("\"texts\": [ { \"text\": \"A\", \"color\": \"Pink\" } ]")]
+        [DataRow("\"texts\": [ { \"text\": \"A\", \"frameColor\": 1 } ]")]
         [DataRow("\"frames\": null")]
         [DataRow("\"frames\": [ null ]")]
         [DataRow("\"frames\": [ { \"width\": 100, \"height\": 100, \"color\": \"Pink\" } ]")]
@@ -150,6 +163,8 @@ namespace SmaHo_C_IDE.Core.Tests
         public void Unbekannte_Groesse_Farbe_und_Lage_werden_abgelehnt()
         {
             Assert.ThrowsExactly<InvalidDataException>(() => AnnotationRules.Check(Text() with { Size = (TextSize)99 }));
+            Assert.ThrowsExactly<InvalidDataException>(() => AnnotationRules.Check(Text() with { Color = (TextColor)99 }));
+            Assert.ThrowsExactly<InvalidDataException>(() => AnnotationRules.Check(Text() with { FrameColor = (FrameColor)99 }));
             Assert.ThrowsExactly<InvalidDataException>(() => AnnotationRules.Check(Frame() with { Color = (FrameColor)99 }));
             Assert.ThrowsExactly<InvalidDataException>(() => AnnotationRules.Check(Frame() with { TitlePosition = (FrameTitlePosition)99 }));
         }

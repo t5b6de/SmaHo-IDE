@@ -9,7 +9,18 @@ namespace SmaHo_C_IDE.Models.Project
         Huge
     }
 
-    /// <summary>Farben eines Rahmens. Die Namen stehen in der Projektdatei, daher nicht umbenennen.</summary>
+    /// <summary>Schriftfarben eines Textes. Die Namen stehen in der Projektdatei, daher nicht umbenennen.</summary>
+    public enum TextColor
+    {
+        Default,
+        Blue,
+        Green,
+        Orange,
+        Red,
+        Purple
+    }
+
+    /// <summary>Farben eines Rahmens, auch um einen Text. Die Namen stehen in der Projektdatei, daher nicht umbenennen.</summary>
     public enum FrameColor
     {
         Gray,
@@ -38,7 +49,7 @@ namespace SmaHo_C_IDE.Models.Project
     /// </summary>
     public record TextDocument
     {
-        /// <summary>Linke obere Ecke; die Größe ergibt sich aus Inhalt und Schrift.</summary>
+        /// <summary>Linke obere Ecke; die Größe ergibt sich aus Inhalt und Schrift, mit Umriss oder Fläche samt deren Rand.</summary>
         public double X { get; set; }
         public double Y { get; set; }
 
@@ -47,6 +58,16 @@ namespace SmaHo_C_IDE.Models.Project
 
         public TextSize Size { get; set; } = TextSize.Normal;
         public bool IsBold { get; set; }
+        public TextColor Color { get; set; } = TextColor.Default;
+
+        /// <summary>Umriss um den Text.</summary>
+        public bool HasFrame { get; set; }
+
+        /// <summary>Hinterlegte Fläche, auch ohne Umriss möglich.</summary>
+        public bool HasBackground { get; set; }
+
+        /// <summary>Farbe von Umriss und Fläche; bleibt gemerkt, wenn beide fehlen.</summary>
+        public FrameColor FrameColor { get; set; } = FrameColor.Gray;
     }
 
     /// <summary>

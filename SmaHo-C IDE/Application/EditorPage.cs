@@ -64,7 +64,7 @@ namespace SmaHo_C_IDE.Application
         internal bool AcceptsDrop { get; set; }
 
         /// <summary>Zeigt den Einstellungsdialog an, true = OK. In Tests ersetzbar.</summary>
-        internal Func<GateSettingsViewModelBase, Window?, bool> ShowSettingsDialog { get; set; } = GateSettingsDialog.ShowFor;
+        internal Func<GateSettingsViewModelBase, Window?, bool> ShowSettingsDialog { get; set; }
 
         private readonly List<LogicGateBaseControl> _gates = [];
         private readonly NetGraphManager _netManager;
@@ -162,6 +162,8 @@ namespace SmaHo_C_IDE.Application
             _netManager = new NetGraphManager(_canvas, grid, getProjectGraph);
             Selection = new PageSelection(() => Elements, _netManager);
             Selection.Changed += UpdateFrameHandles;
+
+            ShowSettingsDialog = (settings, owner) => GateSettingsDialog.ShowFor(settings, owner, _previewedAnnotation);
 
             _surface.MouseLeftButtonDown += CanvasOnMouseDown;
             _surface.MouseMove += CanvasOnMouseMove;

@@ -70,16 +70,29 @@ namespace SmaHo_C_IDE.ViewModels.Settings
 
         public override string? Validate() => AnnotationRules.ValidateTitle(AnnotationRules.NormalizeTitle(TitleText));
 
-        public override void Apply()
+        /// <summary>Beschreibung mit den Eingaben für die Anzeige auf der Zeichenfläche; null, wenn sie ungültig sind.</summary>
+        public FrameDocument? CreatePreview()
+        {
+            if (Validate() != null)
+                return null;
+
+            var preview = _document with { };
+            ApplyTo(preview);
+            return preview;
+        }
+
+        public override void Apply() => ApplyTo(_document);
+
+        private void ApplyTo(FrameDocument document)
         {
             string? title = AnnotationRules.NormalizeTitle(TitleText);
             // Ein Titel aus einer älteren Datei bleibt einzeilig, solange nur die Farbe geändert wird
-            if (title != _document.Title || TitlePosition != _document.TitlePosition)
-                _document.WrapTitle = true;
+            if (title != document.Title || TitlePosition != document.TitlePosition)
+                document.WrapTitle = true;
 
-            _document.Title = title;
-            _document.TitlePosition = TitlePosition;
-            _document.Color = Color;
+            document.Title = title;
+            document.TitlePosition = TitlePosition;
+            document.Color = Color;
         }
     }
 }

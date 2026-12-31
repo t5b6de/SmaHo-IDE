@@ -161,6 +161,43 @@ namespace SmaHo_C_IDE.Tests
             Assert.IsEmpty(problems, string.Join("\n", problems));
         }
 
+        /// <summary>Gilt auch hell: Farbige Texte müssen auf jeder Hinterlegung lesbar sein, nicht nur auf ihrer eigenen Farbe.</summary>
+        [TestMethod]
+        [DataRow("LightScheme")]
+        [DataRow("DarkScheme")]
+        public void Farbige_Texte_sind_lesbar_und_unterscheidbar(string schemeName)
+        {
+            var scheme = ColorSchemeTests.LoadScheme(schemeName);
+            Color Of(ResourceKey key) => ((SolidColorBrush)scheme[key]).Color;
+            var backgrounds = new Dictionary<string, Color>
+            {
+                ["Zeichenfläche"] = Of(SchemeColors.DrawingArea),
+                ["Auswahl"] = Of(SchemeColors.SelectionHalo)
+            };
+            foreach (var color in Enum.GetValues<FrameColor>())
+            {
+                var (_, fill, title) = SchemeColors.GetFrame(color);
+                backgrounds[color.ToString()] = Over(Of(title), Over(Of(fill), Of(SchemeColors.DrawingArea)));
+            }
+
+            var texts = Enum.GetValues<TextColor>();
+            var problems = (
+                from text in texts
+                from background in backgrounds
+                let contrast = Contrast(Of(SchemeColors.GetText(text)), background.Value)
+                where contrast < cMinTextContrast
+                select $"{text} auf {background.Key}: {contrast:0.00}").ToList();
+            problems.AddRange(
+                from a in texts
+                from b in texts
+                where a < b
+                let distance = Distance(Of(SchemeColors.GetText(a)), Of(SchemeColors.GetText(b)))
+                where distance < 20
+                select $"{a} und {b}: Abstand {distance:0}");
+
+            Assert.IsEmpty(problems, string.Join("\n", problems));
+        }
+
         [TestMethod]
         public void Linien_heben_sich_vom_Hintergrund_ab()
         {

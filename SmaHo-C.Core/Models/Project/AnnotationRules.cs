@@ -53,6 +53,10 @@ namespace SmaHo_C_IDE.Models.Project
                 throw new InvalidDataException("Ein Text hat eine ungültige Position.");
             if (!Enum.IsDefined(text.Size))
                 throw new InvalidDataException("Ein Text hat eine unbekannte Schriftgröße.");
+            if (!Enum.IsDefined(text.Color))
+                throw new InvalidDataException("Ein Text hat eine unbekannte Schriftfarbe.");
+            if (!Enum.IsDefined(text.FrameColor))
+                throw new InvalidDataException("Ein Text hat eine unbekannte Rahmenfarbe.");
             if (ValidateText(text.Text) is string error)
                 throw new InvalidDataException($"Ein Text ist ungültig: {error}");
 

@@ -458,6 +458,243 @@ namespace SmaHo_C_IDE.Tests
             Assert.AreEqual("Rückgängig: Rahmen gelöscht", _editor.UndoText);
         }
 
+        // ---- Vorschau und Aussehen von Texten ----
+
+        private static List<Drawing> Draw(AnnotationControl element)
+        {
+            element.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            element.Arrange(new Rect(element.DesiredSize));
+            element.UpdateLayout();
+            return Flatten(VisualTreeHelper.GetDrawing(element)).ToList();
+
+            static IEnumerable<Drawing> Flatten(Drawing? drawing) => drawing switch
+            {
+                null => [],
+                DrawingGroup group => group.Children.SelectMany(Flatten),
+                _ => [drawing]
+            };
+        }
+
+        private static Color GetColor(ResourceKey key) => ((SolidColorBrush)new FrameworkElement().FindResource(key)).Color;
+
+        private static Color GetTextColor(AnnotationControl element) =>
+            ((SolidColorBrush)Draw(element).OfType<GlyphRunDrawing>().First().ForegroundBrush).Color;
+
+        private static Color? GetOutline(AnnotationControl element) =>
+            Draw(element).OfType<GeometryDrawing>().Select(d => (d.Pen?.Brush as SolidColorBrush)?.Color).LastOrDefault(c => c != null);
+
+        [TestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void Text_zeigt_Eingaben_sofort_und_uebernimmt_sie_erst_mit_OK(bool confirmed)
+        {
+            string before = Text;
+            var text = Texts[0];
+            var bounds = text.Bounds;
+            AnswerDialog(s =>
+            {
+                var settings = (TextSettingsViewModel)s;
+                settings.Color = TextColor.Red;
+                Assert.AreEqual(GetColor(SchemeColors.AnnotationTextRed), GetTextColor(text));
+                settings.HasFrame = true;
+                settings.HasBackground = true;
+                settings.FrameColor = FrameColor.Green;
+                Assert.AreEqual(GetColor(SchemeColors.FrameGreenOutline), GetOutline(text), "Auswahl verdeckt die Farbe nicht");
+                settings.Text = "Ein deutlich längerer Hinweis";
+                Assert.IsGreaterThan(bounds.Width + 50, text.Width);
+
+                Assert.AreEqual(before, Text, "Projekt noch unverändert");
+                Assert.IsFalse(_editor.CanUndo);
+            }, confirmed);
+
+            Click(TextPoint);
+            Click(TextPoint, clickCount: 2);
+
+            if (confirmed)
+            {
+                Assert.AreEqual(
+                    new TextDocument
+                    {
+                        X = 20, Y = 260, Text = "Ein deutlich längerer Hinweis", Color = TextColor.Red,
+                        HasFrame = true, HasBackground = true, FrameColor = FrameColor.Green
+                    },
+                    Document.Texts[0]);
+                Assert.IsGreaterThan(bounds.Width + 50, text.Width);
+                AssertStep(before, "Text geändert");
+            }
+            else
+            {
+                Assert.AreEqual(before, Text);
+                Assert.AreEqual(bounds, text.Bounds);
+                Assert.AreEqual(GetColor(SchemeColors.AnnotationText), GetTextColor(text));
+                Assert.IsFalse(_editor.CanUndo);
+            }
+        }
+
+        [TestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void Rahmen_zeigt_Eingaben_sofort_und_uebernimmt_sie_erst_mit_OK(bool confirmed)
+        {
+            string before = Text;
+            var frame = Frames[0];
+            var title = frame.TitleBounds;
+            AnswerDialog(s =>
+            {
+                var settings = (FrameSettingsViewModel)s;
+                settings.TitleText = "Flur\nunten";
+                settings.TitlePosition = FrameTitlePosition.BottomRight;
+                settings.Color = FrameColor.Red;
+                Assert.AreEqual("Flur\nunten", frame.DisplayedTitle);
+                Assert.AreEqual(frame.Bounds.BottomRight, frame.TitleBounds.BottomRight);
+                Assert.AreEqual(GetColor(SchemeColors.FrameRedOutline), GetOutline(frame));
+
+                settings.TitleText = new string('a', AnnotationRules.MaxTitleLength + 1);
+                Assert.AreEqual("Flur\nunten", frame.DisplayedTitle, "Ungültiges ändert die Vorschau nicht");
+                settings.TitleText = "Flur\nunten";
+                Assert.AreEqual(before, Text, "Projekt noch unverändert");
+            }, confirmed);
+
+            Click(FrameEdge);
+            Click(FrameEdge, clickCount: 2);
+
+            Assert.AreEqual(GetColor(SchemeColors.SelectionOutline), GetOutline(frame), "wieder als ausgewählt gezeigt");
+            if (confirmed)
+            {
+                Assert.AreEqual("Flur\nunten", Document.Frames[0].Title);
+                AssertStep(before, "Rahmen geändert");
+            }
+            else
+            {
+                Assert.AreEqual(before, Text);
+                Assert.AreEqual("Licht", frame.DisplayedTitle);
+                Assert.AreEqual(title, frame.TitleBounds);
+                Assert.IsFalse(_editor.CanUndo);
+            }
+        }
+
+        [TestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void Neuer_Text_erscheint_beim_Tippen_und_gehoert_erst_mit_OK_zur_Seite(bool confirmed)
+        {
+            string before = Text;
+            AnswerDialog(s =>
+            {
+                Assert.HasCount(2, Texts);
+                ((TextSettingsViewModel)s).Text = "Neu";
+                Assert.AreEqual(new Point(800, 400), Texts[1].Position);
+                Assert.IsGreaterThan(10, Texts[1].Width);
+                ((TextSettingsViewModel)s).Text = "";
+                Assert.AreEqual(0, Texts[1].Width);
+                ((TextSettingsViewModel)s).Text = "Neu";
+                Assert.AreEqual(before, Text);
+            }, confirmed);
+
+            Page.PlaceText(new Point(800, 400));
+
+            Assert.HasCount(confirmed ? 2 : 1, Texts);
+            Assert.HasCount(confirmed ? 2 : 1, Document.Texts);
+        }
+
+        [TestMethod]
+        public void Fehler_im_Dialog_beendet_die_Vorschau()
+        {
+            string before = Text;
+            Page.ShowSettingsDialog = (s, _) =>
+            {
+                ((TextSettingsViewModel)s).Text = "Neu";
+                throw new InvalidOperationException();
+            };
+
+            Assert.ThrowsExactly<InvalidOperationException>(() => Page.PlaceText(new Point(800, 400)));
+
+            Assert.HasCount(1, Texts);
+            Assert.AreEqual(before, Text);
+        }
+
+        [TestMethod]
+        [DataRow(true, false)]
+        [DataRow(false, true)]
+        [DataRow(true, true)]
+        public void Text_mit_Rahmen_oder_Hintergrund_sieht_aus_wie_ein_Rahmen_mit_Titel(bool hasFrame, bool hasBackground)
+        {
+            var plain = new TextAnnotation(new TextDocument { Text = "Hinweis" });
+            var text = new TextAnnotation(new TextDocument { Text = "Hinweis", HasFrame = hasFrame, HasBackground = hasBackground, FrameColor = FrameColor.Blue });
+            var body = ((Canvas)Gates[0].Content).Children.OfType<System.Windows.Shapes.Rectangle>().First();
+            Assert.AreEqual(new Size(plain.Width + 12, plain.Height + 4), text.Bounds.Size);
+            Assert.IsEmpty(Draw(plain).OfType<GeometryDrawing>());
+
+            var parts = Draw(text).OfType<GeometryDrawing>().ToList();
+
+            foreach (var geometry in parts.Select(p => (RectangleGeometry)p.Geometry))
+            {
+                Assert.AreEqual(new Rect(text.Bounds.Size), geometry.Rect);
+                Assert.AreEqual(body.RadiusX, geometry.RadiusX);
+                Assert.AreEqual(body.RadiusY, geometry.RadiusY);
+            }
+
+            Assert.AreEqual(hasFrame ? GetColor(SchemeColors.FrameBlueOutline) : null, GetOutline(text));
+            CollectionAssert.AreEqual(
+                hasBackground ? new[] { GetColor(SchemeColors.FrameBlueFill), GetColor(SchemeColors.FrameBlueTitle) } : [],
+                parts.Select(p => p.Brush).OfType<SolidColorBrush>().Select(b => b.Color).ToList());
+
+            text.IsSelected = true;
+            Assert.AreEqual(GetColor(SchemeColors.SelectionOutline), GetOutline(text));
+        }
+
+        [TestMethod]
+        public void Fetter_Text_in_normaler_Groesse_hat_dieselbe_Schrift_wie_ein_Rahmentitel()
+        {
+            var frame = new FrameAnnotation(new FrameDocument { Width = 200, Height = 100, Title = "Hinweis", WrapTitle = true });
+            var bold = new TextAnnotation(new TextDocument { Text = "Hinweis", IsBold = true, HasFrame = true, HasBackground = true });
+            var normal = new TextAnnotation(new TextDocument { Text = "Hinweis" });
+
+            var title = GetGlyphs(frame);
+            var text = GetGlyphs(bold);
+
+            Assert.AreEqual(title.FontRenderingEmSize, text.FontRenderingEmSize);
+            Assert.AreEqual(title.FontRenderingEmSize, GetGlyphs(normal).FontRenderingEmSize);
+            Assert.AreEqual(title.GlyphTypeface.Weight, text.GlyphTypeface.Weight);
+            Assert.AreNotEqual(title.GlyphTypeface.Weight, GetGlyphs(normal).GlyphTypeface.Weight);
+            Assert.AreEqual(frame.TitleBounds.Width, bold.Width, 0.1);
+            Assert.AreEqual(frame.TitleBounds.Height, bold.Height, 0.1);
+
+            static GlyphRun GetGlyphs(AnnotationControl element) => Draw(element).OfType<GlyphRunDrawing>().Single().GlyphRun;
+        }
+
+        [TestMethod]
+        public void Rahmenfarbe_eines_Textes_ist_nur_mit_Rahmen_oder_Hintergrund_waehlbar()
+        {
+            var settings = new TextSettingsViewModel(new TextDocument { Text = "A" });
+            var changed = new List<string?>();
+            settings.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+            Assert.IsFalse(settings.UsesFrameColor);
+            settings.HasBackground = true;
+            Assert.IsTrue(settings.UsesFrameColor);
+            Assert.Contains(nameof(settings.UsesFrameColor), changed);
+            settings.HasBackground = false;
+            settings.HasFrame = true;
+            Assert.IsTrue(settings.UsesFrameColor);
+        }
+
+        [TestMethod]
+        [DataRow(10, 10, 100, 50, 300, 250)]     // Mitte ist frei
+        [DataRow(100, 350, 300, 50, 424, 250)]   // rechts daneben
+        [DataRow(550, 350, 300, 50, 126, 250)]   // links daneben
+        [DataRow(0, 100, 1000, 300, 300, 424)]   // darunter
+        [DataRow(0, 0, 1000, 800, 300, 250)]     // überall verdeckt
+        public void Dialog_weicht_dem_Element_aus(double x, double y, double width, double height, double left, double top)
+        {
+            var offset = new Vector(-2000, 50); // zweiter Bildschirm links
+
+            var position = GateSettingsDialog.FindPosition(
+                new Size(400, 300), Rect.Offset(new Rect(0, 0, 1000, 800), offset), Rect.Offset(new Rect(x, y, width, height), offset));
+
+            Assert.AreEqual(new Point(left, top) + offset, position);
+        }
+
         // ---- Auswählen ----
 
         [TestMethod]
@@ -1269,6 +1506,8 @@ namespace SmaHo_C_IDE.Tests
         {
             CollectionAssert.AreEquivalent(Enum.GetValues<FrameColor>(), FrameSettingsViewModel.Colors.Select(c => c.Color).ToList());
             Assert.HasCount(Enum.GetValues<FrameColor>().Length, FrameSettingsViewModel.Colors.Select(c => SchemeColors.GetFrame(c.Color).Outline).Distinct());
+            CollectionAssert.AreEquivalent(Enum.GetValues<TextColor>(), TextSettingsViewModel.Colors.Select(c => c.Color).ToList());
+            Assert.HasCount(Enum.GetValues<TextColor>().Length, TextSettingsViewModel.Colors.Select(c => SchemeColors.GetText(c.Color)).Distinct());
             CollectionAssert.AreEquivalent(Enum.GetValues<TextSize>(), TextSettingsViewModel.Sizes.Select(s => s.Size).ToList());
             Assert.HasCount(4, Enum.GetValues<TextSize>().Select(TextAnnotation.GetFontSize).Distinct());
         }

@@ -27,16 +27,6 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
   - Opening `.smaho` files by double-click: the setup registers the file type, but the IDE also has to open a file passed on the command line, which `App.OnStartup` ignores so far.
   - Suggested tool: Inno Setup, which supports both kinds of installation in one file (check the current license terms). Open: include .NET in the setup (larger, no requirements) or install the runtime; whether the debugger is an optional part; code signing, since Windows SmartScreen warns about unsigned setups.
   - Needs the application icons first.
-- **TODO – One-time converter for firmware 1.20 (next)**: the user's controllers run SW 1.20 (tag `v1.20` in the firmware repo, `shc/shcfg.h`, `shc/shc.c`). A small console tool in this repo, not part of the IDE, the setup or the user documentation, turns a 64 KiB EEPROM dump into a `.smaho` project plus a report. The converter itself never connects to the controller. The user reads the dump with `Tools/V1-Konverter/EepromLesen.ps1` (done, first real controller read on 2026-12-30); that script must never send anything but `INFO_REQ` and `READ_EE`, because 1.x accepts `WRITE_EE` without protection. It needs no long-term maintenance.
-  - **Old principle**: every input has one function and one group (or MDS); a group has up to 10 outputs and an on and off time. An output may belong to several groups, and the last event wins. So convert per output, not per group.
-  - **Direct counterparts**: switch, inverted switch, buttons (T flip-flop), on/off buttons (RS flip-flop), MDS, delay button (= edge-triggered wipe relay with lock time), blinking (AND + on/off delay as feedback). Toggle and central on/off on the same output: the on/off signals pass gates that let them through only if the flip-flop has to change.
-  - **Not 1:1**: a switch together with other inputs on the same output, toggle groups that overlap only partly, MDS with another start mode than AUTO, times above 54000. These go into the report, never silently into the drawing.
-  - **Traps**: input entries from 128 on overlap with groups 0 to 15 in the EEPROM (`0x0100`). Names have 64 instead of 32 bytes. In "smart mode" the host evaluates the inputs itself, that logic is not in the EEPROM.
-  - **Seen in the user's two real dumps** (one project per controller, dumps never committed): only toggle buttons, MDS, delay buttons and one blink switch (door gong) occur, and no output is driven by two functions, so everything converts directly. The functions listed above as "not 1:1" are not used; the converter may refuse them.
-  - **Names are swapped in the data**: input names lie at `0xC000` and output names at `0x8000`, the other way round than `shcfg.h` says. UTF-8, partly longer than 32 bytes. Leftover groups without any input, dummy outputs and filler names above port 127 belong into the report only.
-  - **Blinking as gong**: a short press must still give the full on time. RS flip-flop `X` with `S = AND(E, NOT V)`, `R = V`; `V` = on/off delay with input `X`, time 1 = on time, time 2 = off time; output = `X`.
-  - **Host (decided)**: the converter creates no virtual inputs or outputs. The smart functions come from host scripts, and the user adapts the created schematic for them later. Background for that: outputs without a function are switched by the host (`OUT`), inputs without a function are evaluated there; in 1.x a button toggles the real output state, in 2.x a T flip-flop does not notice `OUT`.
-  - **MDS synchronized by the host**: an MDS may have a mode button but no signal, because the host keeps it in step with another controller (`MDS_CHG` / `MDS_SET` in 1.x, gone in 2.x). Convert it with an open `In` and mention it in the report.
 - Upload to the controller: step E in §3 (on hold). Larger topics such as a language setting: §5.
 
 ### Ideas, Not Decided
@@ -46,6 +36,7 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
 
 ### Decisions and Rejected Alternatives
 How the finished features work is described in the files listed in `AGENTS.md` §7.
+- **Converter for firmware 1.20** (`Tools/V1-Konverter`): creates no virtual inputs or outputs, the user adds the connection to ioBroker by hand; functions the two real dumps do not use are refused instead of approximated (2026-12-30).
 - **EEPROM image as a file**: raw 64 KiB dump (`.bin`) with logic and names only, no project data (2026-12-28, see §4).
 - **Gate properties**: always the shared `GateSettingsDialog` (double-click in every mode except `Remove`); no separate dialogs or inline editing.
 - **Gate symbols**: I/O gates keep the lettering `IN` / `OUT` / `VIN` / `VOUT`; pictograms were tried and rejected.

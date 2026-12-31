@@ -1,6 +1,7 @@
 <UserControl x:Class="SmaHo_C_IDE.Views.Dialogs.TextSettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:coloring="clr-namespace:SmaHo_C_IDE.Views.Coloring"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:settings="clr-namespace:SmaHo_C_IDE.ViewModels.Settings"
@@ -12,10 +13,43 @@
                  AcceptsReturn="True" Height="120"
                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
         <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-            <TextBlock Text="Schriftgröße:" VerticalAlignment="Center" Margin="0,0,8,0" />
-            <ComboBox Width="110" ItemsSource="{x:Static settings:TextSettingsViewModel.Sizes}"
+            <TextBlock Text="Schriftgröße:" VerticalAlignment="Center" Width="96" />
+            <ComboBox Width="130" ItemsSource="{x:Static settings:TextSettingsViewModel.Sizes}"
                       DisplayMemberPath="Name" SelectedValuePath="Size" SelectedValue="{Binding Size}" />
             <CheckBox Content="Fett" IsChecked="{Binding IsBold}" VerticalAlignment="Center" Margin="16,0,0,0" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+            <TextBlock Text="Schriftfarbe:" VerticalAlignment="Center" Width="96" />
+            <ComboBox x:Name="ColorBox" Width="130" ItemsSource="{x:Static settings:TextSettingsViewModel.Colors}"
+                      SelectedValuePath="Color" SelectedValue="{Binding Color}" TextSearch.TextPath="Name">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate DataType="{x:Type settings:TextColorOption}">
+                        <StackPanel Orientation="Horizontal">
+                            <coloring:TextColorSwatch Width="22" Height="14" Color="{Binding Color}" Margin="0,0,8,0" />
+                            <TextBlock Text="{Binding Name}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+            <CheckBox x:Name="FrameBox" Content="Rahmen" IsChecked="{Binding HasFrame}" Margin="96,0,0,0" />
+            <CheckBox x:Name="BackgroundBox" Content="Hintergrund" IsChecked="{Binding HasBackground}" Margin="16,0,0,0" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+            <TextBlock Text="Rahmenfarbe:" VerticalAlignment="Center" Width="96" />
+            <ComboBox x:Name="FrameColorBox" Width="130" ItemsSource="{x:Static settings:FrameSettingsViewModel.Colors}"
+                      SelectedValuePath="Color" SelectedValue="{Binding FrameColor}" TextSearch.TextPath="Name"
+                      IsEnabled="{Binding UsesFrameColor}" ToolTip="Farbe von Rahmen und Hintergrund">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate DataType="{x:Type settings:FrameColorOption}">
+                        <StackPanel Orientation="Horizontal">
+                            <coloring:FrameColorSwatch Width="22" Height="14" Color="{Binding Color}" BorderThickness="1.5" Margin="0,0,8,0" />
+                            <TextBlock Text="{Binding Name}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
         </StackPanel>
     </StackPanel>
 </UserControl>

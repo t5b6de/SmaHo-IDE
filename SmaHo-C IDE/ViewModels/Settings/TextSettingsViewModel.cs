@@ -5,6 +5,8 @@ namespace SmaHo_C_IDE.ViewModels.Settings
 {
     public sealed record TextSizeOption(TextSize Size, string Name);
 
+    public sealed record TextColorOption(TextColor Color, string Name);
+
     /// <summary>Eigenschaften eines freien Textes, auch für die Eingabe direkt nach dem Setzen.</summary>
     public sealed class TextSettingsViewModel : GateSettingsViewModelBase
     {
@@ -12,6 +14,10 @@ namespace SmaHo_C_IDE.ViewModels.Settings
         private string _text;
         private TextSize _size;
         private bool _isBold;
+        private TextColor _color;
+        private bool _hasFrame;
+        private bool _hasBackground;
+        private FrameColor _frameColor;
 
         public TextSettingsViewModel(TextDocument document)
         {
@@ -19,6 +25,10 @@ namespace SmaHo_C_IDE.ViewModels.Settings
             _text = document.Text.ReplaceLineEndings();
             _size = document.Size;
             _isBold = document.IsBold;
+            _color = document.Color;
+            _hasFrame = document.HasFrame;
+            _hasBackground = document.HasBackground;
+            _frameColor = document.FrameColor;
         }
 
         public static IReadOnlyList<TextSizeOption> Sizes { get; } =
@@ -27,6 +37,16 @@ namespace SmaHo_C_IDE.ViewModels.Settings
             new(TextSize.Normal, "Normal"),
             new(TextSize.Large, "Groß"),
             new(TextSize.Huge, "Sehr groß")
+        ];
+
+        public static IReadOnlyList<TextColorOption> Colors { get; } =
+        [
+            new(TextColor.Default, "Standard"),
+            new(TextColor.Blue, "Blau"),
+            new(TextColor.Green, "Grün"),
+            new(TextColor.Orange, "Orange"),
+            new(TextColor.Red, "Rot"),
+            new(TextColor.Purple, "Lila")
         ];
 
         public override string Title => AnnotationTypeInfo.GetDisplayName(AnnotationType.Text);
@@ -49,13 +69,68 @@ namespace SmaHo_C_IDE.ViewModels.Settings
             set => SetField(ref _isBold, value);
         }
 
+        public TextColor Color
+        {
+            get => _color;
+            set => SetField(ref _color, value);
+        }
+
+        public bool HasFrame
+        {
+            get => _hasFrame;
+            set
+            {
+                if (SetField(ref _hasFrame, value))
+                    OnPropertyChanged(nameof(UsesFrameColor));
+            }
+        }
+
+        public bool HasBackground
+        {
+            get => _hasBackground;
+            set
+            {
+                if (SetField(ref _hasBackground, value))
+                    OnPropertyChanged(nameof(UsesFrameColor));
+            }
+        }
+
+        /// <summary>Farbe von Rahmen und Hintergrund.</summary>
+        public FrameColor FrameColor
+        {
+            get => _frameColor;
+            set => SetField(ref _frameColor, value);
+        }
+
+        public bool UsesFrameColor => HasFrame || HasBackground;
+
         public override string? Validate() => AnnotationRules.ValidateText(AnnotationRules.NormalizeText(Text));
 
-        public override void Apply()
+        /// <summary>
+        /// Beschreibung mit den Eingaben für die Anzeige auf der Zeichenfläche, auch noch ohne Text; null, wenn sie sonst
+        /// ungültig sind.
+        /// </summary>
+        public TextDocument? CreatePreview()
         {
-            _document.Text = AnnotationRules.NormalizeText(Text);
-            _document.Size = Size;
-            _document.IsBold = IsBold;
+            if (AnnotationRules.NormalizeText(Text).Length > 0 && Validate() != null)
+                return null;
+
+            var preview = _document with { };
+            ApplyTo(preview);
+            return preview;
+        }
+
+        public override void Apply() => ApplyTo(_document);
+
+        private void ApplyTo(TextDocument document)
+        {
+            document.Text = AnnotationRules.NormalizeText(Text);
+            document.Size = Size;
+            document.IsBold = IsBold;
+            document.Color = Color;
+            document.HasFrame = HasFrame;
+            document.HasBackground = HasBackground;
+            document.FrameColor = FrameColor;
         }
     }
 }

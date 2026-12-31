@@ -57,6 +57,11 @@
 
     <!-- Texte und Rahmen -->
     <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.AnnotationText}" Color="#E0E0E0" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.AnnotationTextBlue}" Color="#B4DAFF" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.AnnotationTextGreen}" Color="#A2E8A2" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.AnnotationTextOrange}" Color="#FFCB90" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.AnnotationTextRed}" Color="#FFC4C4" />
+    <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.AnnotationTextPurple}" Color="#E6CAFF" />
     <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.FrameGrayOutline}" Color="#8E8E8E" />
     <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.FrameGrayFill}" Color="#268E8E8E" />
     <SolidColorBrush x:Key="{x:Static coloring:SchemeColors.FrameGrayTitle}" Color="#588E8E8E" />

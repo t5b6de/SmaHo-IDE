@@ -3,6 +3,7 @@ using SmaHo_C_IDE.Models.Project;
 using SmaHo_C_IDE.Services;
 using SmaHo_C_IDE.ViewModels.Settings;
 using SmaHo_C_IDE.Views.Controls;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
 
@@ -30,6 +31,9 @@ namespace SmaHo_C_IDE.Application
         private Point? _frameStart;
         private Point _frameEnd;
         private FrameAnnotation? _framePreview;
+
+        /// <summary>Element, das gerade die Eingaben eines Dialogs anzeigt.</summary>
+        private AnnotationControl? _previewedAnnotation;
 
         /// <summary>Stelle, an der ein Text aus der Gatter-Leiste abgelegt wurde.</summary>
         private Point? _droppedTextPos;
@@ -89,9 +93,29 @@ namespace SmaHo_C_IDE.Application
                 return false;
 
             var settings = annotation.CreateSettingsViewModel();
-            if (ShowSettingsDialog(settings, Window.GetWindow(_canvas)))
+            if (ShowDialogWithPreview(annotation, settings))
                 ApplyAnnotationSettings(annotation, settings);
             return true;
+        }
+
+        /// <summary>Zeigt den Dialog an, true = OK. Jede Eingabe erscheint sofort am Element, danach gilt wieder seine Beschreibung.</summary>
+        private bool ShowDialogWithPreview(AnnotationControl annotation, GateSettingsViewModelBase settings)
+        {
+            void Update(object? sender, PropertyChangedEventArgs e) => annotation.ShowPreview(settings);
+
+            _previewedAnnotation = annotation;
+            settings.PropertyChanged += Update;
+            try
+            {
+                annotation.ShowPreview(settings);
+                return ShowSettingsDialog(settings, Window.GetWindow(_canvas));
+            }
+            finally
+            {
+                settings.PropertyChanged -= Update;
+                _previewedAnnotation = null;
+                annotation.EndPreview();
+            }
         }
 
         internal void ApplyAnnotationSettings(AnnotationControl annotation, GateSettingsViewModelBase settings)
@@ -111,14 +135,29 @@ namespace SmaHo_C_IDE.Application
             Point origin = Grid.Snap(pos);
             var document = new TextDocument { X = origin.X, Y = origin.Y };
             var settings = new TextSettingsViewModel(document);
-            if (!ShowSettingsDialog(settings, Window.GetWindow(_canvas)) || settings.Validate() != null)
+            var annotation = new TextAnnotation(document);
+
+            // Die Vorschau gehört noch nicht zur Seite
+            _canvas.Children.Add(annotation);
+            bool isConfirmed;
+            try
+            {
+                isConfirmed = ShowDialogWithPreview(annotation, settings);
+            }
+            finally
+            {
+                _canvas.Children.Remove(annotation);
+            }
+
+            if (!isConfirmed || settings.Validate() != null)
             {
                 StatusChanged?.Invoke("Kein Text eingefügt.", StatusSeverity.Info);
                 return;
             }
 
             settings.Apply();
-            CompletePlacing(new TextAnnotation(document));
+            annotation.Refresh();
+            CompletePlacing(annotation);
         }
 
         /// <summary>
