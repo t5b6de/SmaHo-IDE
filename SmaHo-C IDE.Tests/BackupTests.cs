@@ -278,7 +278,7 @@ namespace SmaHo_C_IDE.Tests
             Assert.IsTrue(editor.IsModified);
             Assert.IsNull(editor.ProjectPath);
             Assert.AreEqual("Hauptsteuerung", editor.ProjectName);
-            Assert.AreEqual("Hauptsteuerung (Sicherung) – SmaHo IDE", editor.WindowTitle);
+            Assert.AreEqual("Hauptsteuerung* (Sicherung) – SmaHo IDE", editor.WindowTitle);
 
             window.Backups!.BackUpNow();
             Rename(window, "weiter");

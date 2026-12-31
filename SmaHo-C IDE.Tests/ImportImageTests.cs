@@ -141,7 +141,7 @@ namespace SmaHo_C_IDE.Tests
             Assert.IsNull(Editor.TargetPath);
             Assert.IsTrue(Editor.IsModified);
             Assert.IsFalse(Editor.CanUndo);
-            Assert.AreEqual("Haus 1.2 – SmaHo IDE", Editor.WindowTitle);
+            Assert.AreEqual("Haus 1.2* – SmaHo IDE", Editor.WindowTitle);
             Assert.AreEqual(5.0, Editor.ProjectSettings.GridStepMillimeters);
             Assert.IsEmpty(RecentProjects);
             StringAssert.Contains(Editor.StatusText, "Haus 1.2.bin");

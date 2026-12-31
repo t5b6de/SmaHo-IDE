@@ -29,7 +29,7 @@
                 <MenuItem x:Name="RecentMenu" Header="Zuletzt geöffnet" IsEnabled="False" />
                 <MenuItem x:Name="ImportImageMenuItem" Header="Importieren (EEPROM-Abbild)..." Click="ImportImage_Click" />
                 <Separator/>
-                <MenuItem Header="Projekt speichern" InputGestureText="Strg+S" Click="SaveProject_Click" />
+                <MenuItem x:Name="SaveMenuItem" Header="Projekt speichern" IsEnabled="{Binding HasUnsavedChanges}" InputGestureText="Strg+S" Click="SaveProject_Click" />
                 <MenuItem Header="Projekt speichern unter..." InputGestureText="Strg+Umschalt+S" Click="SaveProjectAs_Click" />
                 <Separator/>
                 <MenuItem x:Name="PrintMenuItem" Header="Drucken..." InputGestureText="Strg+P" Click="Print_Click" />

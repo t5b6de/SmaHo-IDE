@@ -45,6 +45,7 @@ Code paths are relative to `SmaHo-C IDE/`; `Models/`, `Compiler/` and `Layout/` 
 | Feedback loops in the editor | `Application/GateGraph.cs` | routing-and-nets.md, "Page-Wide Coordinator" | `GateGraphTests` |
 | Project file, loading, saving | `Models/Project/`, `SchematicEditor.ExportProject` / `LoadProject` | project-and-settings.md, "Project Model" | `ProjectFileTests`, `ProjectSerializerTests` (C) |
 | Undo / Redo | `Application/UndoHistory.cs` | project-and-settings.md, "Undo / Redo" | `UndoRedoTests` |
+| Marks for unsaved changes (`*`) | `SchematicEditor.UpdateChangeMarks` | project-and-settings.md, "Marks for Unsaved Changes" | `ChangeMarkTests` |
 | Program and project settings | `Services/AppSettings.cs`, `AppSettingsStore.cs`, `Views/Dialogs/SettingsDialog` | project-and-settings.md, "Application and Project Settings" | `AppSettingsTests` |
 | Recent projects | `Services/RecentProjectsStore.cs` | project-and-settings.md, "Recently Opened Projects" | `RecentProjectsTests` |
 | Backups, crash recovery | `Application/AutoBackup.cs`, `Services/Backup*.cs` | project-and-settings.md, "Automatic Backups" | `BackupTests`, `BackupFilesTests` |

@@ -71,7 +71,7 @@ Read only the section you need. Paths are relative to `SmaHo-C IDE/`, except `Mo
 
 ## Page Names (`Views/Controls/PageTabHeader`)
 - The header of every page tab is a `PageTabHeader`: double-click edits the name, `Enter` applies it, `Esc` cancels. Leaving the field (click elsewhere, other tab, saving) applies a valid name and discards an empty one. Names are trimmed; `Enter` on an empty name shows a warning and keeps the field open.
-- Names are stored in `PageDocument.Title` and may occur several times, so never use them as an identifier. New pages get `ProjectDocument.GetNewPageTitle(page count)` (`Neue Zeichnung n`; projects from older versions keep their stored titles).
+- Names are stored in `PageDocument.Title` and may occur several times, so never use them as an identifier. The `*` for unsaved changes is not part of the name ([project-and-settings.md](project-and-settings.md), "Marks for Unsaved Changes"). New pages get `ProjectDocument.GetNewPageTitle(page count)` (`Neue Zeichnung n`; projects from older versions keep their stored titles).
 - `SchematicEditor` applies the name via `EditorPage.Rename` (one undo step). While `IsRenamingPage` is true, `MainWindow` leaves all keys except the file shortcuts to the text field. `ExportProject` finishes a running rename; `Undo`, `Redo` and `LoadProject` cancel it.
 
 ## Deleting Pages

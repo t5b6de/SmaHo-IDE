@@ -43,6 +43,17 @@ namespace SmaHo_C_IDE.Views.Controls
             set => TitleText.Text = value;
         }
 
+        /// <summary>Sternchen hinter dem Namen: Die Seite weicht vom gespeicherten Stand ab. Beim Umbenennen ausgeblendet.</summary>
+        public bool HasUnsavedChanges
+        {
+            get => ChangeMark.Visibility == Visibility.Visible;
+            set
+            {
+                ChangeMark.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+                ToolTip = value ? "Diese Zeichnung enthält ungespeicherte Änderungen." : null;
+            }
+        }
+
         public PageTabHeader(string title)
         {
             InitializeComponent();
@@ -59,7 +70,7 @@ namespace SmaHo_C_IDE.Views.Controls
             // Ein Rechtsklick ins Eingabefeld würde sonst das Menü öffnen und damit die Eingabe beenden
             ContextMenuService.SetIsEnabled(this, false);
             TitleBox.Text = Title;
-            TitleText.Visibility = Visibility.Collapsed;
+            TitlePanel.Visibility = Visibility.Collapsed;
             TitleBox.Visibility = Visibility.Visible;
             TitleBox.Focus();
             TitleBox.SelectAll();
@@ -97,7 +108,7 @@ namespace SmaHo_C_IDE.Views.Controls
                 (Parent as TabItem)?.Focus();
 
             TitleBox.Visibility = Visibility.Collapsed;
-            TitleText.Visibility = Visibility.Visible;
+            TitlePanel.Visibility = Visibility.Visible;
             EditEnded?.Invoke(title);
         }
 

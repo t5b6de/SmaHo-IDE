@@ -48,6 +48,10 @@ namespace SmaHo_C_IDE.Application
 
         /// <summary>Stand beim letzten Speichern/Öffnen, Vergleichswert für <see cref="IsModified"/>.</summary>
         private string _savedState = string.Empty;
+
+        /// <summary>Derselbe Stand für die Sternchen; null, wenn es keinen gibt (Sicherung, importiertes Abbild).</summary>
+        private (ProjectSnapshot Snapshot, double GridStep)? _savedSnapshot;
+
         private string? _projectPath;
 
         /// <summary>Name einer geöffneten Sicherung oder eines importierten Abbilds, bis ein Ziel gewählt ist.</summary>
@@ -161,6 +165,7 @@ namespace SmaHo_C_IDE.Application
                 _grid.StepMillimeters = value;
                 UpdateVisibleGrid();
                 NotifyGridChanged();
+                UpdateChangeMarks();
                 OnPageStatusChanged($"{GridText} – vorhandene Elemente rasten erst beim Verschieben ein.", StatusSeverity.Info);
             }
         }
@@ -242,9 +247,19 @@ namespace SmaHo_C_IDE.Application
         /// <summary>Vorschlag zum Speichern einer geöffneten Sicherung: die Projektdatei, zu der sie gehört; sonst null.</summary>
         public string? TargetPath { get; private set; }
 
-        public string WindowTitle => $"{ProjectName}{(_isBackup ? " (Sicherung)" : "")} – SmaHo IDE";
+        /// <summary>
+        /// Wie <see cref="IsModified"/>, aber für die Anzeige: ändert nichts, ist bindbar und zählt eine laufende
+        /// Eingabe oder Aktion erst nach ihrem Abschluss.
+        /// </summary>
+        public bool HasUnsavedChanges { get; private set; }
 
-        /// <summary>True, wenn das Projekt vom zuletzt gespeicherten Stand abweicht.</summary>
+        /// <summary>Titel des Hauptfensters; ein Sternchen am Projektnamen zeigt ungespeicherte Änderungen.</summary>
+        public string WindowTitle => $"{ProjectName}{(HasUnsavedChanges ? "*" : "")}{(_isBackup ? " (Sicherung)" : "")} – SmaHo IDE";
+
+        /// <summary>
+        /// True, wenn das Projekt vom zuletzt gespeicherten Stand abweicht. Vergleicht das ganze Projekt und beendet
+        /// laufende Eingaben, daher nur für Rückfragen; für die Anzeige gibt es <see cref="HasUnsavedChanges"/>.
+        /// </summary>
         public bool IsModified => ProjectSerializer.Serialize(ExportProject()) != _savedState;
 
         public void NewProject()
@@ -277,7 +292,7 @@ namespace SmaHo_C_IDE.Application
         public void OpenBackup(string path, string? targetPath)
         {
             LoadProject(ProjectSerializer.Load(path));
-            _savedState = string.Empty;
+            MarkAsUnsaved();
             SetProject(null, Path.GetFileNameWithoutExtension(path), targetPath, isBackup: true);
             OnPageStatusChanged(
                 $"Sicherung von \"{ProjectName}\" vom {File.GetLastWriteTime(path):g} geöffnet. Speichern fragt nach dem Ziel.",
@@ -293,7 +308,7 @@ namespace SmaHo_C_IDE.Application
         {
             document.Settings = AppSettings.NewProject;
             LoadProject(document);
-            _savedState = string.Empty;
+            MarkAsUnsaved();
             SetProject(null, name);
         }
 
@@ -307,15 +322,59 @@ namespace SmaHo_C_IDE.Application
 
             string state = ProjectSerializer.Serialize(ExportProject());
             ProjectSerializer.Save(path, state);
-            _savedState = state;
+            SetSavedState(state);
             SetProject(path);
             OnPageStatusChanged($"Projekt \"{ProjectName}\" gespeichert.", StatusSeverity.Info);
         }
 
         private void MarkAsSaved(string? path)
         {
-            _savedState = ProjectSerializer.Serialize(ExportProject());
+            SetSavedState(ProjectSerializer.Serialize(ExportProject()));
             SetProject(path);
+        }
+
+        /// <param name="state">Gerade exportierter Stand; der Export hat laufende Eingaben beendet, der Verlauf passt daher dazu.</param>
+        private void SetSavedState(string state)
+        {
+            _savedState = state;
+            _savedSnapshot = (_history.Current, GridStepMillimeters);
+            UpdateChangeMarks();
+        }
+
+        /// <summary>Das Projekt gilt als ungespeichert, bis es gespeichert wird; Undo ändert daran nichts.</summary>
+        private void MarkAsUnsaved()
+        {
+            _savedState = string.Empty;
+            _savedSnapshot = null;
+            UpdateChangeMarks();
+        }
+
+        /// <summary>
+        /// Aktualisiert <see cref="HasUnsavedChanges"/> und die Sternchen in Titelleiste und Reitern. Vergleicht nur fertige Stände
+        /// des Verlaufs, kostet daher kaum Zeit und berührt keine laufende Aktion.
+        /// </summary>
+        private void UpdateChangeMarks()
+        {
+            var current = _history.Current;
+            bool isChanged = true;
+            IReadOnlySet<int>? changedPages = null;
+            if (_savedSnapshot is var (saved, gridStep))
+            {
+                isChanged = gridStep != GridStepMillimeters || !current.HasSameFileContent(saved);
+
+                // Ergibt sich dieselbe Datei, ist auch eine gelöschte und gleich wieder angelegte Seite nicht geändert
+                changedPages = isChanged ? current.FindPagesChangedSince(saved) : new HashSet<int>();
+            }
+
+            for (int i = 0; i < _pages.Count; i++)
+                ((PageTabHeader)((TabItem)_tabControl.Items[i]).Header).HasUnsavedChanges = changedPages?.Contains(_pages[i].Id) ?? true;
+
+            if (HasUnsavedChanges != isChanged)
+            {
+                HasUnsavedChanges = isChanged;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasUnsavedChanges)));
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(WindowTitle)));
+            }
         }
 
         private void SetProject(string? path, string? unsavedName = null, string? targetPath = null, bool isBackup = false)
@@ -582,6 +641,7 @@ namespace SmaHo_C_IDE.Application
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CanRedo)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UndoText)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RedoText)));
+            UpdateChangeMarks();
         }
 
         /// <summary>

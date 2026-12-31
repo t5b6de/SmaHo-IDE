@@ -10,7 +10,7 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/` and `Compiler/`, which li
 - **File** (`ProjectSerializer`): indented JSON, enum names as text, routes as `"x,y x,y"`. Files with a higher `formatVersion` are refused. Saving writes `<file>.tmp` first, then replaces the target.
 - **Gate settings**: `LogicGateBaseModel.WriteSettings` / `ReadSettings`, overridden by `DelayGateModel` and `SignalFlagModel`.
 - **Format versions**: 1 = initial; 2 = signal flags (`signal`, gates without `id`). 3 = names of inputs/outputs (`ioNames`); 4 = split points of wires as points on a straight line; 5 = texts and frames (`texts`, `frames`); 6 = position and wrapping of the frame title, titles with several lines (`titlePosition`, `wrapTitle`); 7 = text color, outline and background of a text (`color`, `hasFrame`, `hasBackground`, `frameColor`). Older files are still read and saved as the current version.
-- **Unsaved changes**: `SchematicEditor.IsModified` compares the current export with the last saved text; no dirty flags needed. File dialogs and prompts live in `MainWindow` and are replaceable for tests (`ChooseFileToOpen`, `ChooseFileToSave`, `Ask`, `Confirm`, `ShowError`).
+- **Unsaved changes**: `SchematicEditor.IsModified` compares the current export with the last saved text; no dirty flags needed. It ends running input, so it is only for prompts; the display uses `HasUnsavedChanges` (see "Marks for Unsaved Changes"). File dialogs and prompts live in `MainWindow` and are replaceable for tests (`ChooseFileToOpen`, `ChooseFileToSave`, `Ask`, `Confirm`, `ShowError`).
 - `ProjectSettings` currently holds only the grid step. New projects start with the user's defaults (`AppSettings.NewProject`, passed to `ProjectDocument.CreateEmpty`).
 
 ## Undo / Redo (`Application/UndoHistory.cs`)
@@ -19,6 +19,13 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/` and `Compiler/`, which li
 - **Restoring**: `SchematicEditor.TryRestoreState` builds only the differing pages anew (new `EditorPage` + viewport, same `Id`, tab, zoom and position), rebuilds the ID pools for the whole project and swaps everything in only if nothing failed. It then shows a changed page; if only an I/O name differs, that is the page with the gate on this port. References to `EditorPage`, gates or nets are therefore invalid after an undo.
 - **Running actions**: `Ctrl+Z`, `Ctrl+Y`, `Esc` and right click only cancel a running action; a started drag is reverted via `EditorPage.RevertRequested`. If a drag is interrupted otherwise (save, mode change, lost mouse capture), the reached position stays and becomes a step.
 - The grid step is a working setting and not part of the history.
+
+## Marks for Unsaved Changes (`SchematicEditor.UpdateChangeMarks`)
+- `HasUnsavedChanges` drives the `*` in `WindowTitle` and enables `Projekt speichern` in the menu; `PageTabHeader.HasUnsavedChanges` shows the `*` on a tab. `Ctrl+S` is deliberately not blocked: it also applies a name that is still being typed and can write a file again that was deleted meanwhile.
+- Compares `UndoHistory.Current` and the grid step with the state at the last save, not the live pages: cheap, and it does not end running actions. A change without an undo step would therefore be missing here, although `IsModified` finds it. `WireOrder` is ignored, it is not in the file.
+- Pages are compared by `EditorPage.Id`, so moving a tab marks only the title, as do deleted pages, I/O names and the grid step. If the project equals the saved file, no page is marked.
+- An opened backup and an imported image have no saved state: everything stays marked until saving, also after undo.
+- The `*` is a separate element, never part of `PageTabHeader.Title` or `ProjectName`, which are used for renaming, messages, signal targets, printing and file names.
 
 ## Application and Project Settings (`Services/AppSettings.cs`, `AppSettingsStore.cs`, `Views/Dialogs/SettingsDialog`)
 - **`AppSettings`** (immutable record, per user): `Theme` (light, dark, like Windows, see [editor.md](editor.md), "Light and Dark Design"), `GridDisplay` (visible, dots/lines), `GateColors` (see [editor.md](editor.md), "Colors"), `Backup` (see "Automatic Backups"), `GatePalette` and `Print` (changed by using the palette and the print dialog, not in the settings dialog; `AppSettingsViewModel.ToSettings` keeps them) and `NewProject`, a `ProjectSettings` with the defaults for new projects. **`ProjectSettings`** belongs to the project file. Never mix the two: application settings must not change the project or `IsModified`.

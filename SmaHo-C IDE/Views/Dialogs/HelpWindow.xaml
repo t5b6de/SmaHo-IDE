@@ -188,6 +188,10 @@
                 </TableRowGroup>
             </Table>
 
+            <Paragraph Style="{StaticResource Heading}">Ungespeicherte Änderungen</Paragraph>
+            <Paragraph>Ein Sternchen (*) hinter dem Projektnamen in der Titelleiste zeigt, dass es seit dem letzten Speichern Änderungen gibt. Geänderte und neue Zeichnungen tragen es auch auf ihrem Reiter. Speichern entfernt die Sternchen, ebenso Rückgängig bis zum gespeicherten Stand.</Paragraph>
+            <Paragraph>Nur in der Titelleiste erscheint es bei Änderungen, die keine einzelne Zeichnung betreffen: Rastermaß, Namen der Ein-/Ausgänge, Reihenfolge der Zeichnungen und gelöschte Zeichnungen. Ohne Änderungen ist Datei &gt; Projekt speichern ausgegraut.</Paragraph>
+
             <Paragraph Style="{StaticResource Heading}">EEPROM-Abbild exportieren</Paragraph>
             <Paragraph>Datei &gt; Exportieren (EEPROM-Abbild)... übersetzt den aktuellen Stand des Projekts, auch ungespeichert, und speichert ihn als Binärdatei (.bin) mit dem vollständigen Speicherinhalt der Steuerung. Enthält der Schaltplan Fehler, entsteht keine Datei und die Meldungsliste klappt auf; bei Warnungen folgt eine Nachfrage.</Paragraph>
             <Paragraph>Das Abbild passt nur zu Firmware ab Version 2.2. Es enthält die Logik und die Namen der Ein-/Ausgänge, aber nicht die Zeichnung: Das Projekt bitte zusätzlich speichern.</Paragraph>

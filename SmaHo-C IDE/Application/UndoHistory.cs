@@ -11,6 +11,20 @@ namespace SmaHo_C_IDE.Application
     {
         public bool HasSameContent(ProjectSnapshot other) =>
             Pages.SequenceEqual(other.Pages) && IoNames.SequenceEqual(other.IoNames);
+
+        /// <summary>True, wenn beide Stände dieselbe Projektdatei ergeben; <see cref="PageSnapshot.WireOrder"/> steht dort nicht.</summary>
+        public bool HasSameFileContent(ProjectSnapshot other) =>
+            Pages.Select(p => p.Content).SequenceEqual(other.Pages.Select(p => p.Content)) && IoNames.SequenceEqual(other.IoNames);
+
+        /// <summary>IDs der Seiten, die es in <paramref name="other"/> nicht oder mit anderem Inhalt oder Namen gibt. Die Reihenfolge zählt nicht.</summary>
+        public IReadOnlySet<int> FindPagesChangedSince(ProjectSnapshot other)
+        {
+            var contents = other.Pages.ToDictionary(p => p.PageId, p => p.Content);
+            return Pages
+                .Where(p => !contents.TryGetValue(p.PageId, out string? content) || content != p.Content)
+                .Select(p => p.PageId)
+                .ToHashSet();
+        }
     }
 
     /// <summary>Unveränderlicher Stand für die automatische Sicherung, auch außerhalb des Oberflächen-Threads verwendbar.</summary>

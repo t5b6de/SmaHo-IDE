@@ -13,7 +13,11 @@
     <!-- Der Abstand liegt hier statt im TabItem, damit der Doppelklick auf dem ganzen Reiter wirkt -->
     <Border Background="Transparent" Padding="6,2" MouseLeftButtonDown="OnMouseLeftButtonDown">
         <Grid MinWidth="20">
-            <TextBlock x:Name="TitleText" />
+            <StackPanel x:Name="TitlePanel" Orientation="Horizontal">
+                <TextBlock x:Name="TitleText" />
+                <!-- Eigenes Element, damit das Zeichen nie Teil des Namens wird -->
+                <TextBlock x:Name="ChangeMark" Text="*" Visibility="Collapsed" AutomationProperties.Name="Ungespeicherte Änderungen" />
+            </StackPanel>
             <!-- Ohne Kontextmenü: Es nähme dem Feld den Fokus und würde damit das Umbenennen beenden -->
             <TextBox x:Name="TitleBox" Visibility="Collapsed" MinWidth="80" Padding="0" Margin="0,-1" ContextMenu="{x:Null}"
                      PreviewKeyDown="TitleBox_PreviewKeyDown" LostKeyboardFocus="TitleBox_LostKeyboardFocus" />
