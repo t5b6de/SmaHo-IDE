@@ -14,5 +14,8 @@ namespace SmaHo_C_IDE.ViewModels
         {
 
         }
+
+        public override string ToolTipText =>
+            $"{base.ToolTipText}\n\nIn: Signal (nur im Modus AUTO an Out)\n+ / −: Flanke schaltet Modus AUTO → EIN → AUS\nOff / On: Modus AUS bzw. EIN aktiv";
     }
 }

@@ -96,6 +96,7 @@ namespace SmaHo_C_IDE.Views.Controls
             ViewModel = model;
             this.DataContext = model;
             model.InitializePoints(inCount, outCount);
+            SetBinding(ToolTipProperty, nameof(LogicGateBaseViewModel.ToolTipText));
 
             // Vererbt sich auf alle Texte des Gatters ohne eigene Farbe
             SetResourceReference(ForegroundProperty, SchemeColors.GateLabel);

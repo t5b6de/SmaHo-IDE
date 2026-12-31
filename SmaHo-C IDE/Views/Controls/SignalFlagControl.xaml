@@ -6,8 +6,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:local="clr-namespace:SmaHo_C_IDE.Views.Controls"
              mc:Ignorable="d"
-             Height="54" Width="100"
-             ToolTip="{Binding ToolTipText}">
+             Height="54" Width="100">
     <!-- Gemeinsames Control für Quelle und Ziel; Umriss und Pin legt der Code fest. -->
     <Canvas>
         <Polygon Name="Body" StrokeThickness="2" StrokeLineJoin="Round">

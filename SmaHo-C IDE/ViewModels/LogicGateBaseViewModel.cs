@@ -1,4 +1,5 @@
-﻿using SmaHo_C_IDE.Models;
+﻿using SmaHo_C_IDE.Helper;
+using SmaHo_C_IDE.Models;
 using SmaHo_C_IDE.ViewModels.Settings;
 using System;
 using System.Collections.Generic;
@@ -50,6 +51,10 @@ namespace SmaHo_C_IDE.ViewModels
                 return _InputAnchors.Concat(_OutputAnchors).ToArray();
             }
         }
+
+        /// <summary>Bezeichnung und Funktion, z. B. "Gatter B28" und darunter "T-Flipflop"; Unterklassen ergänzen Einzelheiten.</summary>
+        public virtual string ToolTipText =>
+            $"Gatter {GatePool.Get(Model.GateType).Prefix}{Model.IdText}\n{GateTypeInfo.GetDisplayName(Model.GateType)}";
 
         /// <summary>
         /// True, wenn das Gatter einen Einstellungsdialog besitzt (Doppelklick in jedem Modus außer Löschen).

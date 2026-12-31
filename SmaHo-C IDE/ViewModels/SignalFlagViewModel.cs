@@ -48,7 +48,7 @@ namespace SmaHo_C_IDE.ViewModels
             }
         }
 
-        public string ToolTipText
+        public override string ToolTipText
         {
             get
             {

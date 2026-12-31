@@ -53,6 +53,29 @@ namespace SmaHo_C_IDE.Tests
             Assert.AreEqual(isNegated, bounds.Right > 70);
         }
 
+        /// <summary>Der Tooltip nennt bei jedem Gatter die Funktion und bei allen mit Nummer auch die Bezeichnung.</summary>
+        [TestMethod]
+        [DynamicData(nameof(GateTypes))]
+        public void Jeder_Gattertyp_erklaert_sich_im_Tooltip(GateType type)
+        {
+            var gate = new GateFactory(new IdManager()).CreateGate(type).Item2;
+            string text = (string)gate.ToolTip;
+
+            StringAssert.Contains(text, GateTypeInfo.GetDisplayName(type));
+            if (gate.ViewModel.Model.HasControllerId)
+                StringAssert.Contains(text.Split('\n')[0], $"{GatePool.Get(type).Prefix}0");
+        }
+
+        [TestMethod]
+        [DataRow(GateType.TFlipFlop, "Gatter B0\nT-Flipflop (Stromstoßrelais)")]
+        [DataRow(GateType.And, "Gatter B0\nAND")]
+        [DataRow(GateType.Mds, "Gatter M0\nModus-Schalter (Hand/Auto)\n\nIn: ")]
+        [DataRow(GateType.DelayOn, "Gatter D0\nEinschaltverzögerung\n")]
+        public void Tooltip_beginnt_mit_Bezeichnung_und_Funktion(GateType type, string expected)
+        {
+            StringAssert.StartsWith((string)new GateFactory(new IdManager()).CreateGate(type).Item2.ToolTip, expected);
+        }
+
         [TestMethod]
         public void Alle_Linien_haben_dieselbe_Staerke_Enden_und_Ecken()
         {

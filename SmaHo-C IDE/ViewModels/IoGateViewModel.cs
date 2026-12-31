@@ -27,7 +27,7 @@ namespace SmaHo_C_IDE.ViewModels
         /// <summary>Vollständiger Name des Ports; null, wenn keiner vergeben ist. Das Kürzen übernimmt die Anzeige.</summary>
         public string? PortName => _directory?.Names.GetName(IoModel.GateType, IoModel.Id);
 
-        public string ToolTipText =>
+        public override string ToolTipText =>
             $"{GateTypeInfo.GetDisplayName(IoModel.GateType)} {PortLabel}\n{PortName ?? "ohne Namen"}\n\nDoppelklick: Portnummer und Namen bearbeiten";
 
         public override bool HasSettings => true;

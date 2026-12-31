@@ -23,7 +23,7 @@ namespace SmaHo_C_IDE.ViewModels
             ? $"TH {TimeFormat.ToShortText(DelayModel.Time1)}\nTL {TimeFormat.ToShortText(DelayModel.Time2)}"
             : $"T {TimeFormat.ToShortText(DelayModel.Time1)}";
 
-        public string ToolTipText => $"{GateTypeInfo.GetDisplayName(DelayModel.GateType)}\n{DelayModel.BehaviorDescription}\n\nDoppelklick: Zeiten einstellen";
+        public override string ToolTipText => $"{base.ToolTipText}\n{DelayModel.BehaviorDescription}\n\nDoppelklick: Zeiten einstellen";
 
         public override bool HasSettings => true;
 
