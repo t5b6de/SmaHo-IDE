@@ -15,6 +15,7 @@ namespace SmaHo_C_IDE.Compiler
         List,
         Output,
         VirtualOutput,
+        Led,
     }
 
     /// <summary>Zerlegte <c>gateInputId</c>; <paramref name="Index"/> zählt innerhalb der Art.</summary>
@@ -25,7 +26,10 @@ namespace SmaHo_C_IDE.Compiler
     /// </summary>
     public static class EepromLayout
     {
-        /// <summary>Älteste Firmware, zu der das Abbild passt.</summary>
+        /// <summary>
+        /// Älteste Firmware, zu der das Abbild passt. Benutzer-LEDs kennt erst der neueste Stand von 2.3, ältere übergehen
+        /// sie. Frühe Stände von 2.3 melden dieselbe Nummer, daher lässt sich das nicht abfragen.
+        /// </summary>
         public const string MinFirmwareVersion = "2.2";
 
         public const int Size = 0x10000;
@@ -64,6 +68,7 @@ namespace SmaHo_C_IDE.Compiler
         private const int InputNameBase = 0xC000;
         private const int OutputNameBase = 0xE000;
 
+        private const int LedIdBase = 0xF400;
         private const int VirtualOutputIdBase = 0xF800;
         private const int OutputIdBase = 0xFC00;
 
@@ -86,7 +91,7 @@ namespace SmaHo_C_IDE.Compiler
         internal static int NamesStart => VirtualInputNameBase;
 
         /// <summary>Adresse der Struktur eines Eingangs oder Gatters.</summary>
-        /// <exception cref="ArgumentException">Typ ohne eigene Struktur (Ausgänge, Signal-Flaggen).</exception>
+        /// <exception cref="ArgumentException">Typ ohne eigene Struktur (Ausgänge, LEDs, Signal-Flaggen).</exception>
         public static int GetAddress(GateType type, int id)
         {
             if (type == GateType.DIn)
@@ -124,6 +129,8 @@ namespace SmaHo_C_IDE.Compiler
                 return (ushort)(OutputIdBase + sink.GateId);
             if (type == GateType.VOut)
                 return (ushort)(VirtualOutputIdBase + sink.GateId);
+            if (type == GateType.Led)
+                return (ushort)(LedIdBase + Combine(sink.GateId, sink.Pin));
             if (StandardGateModel.IsStandardType(type))
                 return Combine(sink.GateId, sink.Pin);
             if (DelayGateModel.IsDelayType(type))
@@ -151,6 +158,9 @@ namespace SmaHo_C_IDE.Compiler
 
             int gateId = inputId >> 2;
             int pin = inputId & 3;
+            if (inputId >= LedIdBase)
+                return GetIo(EepromTargetKind.Led, GateType.Led, gateId - (LedIdBase >> 2)) with { Pin = pin };
+
             foreach (var (kind, count) in new[]
             {
                 (EepromTargetKind.Standard, StandardCount),

@@ -13,6 +13,7 @@ namespace SmaHo_C_IDE.Tests
         [DataRow(GateType.DOut, 256)]
         [DataRow(GateType.VIn, 128)]
         [DataRow(GateType.VOut, 128)]
+        [DataRow(GateType.Led, 16)]
         [DataRow(GateType.Xor, 1000)]
         [DataRow(GateType.DelayPulse, 45)]
         [DataRow(GateType.Mds, 30)]

@@ -421,6 +421,30 @@ namespace SmaHo_C_IDE.Core.Tests
             Assert.AreEqual("A", EepromDecoder.Decode(image).Project!.IoNames.Single().Name);
         }
 
+        [TestMethod]
+        public void LEDs_mit_Liste_und_nur_mit_Modus()
+        {
+            var decoded = DecodeClean(CreateImage((0x0000, "CC 10 1D F4"), (0x10A7, "03 00 F4 01 F4 14 F4")));
+
+            Assert.AreEqual("DIn0 DIn1 Led0 Led5 Led7", Gates(decoded.Project!));
+            Assert.AreEqual(
+                "DIn0: Led0.0 Led0.1 Led5.0\nDIn1: Led7.1",
+                string.Join("\n", decoded.Netlist!.Sources.Select(s =>
+                    $"{s.Source.GateType}{s.Source.GateId}: {string.Join(" ", s.Sinks.Select(p => $"{p.GateType}{p.GateId}.{p.Pin}"))}")));
+        }
+
+        /// <summary>Eine LED hat nur die Pins 0 und 1, und hinter LED 15 folgt nichts mehr.</summary>
+        [TestMethod]
+        [DataRow("16 F4", "P5")]
+        [DataRow("17 F4", "P5")]
+        [DataRow("40 F4", "Adresse")]
+        [DataRow("FF F7", "Adresse")]
+        [DataRow("FF F3", "Adresse")]
+        public void Fehler_ungueltiges_Ziel_im_Bereich_der_LEDs(string target, string reason)
+        {
+            StringAssert.Contains(AssertOnlyMessage(CreateImage((0x0000, target)), DecodeMessageCode.InvalidTarget, MessageSeverity.Error).Text, reason);
+        }
+
         // ---- Hilfen ----
 
         /// <summary>Vergleicht den Schaltplan mit dem dekodierten und diesen mit seiner erneuten Übersetzung.</summary>

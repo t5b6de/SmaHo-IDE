@@ -35,8 +35,8 @@ namespace SmaHo_C_IDE.Models
 
             string? GetError(IoNameDocument document)
             {
-                if (!IoPort.IsIoType(document.Type))
-                    return $"Name \"{document.Name}\": {document.Type} ist kein Ein-/Ausgang.";
+                if (!IoPort.HasNames(document.Type))
+                    return $"Name \"{document.Name}\": {document.Type} ist kein Ein-/Ausgang mit Namen.";
 
                 string label = IoPort.GetLabel(document.Type, document.Id);
                 if (document.Id < 0 || document.Id >= IoPort.GetCount(document.Type))
@@ -57,6 +57,8 @@ namespace SmaHo_C_IDE.Models
         /// <exception cref="ArgumentException">Port unbekannt oder Name ungültig.</exception>
         public void SetName(GateType type, int id, string? name)
         {
+            if (!IoPort.HasNames(type))
+                throw new ArgumentException($"{type} ist kein Ein-/Ausgang mit Namen.", nameof(type));
             if (id < 0 || id >= IoPort.GetCount(type))
                 throw new ArgumentOutOfRangeException(nameof(id));
             if (IoPort.ValidateName(name) is string error)

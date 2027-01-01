@@ -6,7 +6,7 @@ Step-by-step lists of all places that belong to a typical extension. Paths are r
 The behaviour, pins and type code come from the firmware (`../SmahoC-Firmware/docs/logikprozessor.md`, `eeprom-speicherlayout.md`), never from the IDE.
 1. `Models/GateType.cs`: enum value. Raise `ProjectDocument.CurrentFormatVersion`, because older versions cannot read it.
 2. Model: `StandardGateModel` or `DelayGateModel` (`FirmwareTypeCode`, `IsStandardType` / `IsDelayType`) or a class of its own. If it stores a state: `LogicGateBaseModel.IsSequentialType`.
-3. `Models/GatePinLayout.cs`: pin names in firmware order. `Models/GatePool.cs`: which ID pool.
+3. `Models/GatePinLayout.cs`: pin names in firmware order. `Models/GatePool.cs`: which ID pool. A port whose number the user chooses belongs into `Models/IoPort.cs` instead (see [gates.md](gates.md), "User LEDs").
 4. Only with a pool or EEPROM structure of its own: `Compiler/EepromLayout.cs`, `EepromCompiler.cs`, `ResourceUsage.cs`, and the resource name in `ViewModels/SchematicCheckViewModel.cs`.
 5. `Helper/GateFactory.cs`: view model **and** control (two `switch` blocks).
 6. Control in `Views/Controls/`: 80x103, pins on multiples of 20 units, anchors in the order of the pin table. Colors: `SchemeColors.Gate*`; texts inside the body need `GateText`, texts below it inherit `GateLabel`.

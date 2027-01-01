@@ -14,6 +14,7 @@ namespace SmaHo_C_IDE.Models
         DOut,
         VIn,
         VOut,
+        Led,
 
         // Standardtypen:
         And,

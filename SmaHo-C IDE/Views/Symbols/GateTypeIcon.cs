@@ -59,7 +59,14 @@ namespace SmaHo_C_IDE.Views.Symbols
             drawingContext.Pop();
         }
 
-        internal static Drawing? GetDrawing(GateType type, Brush line, Brush fill) =>
-            SignalFlagModel.IsSignalType(type) ? SignalFlagControl.GetOutlineDrawing(type, line) : GateSymbols.Get(type, line, fill);
+        internal static Drawing? GetDrawing(GateType type, Brush line, Brush fill)
+        {
+            if (SignalFlagModel.IsSignalType(type))
+                return SignalFlagControl.GetOutlineDrawing(type, line);
+
+            // Mit dem Blinksignal darunter wäre die LED verkleinert nicht mehr zu erkennen
+            var symbol = GateSymbols.Get(type, line, fill);
+            return type == GateType.Led && symbol is DrawingGroup group ? group.Children[0] : symbol;
+        }
     }
 }

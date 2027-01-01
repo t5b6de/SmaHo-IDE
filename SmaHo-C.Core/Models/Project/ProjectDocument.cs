@@ -18,8 +18,9 @@
         /// <see cref="FrameDocument.WrapTitle"/>).
         /// Version 7: Schriftfarbe, Umriss und Fläche eines Textes (<see cref="TextDocument.Color"/>, <see cref="TextDocument.HasFrame"/>,
         /// <see cref="TextDocument.HasBackground"/>, <see cref="TextDocument.FrameColor"/>).
+        /// Version 8: Benutzer-LEDs (<see cref="GateType.Led"/>).
         /// </summary>
-        public const int CurrentFormatVersion = 7;
+        public const int CurrentFormatVersion = 8;
 
         public int FormatVersion { get; set; } = CurrentFormatVersion;
         public ProjectSettings Settings { get; set; } = new();

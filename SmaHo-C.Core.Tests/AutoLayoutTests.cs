@@ -51,6 +51,21 @@ namespace SmaHo_C_IDE.Core.Tests
         }
 
         [TestMethod]
+        public void LEDs_stehen_in_der_Spalte_der_Ausgaenge()
+        {
+            var not = _page.Add(GateType.Not, 0);
+            var led = _page.Add(GateType.Led, 5);
+            _page.Wire(_page.Add(GateType.DIn, 0).Out(), not.In(), led.In(1));
+            _page.Wire(not.Out(), _page.Add(GateType.DOut, 0).In());
+            _page.Wire(_page.Add(GateType.DIn, 1).Out(), led.In(0));
+
+            var page = Arrange().Pages.Single();
+
+            Assert.AreEqual(Find(page, GateType.DOut, 0).X, Find(page, GateType.Led, 5).X);
+            AssertFlow(page);
+        }
+
+        [TestMethod]
         public void Leeres_Projekt_behaelt_Namen()
         {
             _project.Document.IoNames.Add(new IoNameDocument { Type = GateType.DIn, Id = 4, Name = "Reserve" });

@@ -262,6 +262,8 @@ namespace SmaHo_C_IDE.Compiler
                     return (new NetlistPin(GateType.VOut, index, 0), null);
                 case EepromTargetKind.Mds:
                     return GetSink(GateType.Mds);
+                case EepromTargetKind.Led:
+                    return GetSink(GateType.Led);
                 case EepromTargetKind.Standard:
                 case EepromTargetKind.Delay:
                     return _typedGates.TryGetValue((kind, index), out var gate)
@@ -319,7 +321,7 @@ namespace SmaHo_C_IDE.Compiler
         private List<IoNameDocument> ReadNames()
         {
             var names = new IoNameTable();
-            foreach (var type in Enum.GetValues<GateType>().Where(IoPort.IsIoType))
+            foreach (var type in Enum.GetValues<GateType>().Where(IoPort.HasNames))
             {
                 for (int id = 0; id < IoPort.GetCount(type); id++)
                 {

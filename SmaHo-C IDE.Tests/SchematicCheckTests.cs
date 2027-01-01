@@ -364,7 +364,7 @@ namespace SmaHo_C_IDE.Tests
             _editor.CheckSchematic();
 
             CollectionAssert.AreEqual(
-                new[] { "0 / 1000", "1 / 45", "0 / 30", "0 / 45", "0 / 256", "0 / 256", "1 / 128", "0 / 128" },
+                new[] { "0 / 1000", "1 / 45", "0 / 30", "0 / 45", "0 / 256", "0 / 256", "1 / 128", "0 / 128", "0 / 16" },
                 Check.Usage.Select(u => u.UsageText).ToArray());
 
             string UsageText(ControllerResource resource) => Check.Usage.Single(u => u.Usage.Resource == resource).UsageText;

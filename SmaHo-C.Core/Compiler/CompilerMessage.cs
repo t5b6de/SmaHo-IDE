@@ -33,6 +33,7 @@ namespace SmaHo_C_IDE.Compiler
         UndrivenNet,
         UndrivenSignalSource,
         UnconnectedIo,
+        LedWithoutEnable,
         TooManyEvents,
     }
 

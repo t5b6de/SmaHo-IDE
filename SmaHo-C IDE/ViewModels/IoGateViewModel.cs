@@ -5,7 +5,7 @@ using SmaHo_C_IDE.ViewModels.Settings;
 namespace SmaHo_C_IDE.ViewModels
 {
     /// <summary>
-    /// Gemeinsame Basis der physischen und virtuellen Ein-/Ausgänge.
+    /// Gemeinsame Basis der physischen und virtuellen Ein-/Ausgänge und der Benutzer-LEDs.
     /// Den Portnamen liefert <see cref="Update"/> nach jeder Änderung am Projekt.
     /// </summary>
     public abstract class IoGateViewModel : LogicGateBaseViewModel
@@ -33,7 +33,10 @@ namespace SmaHo_C_IDE.ViewModels
         public override bool HasSettings => true;
 
         public override GateSettingsViewModelBase? CreateSettingsViewModel() =>
-            _directory == null ? null : new IoGateSettingsViewModel(this, _directory);
+            _directory == null ? null : CreateSettingsViewModel(_directory);
+
+        protected virtual GateSettingsViewModelBase CreateSettingsViewModel(IoPortDirectory directory) =>
+            new IoGateSettingsViewModel(this, directory);
 
         /// <summary>Übernimmt den aktuellen Stand aller Ports und aktualisiert die Anzeige.</summary>
         public void Update(IoPortDirectory directory)

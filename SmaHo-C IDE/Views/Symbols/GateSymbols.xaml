@@ -128,4 +128,17 @@
 
     <GeometryDrawing x:Key="{x:Static models:GateType.VOut}" Pen="{StaticResource LinePen}"
                      Geometry="M20,30 L24,38 L28,30 M30.5,35 A4.5,4.5 0 1 1 39.5,35 A4.5,4.5 0 1 1 30.5,35 Z M43,30 V36 A3.5,3.4 0 0 0 50,36 V30 M52.5,30.75 H59.5 M56,30.75 V40" />
+
+    <!--
+        ===== Benutzer-LED: Schaltzeichen nach DIN EN 60617, darunter das Blinksignal auf Höhe des Modus-Pins =====
+        Das Schaltzeichen muss das erste Element bleiben, Listen zeigen nur dieses (GateTypeIcon).
+    -->
+    <DrawingGroup x:Key="{x:Static models:GateType.Led}">
+        <DrawingGroup>
+            <GeometryDrawing Pen="{StaticResource LinePen}"
+                             Geometry="M28,33 H65 M37,24 V42 L53,33 Z M53,24 V42 M43,22 L49.5,13 M50,22 L56.5,13" />
+            <GeometryDrawing Brush="{StaticResource LineBrush}" Geometry="M51.8,9.8 L51,15.6 L46.8,12.6 Z M58.8,9.8 L58,15.6 L53.8,12.6 Z" />
+        </DrawingGroup>
+        <GeometryDrawing Pen="{StaticResource LinePen}" Geometry="M26,63 H31 V53 H37 V63 H43 V53 H49 V63 H55 V53 H61 V63 H65" />
+    </DrawingGroup>
 </ResourceDictionary>

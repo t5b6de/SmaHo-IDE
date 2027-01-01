@@ -162,6 +162,10 @@ namespace SmaHo_C_IDE.Compiler
                         string problem = gate.Nets[0] == null ? "ist nicht verbunden" : "wird von keinem Gatter genutzt";
                         _messages.Warning(MessageCode.UnconnectedIo, $"{gate.Label} {problem}.", gate.Location);
                     }
+                    else if (gate.Type == GateType.Led && gate.Nets[0] == null)
+                    {
+                        _messages.Warning(MessageCode.LedWithoutEnable, $"{gate.Label}: Enable ist nicht angeschlossen, die LED bleibt immer aus.", gate.Location);
+                    }
 
                     continue;
                 }

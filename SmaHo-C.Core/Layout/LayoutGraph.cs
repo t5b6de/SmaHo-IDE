@@ -15,7 +15,7 @@ namespace SmaHo_C_IDE.Layout
 
         public bool IsGate => Gate != null;
         public bool IsInput => Gate?.Type is GateType.DIn or GateType.VIn;
-        public bool IsOutput => Gate?.Type is GateType.DOut or GateType.VOut;
+        public bool IsOutput => Gate?.Type is GateType.DOut or GateType.VOut or GateType.Led;
 
         public int Column { get; set; }
 

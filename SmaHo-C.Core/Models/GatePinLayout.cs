@@ -22,6 +22,7 @@ namespace SmaHo_C_IDE.Models
             [GateType.DOut] = SingleInput,
             [GateType.VIn] = SingleOutput,
             [GateType.VOut] = SingleInput,
+            [GateType.Led] = new(["Enable", "Modus"], []),
 
             [GateType.And] = FourInputs,
             [GateType.Nand] = FourInputs,

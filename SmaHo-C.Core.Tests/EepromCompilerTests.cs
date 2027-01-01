@@ -67,6 +67,41 @@ namespace SmaHo_C_IDE.Core.Tests
                 (0x10A1, "FF FC FF FF FE FC"));
         }
 
+        // ---- Benutzer-LEDs: eeprom-speicherlayout.md §4.6 und §5 ----
+
+        /// <summary>USR2 auf Slave 1 aus dem Beispiel der Doku, dazu die erste und die letzte LED.</summary>
+        [TestMethod]
+        public void LEDs_haben_nur_eine_Ziel_ID()
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                var led = _page.Add(GateType.Led, new[] { 5, 0, 15 }[i]);
+                _page.Wire(_page.Add(GateType.DIn, 2 * i).Out(), led.In(0));
+                _page.Wire(_page.Add(GateType.DIn, (2 * i) + 1).Out(), led.In(1));
+            }
+
+            AssertImage(CompileImage(), (0x0000, "14 F4 15 F4 00 F4 01 F4 3C F4 3D F4"));
+        }
+
+        [TestMethod]
+        public void Ein_Signal_an_mehreren_LED_Pins_belegt_eine_Liste()
+        {
+            var led = _page.Add(GateType.Led, 0);
+            _page.Wire(_page.Add(GateType.DIn, 0).Out(), led.In(0), led.In(1), _page.Add(GateType.Led, 15).In(0));
+
+            AssertImage(CompileImage(), (0x0000, "CC 10"), (0x10A7, "03 00 F4 01 F4 3C F4"));
+        }
+
+        [TestMethod]
+        public void LED_ueber_Signal_Flaggen_von_einer_anderen_Zeichnung()
+        {
+            _page.Wire(_page.Add(GateType.DIn, 0).Out(), _page.AddSource("Alarm").In());
+            var other = _project.AddPage();
+            other.Wire(other.AddTarget("Alarm").Out(), other.Add(GateType.Led, 5).In(0));
+
+            AssertImage(CompileImage(), (0x0000, "14 F4"));
+        }
+
         [TestMethod]
         [DataRow(GateType.And, 0)]
         [DataRow(GateType.Or, 1)]
@@ -264,10 +299,10 @@ namespace SmaHo_C_IDE.Core.Tests
             _project.AddPage().Add(GateType.Mds, 7);
             _page.AddTarget("Licht"); // Flaggen belegen nichts, das Ziel ohne Quelle macht die Listen unbekannt
 
-            AssertUsage("2/1000 1/45 1/30 ?/45 4/256 3/256 0/128 1/128");
+            AssertUsage("2/1000 1/45 1/30 ?/45 4/256 3/256 0/128 1/128 0/16");
 
             _page.Page.Gates.RemoveAt(_page.Page.Gates.Count - 1);
-            AssertUsage("2/1000 1/45 1/30 1/45 4/256 3/256 0/128 1/128");
+            AssertUsage("2/1000 1/45 1/30 1/45 4/256 3/256 0/128 1/128 0/16");
         }
 
         [TestMethod]
@@ -276,7 +311,7 @@ namespace SmaHo_C_IDE.Core.Tests
             for (int i = 0; i < 46; i++)
                 Branch(i);
 
-            AssertUsage("0/1000 0/45 0/30 46/45 46/256 92/256 0/128 0/128");
+            AssertUsage("0/1000 0/45 0/30 46/45 46/256 92/256 0/128 0/128 0/16");
             Assert.IsTrue(EepromCompiler.Compile(_project.Document).Usage.Single(u => u.IsExceeded).Resource == ControllerResource.Lists);
         }
 
@@ -287,7 +322,7 @@ namespace SmaHo_C_IDE.Core.Tests
             FanOut(_page.Add(GateType.DIn, 0), 17);
             AddName(GateType.DIn, 999, "Name");
 
-            AssertUsage("0/1000 0/45 0/30 2/45 1/256 17/256 0/128 0/128");
+            AssertUsage("0/1000 0/45 0/30 2/45 1/256 17/256 0/128 0/128 0/16");
         }
 
         [TestMethod]
@@ -297,7 +332,7 @@ namespace SmaHo_C_IDE.Core.Tests
             _page.Add((GateType)999, 0);
             _page.Add(GateType.And, 0);
 
-            AssertUsage("1/1000 0/45 0/30 ?/45 0/256 0/256 0/128 0/128");
+            AssertUsage("1/1000 0/45 0/30 ?/45 0/256 0/256 0/128 0/128 0/16");
         }
 
         private void AssertUsage(string expected)

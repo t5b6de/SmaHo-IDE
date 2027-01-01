@@ -1,0 +1,32 @@
+<UserControl x:Class="SmaHo_C_IDE.Views.Dialogs.LedGateSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:coloring="clr-namespace:SmaHo_C_IDE.Views.Coloring"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:settings="clr-namespace:SmaHo_C_IDE.ViewModels.Settings"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=settings:LedGateSettingsViewModel}">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    </UserControl.Resources>
+
+    <StackPanel Width="340">
+        <TextBlock Text="Platine und LED:" Margin="0,0,0,4" />
+        <StackPanel Orientation="Horizontal">
+            <ComboBox x:Name="BoardBox" Width="110" ItemsSource="{Binding Boards}" SelectedIndex="{Binding BoardIndex}" AutomationProperties.Name="Platine" />
+            <ComboBox x:Name="LedBox" Width="80" Margin="8,0,0,0" ItemsSource="{Binding Leds}" SelectedIndex="{Binding LedIndex}" AutomationProperties.Name="LED" />
+            <TextBlock Text="{Binding NumberText}" FontWeight="Bold" VerticalAlignment="Center" Margin="12,0,0,0" />
+        </StackPanel>
+
+        <StackPanel Margin="0,8,0,0" Visibility="{Binding IsOccupied, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Text="{Binding OccupiedText}" Foreground="{DynamicResource {x:Static coloring:SchemeColors.PortOccupiedText}}" TextWrapping="Wrap" />
+            <CheckBox IsChecked="{Binding SwapPorts}" Margin="0,4,0,0">
+                <TextBlock Text="{Binding SwapText}" TextWrapping="Wrap" />
+            </CheckBox>
+        </StackPanel>
+
+        <TextBlock Text="USR1 bis USR4 stehen so auf der Platine. LEDs brauchen den neuesten Stand der Firmware 2.3, mit älteren bleiben sie dunkel."
+                   Foreground="{DynamicResource {x:Static coloring:SchemeColors.SecondaryText}}" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0" />
+    </StackPanel>
+</UserControl>

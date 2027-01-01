@@ -1,0 +1,37 @@
+<local:LogicGateBaseControl x:Class="SmaHo_C_IDE.Views.Controls.LedGateControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:coloring="clr-namespace:SmaHo_C_IDE.Views.Coloring"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:local="clr-namespace:SmaHo_C_IDE.Views.Controls"
+             xmlns:symbols="clr-namespace:SmaHo_C_IDE.Views.Symbols"
+             mc:Ignorable="d"
+             Height="108" Width="80">
+    <Canvas>
+        <!-- Rechteck-Gatterkörper -->
+        <Rectangle Width="60" Height="90"
+                   Fill="{DynamicResource {x:Static coloring:SchemeColors.GateBodyStandard}}"
+                   Stroke="{DynamicResource {x:Static coloring:SchemeColors.GateOutline}}" StrokeThickness="2"
+                   RadiusX="4" RadiusY="4"
+                   Canvas.Left="10" Canvas.Top="5" />
+
+        <!-- Eingänge: Pin 0 = Enable, Pin 1 = Modus -->
+        <Line Name="In1" X1="0" Y1="20" X2="10" Y2="20" Stroke="{DynamicResource {x:Static coloring:SchemeColors.GateOutline}}" StrokeThickness="2"/>
+        <Line Name="In2" X1="0" Y1="60" X2="10" Y2="60" Stroke="{DynamicResource {x:Static coloring:SchemeColors.GateOutline}}" StrokeThickness="2"/>
+
+        <TextBlock Foreground="{DynamicResource {x:Static coloring:SchemeColors.GateText}}" Text="EN" FontSize="9" Canvas.Left="13" Canvas.Top="13" />
+        <TextBlock Foreground="{DynamicResource {x:Static coloring:SchemeColors.GateText}}" Text="M" FontSize="9" Canvas.Left="13" Canvas.Top="53" />
+        <symbols:GateSymbol Type="Led" />
+
+        <TextBlock Foreground="{DynamicResource {x:Static coloring:SchemeColors.GateText}}" Text="{Binding PlaceText}"
+                   FontSize="10"
+                   Canvas.Left="11.5" Canvas.Top="65.5"
+                   TextAlignment="Center" Width="57" />
+
+        <TextBlock Text="{Binding PortLabel}"
+                   FontSize="10"
+                   Canvas.Left="10" Canvas.Top="93"
+                   TextAlignment="Left" Width="60" />
+    </Canvas>
+</local:LogicGateBaseControl>

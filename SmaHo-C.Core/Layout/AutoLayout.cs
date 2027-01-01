@@ -116,6 +116,7 @@ namespace SmaHo_C_IDE.Layout
             GateType.VIn => 1,
             GateType.DOut => 3,
             GateType.VOut => 4,
+            GateType.Led => 5,
             _ => 2
         };
 

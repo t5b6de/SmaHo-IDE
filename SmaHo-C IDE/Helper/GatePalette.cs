@@ -34,7 +34,7 @@ namespace SmaHo_C_IDE.Helper
         public static IReadOnlyList<GatePaletteGroup> Groups { get; } =
         [
             new(GatePaletteGroups.InputsOutputs, "Ein-/Ausgänge",
-                [GateType.DIn, GateType.DOut, GateType.VIn, GateType.VOut]),
+                [GateType.DIn, GateType.DOut, GateType.VIn, GateType.VOut, GateType.Led]),
             new(GatePaletteGroups.BasicFunctions, "Grundfunktionen",
                 [GateType.And, GateType.Or, GateType.Nand, GateType.Nor, GateType.Xor, GateType.Not]),
             new(GatePaletteGroups.FlipFlops, "Flipflops und Modus-Schalter",

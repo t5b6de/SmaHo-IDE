@@ -17,6 +17,7 @@ namespace SmaHo_C_IDE.Compiler
         Outputs,
         VirtualInputs,
         VirtualOutputs,
+        Leds,
     }
 
     /// <param name="Used">Benötigte Anzahl, auch über <paramref name="Available"/> hinaus; null, wenn sie wegen Fehlern im Schaltplan nicht feststeht.</param>
@@ -44,6 +45,7 @@ namespace SmaHo_C_IDE.Compiler
                 Get(ControllerResource.Outputs, GateType.DOut),
                 Get(ControllerResource.VirtualInputs, GateType.VIn),
                 Get(ControllerResource.VirtualOutputs, GateType.VOut),
+                Get(ControllerResource.Leds, GateType.Led),
             ];
 
             // Der Typ steht stellvertretend für alle Gatter seines Pools

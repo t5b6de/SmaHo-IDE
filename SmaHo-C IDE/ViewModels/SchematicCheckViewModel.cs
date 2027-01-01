@@ -46,6 +46,7 @@ namespace SmaHo_C_IDE.ViewModels
             ControllerResource.Outputs => GateTypeInfo.GetPoolName(GateType.DOut),
             ControllerResource.VirtualInputs => GateTypeInfo.GetPoolName(GateType.VIn),
             ControllerResource.VirtualOutputs => GateTypeInfo.GetPoolName(GateType.VOut),
+            ControllerResource.Leds => GateTypeInfo.GetPoolName(GateType.Led),
             _ => Usage.Resource.ToString()
         };
 

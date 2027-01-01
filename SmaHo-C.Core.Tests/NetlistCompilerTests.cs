@@ -135,6 +135,7 @@ namespace SmaHo_C_IDE.Core.Tests
         [DataRow(GateType.DOut, 256)]
         [DataRow(GateType.VIn, 128)]
         [DataRow(GateType.VOut, 128)]
+        [DataRow(GateType.Led, 16)]
         [DataRow(GateType.SignalSource, 0)]
         public void Fehler_ungueltige_ID(GateType type, int? id)
         {
@@ -150,6 +151,7 @@ namespace SmaHo_C_IDE.Core.Tests
         [DataRow(GateType.Mds, 29)]
         [DataRow(GateType.DIn, 255)]
         [DataRow(GateType.VOut, 127)]
+        [DataRow(GateType.Led, 15)]
         public void Hoechste_ID_ist_zulaessig(GateType type, int id)
         {
             _page.Add(type, id);
@@ -506,11 +508,38 @@ namespace SmaHo_C_IDE.Core.Tests
         [DataRow(GateType.DOut)]
         [DataRow(GateType.VIn)]
         [DataRow(GateType.VOut)]
+        [DataRow(GateType.Led)]
         public void Warnung_Ein_Ausgang_ohne_Verbindung(GateType type)
         {
             var io = _page.Add(type, 0);
 
             AssertOnly(MessageCode.UnconnectedIo, At(0, io));
+        }
+
+        [TestMethod]
+        public void Warnung_LED_nur_mit_Modus()
+        {
+            var led = _page.Add(GateType.Led, 5);
+            _page.Wire(_page.Add(GateType.DIn, 0).Out(), led.In(1));
+
+            StringAssert.StartsWith(AssertOnly(MessageCode.LedWithoutEnable, At(0, led)).Text, "P5: Enable");
+        }
+
+        [TestMethod]
+        public void LED_braucht_keinen_Modus()
+        {
+            _page.Wire(_page.Add(GateType.DIn, 0).Out(), _page.Add(GateType.Led, 5).In(0));
+
+            AssertNetlist("DIn0.0 -> Led5.0");
+        }
+
+        [TestMethod]
+        public void Fehler_LED_zweimal_auf_verschiedenen_Zeichnungen()
+        {
+            var first = _page.Add(GateType.Led, 5);
+            var second = _project.AddPage().Add(GateType.Led, 5);
+
+            AssertError(MessageCode.DuplicateId, At(0, first), At(1, second));
         }
 
         #endregion

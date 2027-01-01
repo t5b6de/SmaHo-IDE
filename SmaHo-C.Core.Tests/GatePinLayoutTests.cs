@@ -12,6 +12,7 @@ namespace SmaHo_C_IDE.Core.Tests
         [DataRow(GateType.DOut, "In", "")]
         [DataRow(GateType.VIn, "", "Out")]
         [DataRow(GateType.VOut, "In", "")]
+        [DataRow(GateType.Led, "Enable,Modus", "")]
         [DataRow(GateType.And, "E1,E2,E3,E4", "Q")]
         [DataRow(GateType.Nand, "E1,E2,E3,E4", "Q")]
         [DataRow(GateType.Or, "E1,E2,E3,E4", "Q")]

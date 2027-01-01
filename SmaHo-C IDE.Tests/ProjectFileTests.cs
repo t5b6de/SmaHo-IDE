@@ -223,6 +223,7 @@ namespace SmaHo_C_IDE.Tests
             yield return Case("Name für ein Gatter", AddName(GateType.And, 0, "X"));
             yield return Case("Name für Eingang 256", AddName(GateType.DIn, 256, "X"));
             yield return Case("Name für virtuellen Eingang 128", AddName(GateType.VIn, 128, "X"));
+            yield return Case("Name für eine LED", AddName(GateType.Led, 1, "X"));
             yield return Case("Name für Port -1", AddName(GateType.DOut, -1, "X"));
             yield return Case("Port mit zwei Namen", AddName(GateType.DIn, 7, "X"));
             yield return Case("Name mit 33 Byte", AddName(GateType.DOut, 5, new string('a', 31) + "ä"));
@@ -260,6 +261,7 @@ namespace SmaHo_C_IDE.Tests
         [DataRow(GateType.Mds, 29)]
         [DataRow(GateType.VIn, 127)]
         [DataRow(GateType.VOut, 127)]
+        [DataRow(GateType.Led, 15)]
         public void Hoechste_ID_bleibt_beim_Speichern_und_Laden_erhalten(GateType type, int id)
         {
             var project = ProjectDocument.CreateEmpty();

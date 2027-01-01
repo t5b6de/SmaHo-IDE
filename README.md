@@ -43,7 +43,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
   - PDF-Dateien enthalten Vektorgrafik und durchsuchbaren Text. Dafür muss der Windows-Drucker `Microsoft Print to PDF` vorhanden sein, der zu Windows 10 und 11 gehört.
 - **Schaltplanprüfung** (`Werkzeuge` > `Schaltplan prüfen` oder `F7`, ohne Controller)
   - Ein- und ausklappbare Liste mit Fehlern und Warnungen. Doppelklick oder Enter springt zum Gatter, bei mehreren Fundstellen reihum; jede lässt sich auch einzeln anklicken.
-  - Auslastung des Controllers: belegte und verfügbare Gatter, Listen sowie Ein- und Ausgänge. Mit Firmware 2.2 stehen 1000 Standardgatter, 45 Zeitfunktionen, 30 Modus-Schalter, 45 Listen sowie je 256 physische und 128 virtuelle Ein- und Ausgänge bereit.
+  - Auslastung des Controllers: belegte und verfügbare Gatter, Listen sowie Ein- und Ausgänge. Mit Firmware 2.2 stehen 1000 Standardgatter, 45 Zeitfunktionen, 30 Modus-Schalter, 45 Listen sowie je 256 physische und 128 virtuelle Ein- und Ausgänge bereit, dazu mit dem neuesten Stand von 2.3 die 16 Benutzer-LEDs.
   - Nach einer Änderung am Schaltplan bleibt die Liste stehen und wird als veraltet gekennzeichnet.
 - **EEPROM-Abbild exportieren** (`Datei` > `Exportieren (EEPROM-Abbild)...`, ohne Controller)
   - Speichert das vollständige Abbild (65536 Byte, `.bin`) des aktuellen, auch ungespeicherten Stands, um es von Hand zu übertragen. Bei Fehlern im Schaltplan entsteht keine Datei, bei Warnungen fragt die IDE nach.
@@ -51,7 +51,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 - **EEPROM-Abbild importieren** (`Datei` > `Importieren (EEPROM-Abbild)...`, ohne Controller)
   - Öffnet ein Abbild (`.bin`) als neues, noch nicht gespeichertes Projekt. Speichern fragt nach einem Projektnamen, die Abbild-Datei bleibt unverändert.
   - Die Zeichnungen werden automatisch angeordnet: Signalfluss von links nach rechts, Zusammenhängendes auf einer Zeichnung, kleine Schaltungen gemeinsam auf einem Blatt A3 quer, Rückkopplungen laufen unter den Gattern zurück.
-  - Nicht im Abbild enthalten sind die ursprüngliche Anordnung, Texte, Rahmen, Signal-Flaggen sowie unbenutzte Ein-/Ausgänge und Modus-Schalter. Fehlerhafte Abbilder werden mit einer Erklärung abgelehnt.
+  - Nicht im Abbild enthalten sind die ursprüngliche Anordnung, Texte, Rahmen, Signal-Flaggen sowie unbenutzte Ein-/Ausgänge, LEDs und Modus-Schalter. Fehlerhafte Abbilder werden mit einer Erklärung abgelehnt.
 - **Controller auslesen** (`Werkzeuge` > `Schaltplan von Controller lesen`)
   - Liest über das Netzwerkmodul das vollständige EEPROM (512 Seiten mit Prüfsumme). Adresse und Port (Vorgabe 8234) stehen in den Programmeinstellungen. Gesendet werden nur Lesebefehle; verbunden wird nur auf diesen Menüpunkt hin.
   - Während des Lesens bleibt der Schaltplan bedienbar. Eine Leiste am unteren Rand zeigt den Fortschritt und bietet danach an, das Abbild als Sicherung (`.bin`) zu speichern oder wie beim Import als neues Projekt zu öffnen.
@@ -68,6 +68,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
     | Gruppe | Gatter | ID-Anzeige |
     |---|---|---|
     | Ein-/Ausgänge | `DIn`, `DOut`, `VIn`, `VOut` | `I`, `Q`, `VI`, `VQ` (wie bei LOGO!) |
+    | Benutzer-LEDs | USR1–USR4 auf Master und Slaves, mit Enable und Modus (Dauerlicht oder Blinken) | `P` |
     | Grundgatter | `AND`, `OR`, `NAND`, `NOR` (je 4 Eingänge), `XOR` (2), `NOT` (1) | `B` |
     | Flipflops | RS-Flipflop (Selbsthaltung), T-Flipflop (Stromstoßrelais) | `B` |
     | Zeitfunktionen | Einschalt-, Ausschalt-, Ein-/Ausschalt- und speichernde Einschaltverzögerung, Wischrelais, flankengetriggertes Wischrelais, Treppenlicht | `D` |
@@ -78,6 +79,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
   - Zeichnungsübergreifende Signale über benannte Signal-Flaggen: Doppelklick benennt die Quelle bzw. wählt das Signal, Klick auf den Namen der Zeichnung springt zur Gegenstelle. Ziele ohne Quelle und Rückkopplungen über mehrere Zeichnungen werden als Warnung angezeigt.
   - Einstellungsdialog für Zeitfunktionen per Doppelklick in jedem Modus außer Löschen (0–5400 s, Auflösung 0,1 s); die eingestellte Zeit steht im Gatter.
   - Portnummer und Name (höchstens 32 Byte in UTF-8) aller physischen und virtuellen Ein-/Ausgänge per Doppelklick. Der Name gehört zum Port; belegte Ports lassen sich tauschen, auch über Zeichnungen hinweg. Im Gatter steht der Name gekürzt, vollständig im Tooltip.
+  - Benutzer-LEDs: Platine und LED per Doppelklick wählen. Im Gatter steht die Beschriftung der Platine, z. B. „Slave 1 USR2“. Nötig ist der neueste Stand der Firmware 2.3, mit älteren bleibt die LED dunkel.
   - Übersichtstabelle aller Ein-/Ausgänge (`Bearbeiten` > `Namen der Ein-/Ausgänge...`), auch der nicht platzierten: Namen zügig über die Tastatur eingeben, mit Suche und Filter.
   - Fehlermeldung, wenn die Kapazität des Controllers für eine Gatterart erschöpft ist.
   - Mehrfachauswahl per Klick, Umschalt-/Strg-Klick, Auswahlrahmen oder `Strg+A`: gemeinsam verschieben oder mit `Entf` löschen. Leitungen zwischen den ausgewählten Gattern wandern unverändert mit.

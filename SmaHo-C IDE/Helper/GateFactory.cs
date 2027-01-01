@@ -105,6 +105,7 @@ namespace SmaHo_C_IDE.Helper
                 GateType.DOut when vm is DigitalOutputGateViewModel dout => new DigitalOutputGateControl(dout),
                 GateType.VIn when vm is VirtualInputGateViewModel vin => new VirtualInputGateControl(vin),
                 GateType.VOut when vm is VirtualOutputGateViewModel vout => new VirtualOutputGateControl(vout),
+                GateType.Led when vm is LedGateViewModel led => new LedGateControl(led),
 
                 // Sonderfunktionen
                 GateType.Mds when vm is MdsGateViewModel mds => new MdsGateControl(mds),
@@ -130,6 +131,9 @@ namespace SmaHo_C_IDE.Helper
 
                 case GateType.VOut:
                     return new VirtualOutputGateViewModel(new VirtualOutputGateModel(id));
+
+                case GateType.Led:
+                    return new LedGateViewModel(new LedGateModel(id));
 
                 case GateType.And:
                 case GateType.Or:

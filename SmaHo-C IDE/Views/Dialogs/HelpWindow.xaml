@@ -188,6 +188,10 @@
                 </TableRowGroup>
             </Table>
 
+            <Paragraph Style="{StaticResource Heading}">Benutzer-LEDs</Paragraph>
+            <Paragraph>Das Gatter Benutzer-LED schaltet eine der LEDs USR1 bis USR4 auf dem Master oder einem Slave. EN (Enable) schaltet die LED ein, M (Modus) wählt Dauerlicht (0 oder offen) oder schnelles Blinken (1). Unter dem Gatter steht die Nummer P0 bis P15, im Gatter die Platine und die Beschriftung der LED. Ein Doppelklick ändert beides.</Paragraph>
+            <Paragraph>LEDs brauchen den neuesten Stand der Firmware 2.3. Ältere Stände, auch frühe von 2.3, übergehen sie: Die LED bleibt dunkel, die übrige Logik läuft normal.</Paragraph>
+
             <Paragraph Style="{StaticResource Heading}">Ungespeicherte Änderungen</Paragraph>
             <Paragraph>Ein Sternchen (*) hinter dem Projektnamen in der Titelleiste zeigt, dass es seit dem letzten Speichern Änderungen gibt. Geänderte und neue Zeichnungen tragen es auch auf ihrem Reiter. Speichern entfernt die Sternchen, ebenso Rückgängig bis zum gespeicherten Stand.</Paragraph>
             <Paragraph>Nur in der Titelleiste erscheint es bei Änderungen, die keine einzelne Zeichnung betreffen: Rastermaß, Namen der Ein-/Ausgänge, Reihenfolge der Zeichnungen und gelöschte Zeichnungen. Ohne Änderungen ist Datei &gt; Projekt speichern ausgegraut.</Paragraph>
@@ -198,7 +202,7 @@
 
             <Paragraph Style="{StaticResource Heading}">EEPROM-Abbild importieren</Paragraph>
             <Paragraph>Datei &gt; Importieren (EEPROM-Abbild)... öffnet eine Binärdatei (.bin) als neues Projekt und ordnet die Schaltung automatisch an: Eingänge links, Ausgänge rechts, kleine Schaltungen gemeinsam auf einer Zeichnung. Das Projekt ist danach noch nicht gespeichert; Speichern fragt nach einem Namen und lässt die Abbild-Datei unverändert.</Paragraph>
-            <Paragraph>Ein Abbild enthält nur die Logik, die Zeiten und die Namen der Ein-/Ausgänge. Die ursprüngliche Anordnung, Texte, Rahmen, Signal-Flaggen sowie unbenutzte Ein-/Ausgänge und Modus-Schalter lassen sich daraus nicht wiederherstellen. Ist das Abbild fehlerhaft, bleibt das aktuelle Projekt offen und eine Meldung nennt die Gründe.</Paragraph>
+            <Paragraph>Ein Abbild enthält nur die Logik, die Zeiten und die Namen der Ein-/Ausgänge. Die ursprüngliche Anordnung, Texte, Rahmen, Signal-Flaggen sowie unbenutzte Ein-/Ausgänge, LEDs und Modus-Schalter lassen sich daraus nicht wiederherstellen. Ist das Abbild fehlerhaft, bleibt das aktuelle Projekt offen und eine Meldung nennt die Gründe.</Paragraph>
 
             <Paragraph Style="{StaticResource Heading}">Steuerung auslesen</Paragraph>
             <Paragraph>Werkzeuge &gt; Schaltplan von Controller lesen holt den vollständigen Speicherinhalt (EEPROM) über das Netzwerk. Adresse und Port der Steuerung stehen unter Werkzeuge &gt; Einstellungen... im Bereich Steuerung. Gesendet werden nur Lesebefehle, an der Steuerung ändert sich nichts. Zum Lesen und Übertragen ist der aktuelle Stand der Firmware 2.3 nötig. Frühe Stände von 2.3 genügen nicht, obwohl sie dieselbe Nummer melden; die Leiste sagt dann, dass die Firmware zu alt ist.</Paragraph>

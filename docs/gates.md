@@ -15,6 +15,7 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/` and `Compiler/`, which li
   |---|---|---|---|
   | `DigitalInputGateControl` / `DigitalOutputGateControl` | 0/1, 1/0 | `I{Id}` / `Q{Id}` | symbol `IN` / `OUT`, name |
   | `VirtualInputGateControl` / `VirtualOutputGateControl` | 0/1, 1/0 | `VI{Id}` / `VQ{Id}` | symbol `VIN` / `VOUT`, name |
+  | `LedGateControl` | 2/0 | `P{Id}` | LED symbol, blink signal, board and marking (`Slave 1` / `USR2`) |
   | `LogicAndGateControl` / `LogicOrGateControl` (file `LogicOrGate.xaml`) | 4/1 | `B{Id}` | symbol `&` / `≥1` |
   | `LogicNandGateControl` / `LogicNorGateControl` | 4/1 | `B{Id}` | `&` / `≥1` + negation circle |
   | `LogicXorGateControl` / `LogicNotGateControl` | 2/1, 1/1 | `B{Id}` | `=1` / `1` + negation circle |
@@ -24,6 +25,7 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/` and `Compiler/`, which li
   | `SignalFlagControl` (both flag types, `100x54`) | 1/0, 0/1 | page(s) of the counterpart | signal name |
 - **Gate Symbols (`Views/Symbols/`)**: `GateSymbols.xaml` holds one `Drawing` per `GateType` (key = enum value), loaded once per pair of line and fill color, frozen and shared by all gates (cached by color value, because every print has its own dictionary); the element `GateSymbol` (`Type`) draws it. Signal flags have no entry, their outline is the symbol.
   - Coordinates are those of the gate control. **Never scale a symbol on the drawing area** (only `GateTypeIcon` shrinks them for the palette), change its coordinates instead: all symbols use only `LinePen` / `DashedPen`, whose thickness is defined once as `LineThickness`. Checked by `GateSymbolTests`.
+  - The LED symbol (DIN EN 60617) must stay the first child of its group: lists show only this part, with the blink signal it would be too small (`GateTypeIcon.GetDrawing`).
   - Delays: trigger on top, output below, dashed = start of the time. The MDS symbol shows the behaviour of firmware 2.2 (`Out` = 1 in ON, 0 in OFF).
 - **I/O names on the gate (`Views/Symbols/IoNameLabel.cs`)**: wraps only between words; if the longest word is too wide, the font shrinks from 10 to 8, then the word ends with "…". The side margin is given up only if that saves a word from being cut (`Drainagepumpe`: 71 units at size 10, 57 at size 8, label width 57).
 - **Models**: `StandardGateModel` (8 types) and `DelayGateModel` (7 types) carry `FirmwareTypeCode`; `DelayGateModel.HasResetInput` / `UsesTime2` describe the reset pin and the second time. `LogicGateBaseModel.IsSequential` marks gates that break feedback cycles; the rule itself is only in the static `IsSequentialType(type)`, which the compiler uses too.
@@ -32,7 +34,7 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/` and `Compiler/`, which li
 - **Tooltip**: bound once in `LogicGateBaseControl` to `LogicGateBaseViewModel.ToolTipText` (label and function, e.g. "Gatter B28" / "T-Flipflop"). View models with more to say override it; never set `ToolTip` in the XAML of a gate.
 - **Helpers**: `GateTypeInfo.GetDisplayName` / `GetToolTip` (German display names and explanations), `TimeFormat` (100-ms units <-> text, accepts comma or dot).
 - **ID Pools (`Helper/IdManager.cs`)**:
-  - One array of used IDs per `Models/GatePool.cs`, which defines the pools and their sizes (inputs/outputs 256, virtual 128, standard gates 1000, delays 45, MDS 30).
+  - One array of used IDs per `Models/GatePool.cs`, which defines the pools and their sizes (inputs/outputs 256, virtual 128, LEDs 16, standard gates 1000, delays 45, MDS 30).
   - Supports reserving next free (`id < 0`) or specific (`id >= 0`, for project loading).
 
 ## Gate Settings Dialogs (`ViewModels/Settings/`, `Views/Dialogs/`)
@@ -41,7 +43,7 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/` and `Compiler/`, which li
 3. `CreateSettingsViewModel()` returns a `GateSettingsViewModelBase` holding an editable copy of the model values; a `DataTemplate` in `GateSettingsDialog.xaml` selects the view.
 4. OK runs `Validate()`; an error text keeps the dialog open. When valid, `EditorPage.ApplyGateSettings` calls `Apply()` (writes to the model) and then `NotifySettingsApplied()` (refreshes the gate's display). Cancel discards the copy.
 
-Gates with settings: `DelayGateViewModel` (`DelayGateSettingsViewModel` + `DelayGateSettingsView`: Time 1 / Time 2 in seconds, 0–5400 s, 0.1 s resolution) and `SignalFlagViewModel` (`SignalSource…` / `SignalTargetSettingsViewModel` + views) and all `IoGateViewModel`s (`IoGateSettingsViewModel` + `IoGateSettingsView`). Texts and frames use the same dialog, but open it through `AnnotationControl.CreateSettingsViewModel` and `EditorPage.ApplyAnnotationSettings`.
+Gates with settings: `DelayGateViewModel` (`DelayGateSettingsViewModel` + `DelayGateSettingsView`: Time 1 / Time 2 in seconds, 0–5400 s, 0.1 s resolution) and `SignalFlagViewModel` (`SignalSource…` / `SignalTargetSettingsViewModel` + views) and all `IoGateViewModel`s (`IoGateSettingsViewModel` + `IoGateSettingsView`, for LEDs `LedGateSettingsViewModel` + `LedGateSettingsView`; choosing and swapping ports is shared in `PortSettingsViewModelBase`). Texts and frames use the same dialog, but open it through `AnnotationControl.CreateSettingsViewModel` and `EditorPage.ApplyAnnotationSettings`.
 
 ## Cross-Page Signals (`SignalFlagModel`, `SignalFlagViewModel`, `SignalDirectory`, `SignalFlagControl`)
 - `GateType.SignalSource` ("Signal-Ausgang", one input pin) takes a signal, any number of `SignalTarget` ("Signal-Eingang", one output pin) on any page return it. They are linked **only by the signal name** (trimmed, case-insensitive); one source per name, enforced by the dialog and on load. Page titles are display only; at runtime a page is referenced by `EditorPage.Id`.
@@ -65,3 +67,9 @@ Gates with settings: `DelayGateViewModel` (`DelayGateSettingsViewModel` + `Delay
   - Groups can be collapsed by their header; `IoOverviewGroup.IsExpanded` keeps the state while filtering. A search expands all groups so no hit stays hidden; Enter/arrow keys skip collapsed groups. The group template must contain an `Expander`, which `GroupItem` needs for virtualization.
   - Rows are virtualized within the groups (`VirtualizationMode=Standard`, because recycled text boxes would carry their undo stack to another port). Enter/Down and Shift+Enter/Up move between ports, Esc first reverts the current row.
 - **On the gate**: the name wraps between words to at most three lines inside the body; words wider than the body and surplus lines are cut with "…", never broken inside a word. The tooltip shows it in full.
+
+## User LEDs (`LedGateModel`, `LedGateViewModel`, `LedGateControl`)
+- One fixed gate of the controller per user LED, 16 in total: ID = board * 4 + (USR number − 1), master first, then slaves 1–3. Pin 0 = Enable, pin 1 = mode (0 or open = steady, 1 = fast blinking). No output and nothing in the EEPROM except the target ID.
+- **Two ways of counting**: the gate number `P0`–`P15` starts at 0 like all ports, the marking on the boards at `USR1`. `LedGateModel` is the only place that converts; the gate, its tooltip and the dialog always show board and marking.
+- An LED is a port like an output (`IoPort.IsIoType`: own pool, keeps its number when pasted, swapping across pages), but **has no name**: the EEPROM has no space for one, so `IoPort.HasNames` is false and it is missing in the overview table. A name kept only in the project was rejected, it would be lost when reading the controller.
+- **Firmware**: needs the latest state of 2.3. Older firmware ignores the IDs and the LED stays dark. Early states of 2.3 report the same number, so the IDE cannot check this and only mentions it (help, tooltip, dialog); `EepromLayout.MinFirmwareVersion` stays 2.2.
