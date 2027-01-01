@@ -5,6 +5,9 @@ namespace SmaHo_C_IDE.Compiler
     {
         // Fehler
         InvalidSize,
+
+        /// <summary>Keine oder eine unbekannte Formatseite; weitere Meldungen gibt es dann nicht.</summary>
+        InvalidFormat,
         InvalidGateType,
         InvalidTime,
         InvalidListCount,

@@ -41,16 +41,31 @@ namespace SmaHo_C_IDE.Protocol.Tests
 
             await connection.EnterConfigModeAsync(Token);
             await connection.WritePageAsync(0, Data, Token);
-            await connection.WritePageAsync(511, Data, Token);
+            byte[] format = FakeController.CreateFormatPage(2, 3);
+            await connection.WritePageAsync(511, format, Token);
             Assert.IsNull(controller.StartedLogic);
-            var info = await connection.CommitAsync(Token);
+            var result = await connection.CommitAsync(Token);
 
-            Assert.AreEqual(new Version(2, 3), info.Firmware);
+            Assert.AreEqual(new Version(2, 3), result.Info.Firmware);
+            Assert.IsFalse(result.IsFormatRejected);
             CollectionAssert.AreEqual(Data, GetPage(controller, 0));
-            CollectionAssert.AreEqual(Data, GetPage(controller, 511));
+            CollectionAssert.AreEqual(format, GetPage(controller, 511));
             CollectionAssert.AreEqual(controller.Eeprom, controller.StartedLogic);
             Assert.AreEqual("CC BA BA 0F 05", string.Join(" ", controller.Requests.Select(r => $"{r.Command:X2}")));
-            CollectionAssert.AreEqual((byte[])[0x01, 0xFF, .. Data, Crc8.Compute(Data)], controller.Requests[2].Data);
+            CollectionAssert.AreEqual((byte[])[0x01, 0xFF, .. format, 0x4D], controller.Requests[2].Data);
+        }
+
+        /// <summary>Die Ablehnung steht nur in einem Text, abgeschlossen wird trotzdem mit OK.</summary>
+        [TestMethod]
+        [Timeout(60000, CooperativeCancellation = true)]
+        public async Task Abgelehntes_Format_wird_beim_Commit_erkannt()
+        {
+            await using var controller = new FakeController { IsInConfigMode = true };
+            await using var connection = await ConnectAsync(controller);
+            await connection.WritePageAsync(511, FakeController.CreateFormatPage(2, 4), Token);
+
+            Assert.IsTrue((await connection.CommitAsync(Token)).IsFormatRejected);
+            Assert.IsTrue(controller.StartedLogic!.All(b => b == 0xFF));
         }
 
         [TestMethod]

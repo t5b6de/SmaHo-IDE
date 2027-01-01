@@ -183,19 +183,20 @@ namespace SmaHo_C_IDE.Protocol
         /// und nur wenn der Programmiermodus sicher noch an ist, wird es wiederholt.
         /// </summary>
         /// <exception cref="ControllerException">Der Ausgang ist unbekannt, außer bei <see cref="ControllerError.Rejected"/>.</exception>
-        public async Task<ControllerInfo> CommitAsync(CancellationToken cancellationToken = default)
+        public async Task<CommitResult> CommitAsync(CancellationToken cancellationToken = default)
         {
             for (int attempt = 1; ; attempt++)
             {
-                await SendCommitAsync(cancellationToken).ConfigureAwait(false);
+                bool isFormatRejected = await SendCommitAsync(cancellationToken).ConfigureAwait(false);
                 if (await TryReadInfoAsync(cancellationToken).ConfigureAwait(false) is { } info)
-                    return info;
+                    return new CommitResult(info, isFormatRejected);
                 if (attempt >= _options.Attempts)
                     throw CreateException(HostCommand.Commit, ControllerError.Rejected);
             }
         }
 
-        private async Task SendCommitAsync(CancellationToken cancellationToken)
+        /// <returns>Die Firmware hat das Format des EEPROM abgelehnt. Das meldet sie nur als Text, abgeschlossen wird trotzdem mit OK.</returns>
+        private async Task<bool> SendCommitAsync(CancellationToken cancellationToken)
         {
             await _openCommand.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
@@ -206,10 +207,14 @@ namespace SmaHo_C_IDE.Protocol
 
                 var clock = Stopwatch.StartNew();
                 var end = _options.CommitStartTimeout;
+                bool isFormatRejected = false;
                 while (await TryReceiveAsync(end - clock.Elapsed, cancellationToken).ConfigureAwait(false) is { } packet)
                 {
                     if (!packet.Is(ControllerPacket.Status))
+                    {
+                        isFormatRejected |= packet.Is(ControllerPacket.Text) && packet.Data.AsSpan().SequenceEqual("EEP FMT ERR"u8);
                         continue;
+                    }
 
                     switch ((StatusCode)packet.Data[0])
                     {
@@ -218,9 +223,11 @@ namespace SmaHo_C_IDE.Protocol
                             break;
                         case StatusCode.Ok or StatusCode.InvalidCommand:
                             _mayAnswerLate = false;
-                            return;
+                            return isFormatRejected;
                     }
                 }
+
+                return isFormatRejected;
             }
             finally
             {

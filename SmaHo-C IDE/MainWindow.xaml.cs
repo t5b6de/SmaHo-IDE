@@ -487,8 +487,9 @@ namespace SmaHo_C_IDE
 
             int warnings = _Editor.Check.WarningCount;
             if (!Confirm(
-                $"{(warnings > 0 ? $"{GetWarningText(warnings)}\n\n" : string.Empty)}Das Abbild passt nur zu Firmware ab Version {EepromLayout.MinFirmwareVersion}. Ältere Versionen erwarten " +
-                "die Daten an anderen Adressen, und der Datei ist die Version nicht anzusehen.\n\n" +
+                $"{(warnings > 0 ? $"{GetWarningText(warnings)}\n\n" : string.Empty)}Das Abbild hat das Format {EepromFormat.Current} und passt zum aktuellen Stand der Firmware " +
+                $"{EepromLayout.MinFirmwareVersion}. Ältere Firmware, auch frühe Stände von {EepromLayout.MinFirmwareVersion}, prüft das Format nicht; bis Version 2.1 liest sie daraus eine " +
+                "falsche Logik.\n\n" +
                 (warnings > 0 ? "EEPROM-Abbild trotzdem exportieren?" : "EEPROM-Abbild exportieren?")))
                 return;
 
@@ -569,8 +570,8 @@ namespace SmaHo_C_IDE
         private async void RestoreController_Click(object sender, RoutedEventArgs e) => await RestoreControllerAsync();
 
         /// <summary>
-        /// Schreibt ein Abbild aus einer Datei in die Steuerung, nach denselben Regeln wie einen Schaltplan. Der Datei ist nicht
-        /// anzusehen, zu welcher Firmware sie gehört; passt der Inhalt nicht zum heutigen Aufbau, wird vorher gewarnt.
+        /// Schreibt ein Abbild aus einer Datei in die Steuerung, nach denselben Regeln wie einen Schaltplan. Ein Abbild im Format 2.2
+        /// wird nach Rückfrage umgestellt, die Datei bleibt unverändert. Passt der Inhalt nicht zum heutigen Aufbau, wird vorher gewarnt.
         /// </summary>
         internal async Task RestoreControllerAsync()
         {
@@ -581,28 +582,67 @@ namespace SmaHo_C_IDE
             if (!TryFileAction("Die Sicherung konnte nicht gelesen werden.", () => image = EepromFile.Load(path)))
                 return;
 
-            string hint = string.Empty;
-            if (DescribeRisk(image!) is { } risk)
-            {
-                if (!Confirm($"Achtung: {risk}\n\nDie Datei trotzdem in die Steuerung schreiben?"))
-                    return;
-                hint = "Achtung: Diese Datei ist für die Firmware der Steuerung ungeeignet oder fehlerhaft, wie schon gemeldet.";
-            }
+            if (PrepareRestore(image!) is not var (target, hint))
+                return;
 
             await ControllerWrite.WriteAsync(
-                _Editor.AppSettings.Controller, new ControllerWriteRequest(image!, $"Sicherung \"{Path.GetFileName(path)}\"", hint));
+                _Editor.AppSettings.Controller, new ControllerWriteRequest(target, $"Sicherung \"{Path.GetFileName(path)}\"", hint));
+        }
+
+        /// <summary>Stellt ein Abbild bei Bedarf auf das aktuelle Format um und fragt nach, wenn etwas nicht stimmt.</summary>
+        /// <returns>Was in die Steuerung soll und der Hinweis für die Rückfrage dort; null = abgelehnt oder abgebrochen.</returns>
+        private (byte[] Image, string Hint)? PrepareRestore(byte[] image)
+        {
+            var format = EepromFormat.Read(image);
+            if (format.Kind == EepromFormatKind.UnknownVersion)
+            {
+                ShowError($"Die Sicherung wird nicht übertragen. {format.Description}");
+                return null;
+            }
+
+            byte[] target = format.CanUpgrade ? EepromFormat.Upgrade(image) : image;
+            var decoded = EepromDecoder.Decode(target);
+            if (decoded.Project == null && format.CanUpgrade)
+            {
+                // Unverändert schreiben: Ohne gültige Formatseite führt die Firmware diesen Inhalt nicht aus, und die alte findet alles wieder
+                return Confirm(
+                    $"Achtung: Der Inhalt dieser Datei passt nicht zum Speicheraufbau ab Format {EepromFormat.Legacy}. Wahrscheinlich stammt er von einer " +
+                    "älteren Firmware (1.x, 2.0 oder 2.1). Er wird unverändert geschrieben und nicht als gültig gekennzeichnet: Die Logik der Steuerung " +
+                    "läuft danach leer, und alle Ausgänge sind aus. Frühe Stände der Firmware 2.3 prüfen das nicht, bei ihnen können Ausgänge unerwartet " +
+                    "schalten. Sinnvoll ist das nur, wenn gleich danach wieder die alte Firmware aufgespielt wird.\n\n" +
+                    $"{DescribeMessages(decoded, MessageSeverity.Error)}\n\nDie Datei trotzdem in die Steuerung schreiben?")
+                    ? (image, "Achtung: Diese Datei gehört zu einer alten Firmware oder ist beschädigt. Die Logik der Steuerung läuft danach leer.")
+                    : null;
+            }
+
+            string? risk = DescribeRisk(decoded);
+            if (format.Kind == EepromFormatKind.Empty)
+                return (target, "Achtung: Die Datei ist leer. Danach hat die Steuerung keine Logik und keine Namen mehr, alle Ausgänge sind aus.");
+            if (format.Kind == EepromFormatKind.Valid && risk == null)
+                return (target, string.Empty);
+
+            var question = new List<string>();
+            if (format.CanUpgrade)
+                question.Add($"{format.Description}\n\nFür die Steuerung wird er auf das Format {EepromFormat.Current} umgestellt, die Datei bleibt unverändert.");
+            if (risk != null)
+                question.Add(risk);
+            bool isSuspicious = risk != null || format.Kind == EepromFormatKind.Damaged;
+            if (!Confirm($"{(isSuspicious ? "Achtung: " : string.Empty)}{string.Join("\n\n", question)}\n\n" +
+                $"Die Datei {(isSuspicious ? "trotzdem " : string.Empty)}in die Steuerung schreiben?"))
+                return null;
+
+            return (target, isSuspicious
+                ? "Achtung: Diese Datei ist beschädigt oder fehlerhaft, wie schon gemeldet."
+                : $"Die Datei wurde dafür auf das Format {EepromFormat.Current} umgestellt.");
         }
 
         /// <returns>Warum das Abbild nicht in die Steuerung gehört; null = nichts Auffälliges.</returns>
-        private static string? DescribeRisk(byte[] image)
+        private static string? DescribeRisk(EepromDecodeResult decoded)
         {
-            var decoded = EepromDecoder.Decode(image);
             string messages = DescribeMessages(decoded, decoded.Project == null ? MessageSeverity.Error : MessageSeverity.Warning);
             if (messages.Length > 0)
-                return $"Der Inhalt dieser Datei passt nicht zum Speicheraufbau ab Firmware {EepromLayout.MinFirmwareVersion}. Wahrscheinlich stammt er von einer " +
-                    "älteren Firmware (1.x, 2.0 oder 2.1). Die Steuerung würde daraus eine falsche Logik lesen: Ausgänge können unerwartet schalten, " +
-                    "und die Logik kann blockieren. Sinnvoll ist das nur, wenn gleich danach wieder die alte Firmware aufgespielt wird und an den " +
-                    $"Ausgängen nichts Gefährliches hängt.\n\n{messages}";
+                return "Der Inhalt dieser Datei ist fehlerhaft. Die Steuerung kann daraus eine falsche Logik lesen: Ausgänge können unerwartet schalten, " +
+                    $"und die Logik kann blockieren.\n\n{messages}";
 
             // Der Dekoder lässt schwingende Schleifen zu, in der Steuerung blockieren sie die Logik
             string errors = ToList(EepromCompiler.Compile(decoded.Project!).Messages.Where(m => m.Severity == MessageSeverity.Error).Select(m => m.Text));
@@ -631,12 +671,13 @@ namespace SmaHo_C_IDE
             if (_isLocked || ControllerRead.Image is not { } image || !ConfirmDiscardChanges())
                 return;
 
-            const string oldContent = "Nach dem Flashen kann noch der Inhalt einer Firmware vor Version " + EepromLayout.MinFirmwareVersion + " im EEPROM stehen";
+            string oldContent = $"Nach dem Flashen kann noch der Inhalt einer Firmware vor Version {EepromFormat.Legacy} im EEPROM stehen";
+            bool mayBeOld = EepromFormat.Read(image).Kind != EepromFormatKind.UnknownVersion;
             await OpenImageAsync(
                 () => image,
                 ControllerRead.ImageName,
                 ControllerRead.ImageName,
-                $"{oldContent}, der anders aufgebaut ist. Das Abbild lässt sich trotzdem als Sicherung speichern.",
+                (mayBeOld ? $"{oldContent}, der anders aufgebaut ist. " : string.Empty) + "Das Abbild lässt sich trotzdem als Sicherung speichern.",
                 $"Bitte die Schaltung genau prüfen: {oldContent}.\n\n");
         }
 
@@ -763,10 +804,13 @@ namespace SmaHo_C_IDE
                 () => EepromFile.Load(path),
                 Path.GetFileName(path),
                 Path.GetFileNameWithoutExtension(path),
-                $"Lesbar sind nur Abbilder für Firmware ab Version {EepromLayout.MinFirmwareVersion}.",
+                $"Lesbar sind nur Abbilder im Format {EepromFormat.Legacy} (Firmware 2.2) und {EepromFormat.Current}.",
                 warningHint: string.Empty);
         }
 
+        /// <summary>
+        /// Öffnet ein Abbild. Fehlt eine gültige Formatseite, wird es nur nach Rückfrage gelesen, und zwar als Format 2.2.
+        /// </summary>
         /// <param name="load">Liefert das Abbild, läuft im Hintergrund.</param>
         /// <param name="name">Bezeichnung des Abbilds in Meldungen.</param>
         /// <param name="errorHint">Erklärung, wenn sich das Abbild nicht dekodieren lässt.</param>
@@ -777,13 +821,33 @@ namespace SmaHo_C_IDE
             EepromDecodeResult? decoded = null;
             ProjectDocument? project = null;
             bool isOpened = false;
+            bool isDeclined = false;
+            string upgradeNote = string.Empty;
             try
             {
                 await RunLockedAsync($"EEPROM-Abbild \"{name}\" wird gelesen und angeordnet…", async () =>
                 {
+                    byte[] image = await Task.Run(load);
+                    if (_isClosingWhileLocked)
+                        return;
+
+                    var format = EepromFormat.Read(image);
+                    if (format.CanUpgrade && format.Kind != EepromFormatKind.Empty)
+                    {
+                        isDeclined = !Confirm(
+                            $"{(format.Kind == EepromFormatKind.Damaged ? "Achtung: " : string.Empty)}{format.Description}\n\n" +
+                            $"\"{name}\" {(format.Kind == EepromFormatKind.Damaged ? "trotzdem " : string.Empty)}als Abbild im Format {EepromFormat.Legacy} öffnen?");
+                        if (isDeclined)
+                            return;
+
+                        image = EepromFormat.Upgrade(image);
+                        upgradeNote = $"Das Abbild hat keine gültige Formatseite und wurde als Format {EepromFormat.Legacy} gelesen. Bitte die Schaltung prüfen" +
+                            (format.Kind == EepromFormatKind.Damaged ? "; Namen von Q252 bis Q255 können fehlen.\n\n" : ".\n\n");
+                    }
+
                     await Task.Run(() =>
                     {
-                        decoded = EepromDecoder.Decode(load());
+                        decoded = EepromDecoder.Decode(image);
                         if (decoded is { Project: not null, Netlist: not null })
                             project = AutoLayout.Arrange(decoded.Project, decoded.Netlist);
                     });
@@ -817,7 +881,7 @@ namespace SmaHo_C_IDE
                 return;
             }
 
-            if (_isClosingWhileLocked)
+            if (_isClosingWhileLocked || isDeclined)
                 return;
 
             if (!isOpened)
@@ -829,6 +893,7 @@ namespace SmaHo_C_IDE
             _Editor.ShowInfo($"EEPROM-Abbild \"{name}\" importiert, noch nicht als Projekt gespeichert.");
             string warnings = DescribeMessages(decoded!, MessageSeverity.Warning);
             ShowNotice(
+                upgradeNote +
                 (project!.Pages.All(p => p.Gates.Count == 0) ? "Das EEPROM-Abbild enthält keine Schaltung.\n\n" : string.Empty) +
                 (warnings.Length > 0 ? $"Diese Teile des Abbilds wurden weggelassen:\n\n{warnings}\n\n{warningHint}" : string.Empty) +
                 "Ein EEPROM-Abbild enthält nur die Logik, die Zeiten und die Namen der Ein-/Ausgänge. Die Zeichnungen wurden daraus " +

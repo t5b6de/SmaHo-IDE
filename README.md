@@ -47,19 +47,20 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
   - Nach einer Änderung am Schaltplan bleibt die Liste stehen und wird als veraltet gekennzeichnet.
 - **EEPROM-Abbild exportieren** (`Datei` > `Exportieren (EEPROM-Abbild)...`, ohne Controller)
   - Speichert das vollständige Abbild (65536 Byte, `.bin`) des aktuellen, auch ungespeicherten Stands, um es von Hand zu übertragen. Bei Fehlern im Schaltplan entsteht keine Datei, bei Warnungen fragt die IDE nach.
-  - Das Abbild enthält nur Logik und Namen der Ein-/Ausgänge, nicht die Zeichnung, und passt nur zu Firmware ab 2.2. Das Projekt muss daher zusätzlich gespeichert werden.
+  - Das Abbild enthält nur Logik und Namen der Ein-/Ausgänge, nicht die Zeichnung, und passt zum aktuellen Stand der Firmware 2.3 (Format 2.3). Das Projekt muss daher zusätzlich gespeichert werden.
 - **EEPROM-Abbild importieren** (`Datei` > `Importieren (EEPROM-Abbild)...`, ohne Controller)
   - Öffnet ein Abbild (`.bin`) als neues, noch nicht gespeichertes Projekt. Speichern fragt nach einem Projektnamen, die Abbild-Datei bleibt unverändert.
   - Die Zeichnungen werden automatisch angeordnet: Signalfluss von links nach rechts, Zusammenhängendes auf einer Zeichnung, kleine Schaltungen gemeinsam auf einem Blatt A3 quer, Rückkopplungen laufen unter den Gattern zurück.
-  - Nicht im Abbild enthalten sind die ursprüngliche Anordnung, Texte, Rahmen, Signal-Flaggen sowie unbenutzte Ein-/Ausgänge, LEDs und Modus-Schalter. Fehlerhafte Abbilder werden mit einer Erklärung abgelehnt.
+  - Nicht im Abbild enthalten sind die ursprüngliche Anordnung, Texte, Rahmen, Signal-Flaggen sowie unbenutzte Ein-/Ausgänge, LEDs und Modus-Schalter. Abbilder im früheren Format 2.2 öffnet die IDE nach einer Rückfrage; fehlerhafte und solche in einem unbekannten Format lehnt sie mit einer Erklärung ab.
 - **Controller auslesen** (`Werkzeuge` > `Schaltplan von Controller lesen`)
   - Liest über das Netzwerkmodul das vollständige EEPROM (512 Seiten mit Prüfsumme). Adresse und Port (Vorgabe 8234) stehen in den Programmeinstellungen. Gesendet werden nur Lesebefehle; verbunden wird nur auf diesen Menüpunkt hin.
   - Während des Lesens bleibt der Schaltplan bedienbar. Eine Leiste am unteren Rand zeigt den Fortschritt und bietet danach an, das Abbild als Sicherung (`.bin`) zu speichern oder wie beim Import als neues Projekt zu öffnen.
   - Nötig ist der aktuelle Stand der Firmware 2.3, auch zum Übertragen. Frühe Stände von 2.3 melden dieselbe Nummer, benutzen aber noch Pakete ohne CRC-16; die IDE erkennt das und meldet, dass die Firmware zu alt ist. Andere Programme wie ioBroker müssen vorher getrennt werden.
 - **An den Controller übertragen** (`Werkzeuge` > `Schaltplan an Controller übertragen`)
   - Prüft und übersetzt den aktuellen, auch ungespeicherten Stand, liest das EEPROM, sichert es und fragt nach, bevor etwas geschrieben wird. Geschrieben werden nur geänderte Seiten, jede wird verglichen; nach dem Neustart der Logik folgt eine Nachprüfung.
+  - Jedes Abbild trägt eine Formatseite, ohne die die aktuelle Firmware die Logik leer laufen lässt. Sie wird vor Änderungen an der Logik ungültig gemacht und zuletzt geschrieben, damit nach einem Abbruch keine halbe Logik startet. Nach dem Aktualisieren einer Firmware ohne Formatseite muss der Schaltplan daher einmal übertragen werden.
   - Die laufende Logik wird dabei ersetzt: Flipflops, laufende Zeiten und Modus-Schalter beginnen von vorn. Während des Schreibens reagiert die Steuerung nicht auf Eingänge.
-  - Sicherungen liegen unter `Dokumente\SmaHo-C IDE\Sicherungen der Steuerung` und werden nie automatisch gelöscht. `Werkzeuge` > `Sicherung an Controller zurückspielen...` schreibt eine solche Datei (`.bin`) zurück; bei Inhalt einer alten Firmware erst nach einer Warnung.
+  - Sicherungen liegen unter `Dokumente\SmaHo-C IDE\Sicherungen der Steuerung` und werden nie automatisch gelöscht. `Werkzeuge` > `Sicherung an Controller zurückspielen...` schreibt eine solche Datei (`.bin`) zurück. Das frühere Format 2.2 wird dafür nach einer Rückfrage umgestellt, die Datei bleibt unverändert; bei Inhalt einer noch älteren Firmware folgt erst eine Warnung.
   - Scheitert das Schreiben, bleibt die Steuerung im Programmiermodus; `Erneut versuchen` setzt dort fort.
 - **Gatter-Verwaltung & Platzierung**
   - ID-Pool-Verwaltung je Gatterkategorie (`IdManager`) inkl. ID-Freigabe beim Löschen.
@@ -117,8 +118,8 @@ dotnet test "SmaHo-C IDE.sln"
 ## Geplante Funktionen (Roadmap)
 
 - **Controller-Kompilierung & Upload**:
-  - Übersetzen des Schaltplans in das EEPROM-Abbild des Mikrocontrollers, anschließend Übertragung in 128-Byte-Seiten mit CRC-8, jedes Paket zusätzlich mit CRC-16. Format und Protokoll sind im Firmware-Repository `SmahoC-Firmware` unter `docs/` beschrieben (Abbild für Firmware ab 2.2, für ältere Versionen nicht verwendbar; Übertragung ab dem aktuellen Stand von 2.3).
-  - Der Compiler entsteht in `SmaHo-C.Core` in mehreren Schritten. Erledigt sind die Auslagerung der Modelle samt Pin-Tabelle, Prüfung des Schaltplans, Netzliste, EEPROM-Abbild samt Namen aller Ein-/Ausgänge, die Einbindung in die Oberfläche und die Anpassung an Firmware 2.2. Auch die Übertragung zum Controller ist fertig und am Gerät erprobt.
+  - Übersetzen des Schaltplans in das EEPROM-Abbild des Mikrocontrollers, anschließend Übertragung in 128-Byte-Seiten mit CRC-8, jedes Paket zusätzlich mit CRC-16. Format und Protokoll sind im Firmware-Repository `SmahoC-Firmware` unter `docs/` beschrieben (Abbild im Format 2.3; Übertragung ab dem aktuellen Stand der Firmware 2.3).
+  - Der Compiler entsteht in `SmaHo-C.Core` in mehreren Schritten. Erledigt sind die Auslagerung der Modelle samt Pin-Tabelle, Prüfung des Schaltplans, Netzliste, EEPROM-Abbild samt Namen aller Ein-/Ausgänge, die Einbindung in die Oberfläche und die Anpassung an das Format 2.3. Auch die Übertragung zum Controller ist fertig und am Gerät erprobt.
   - **Hinweis zu Rückkopplungen**: Der Mikrocontroller arbeitet ereignisgesteuert und reicht nur Signaländerungen weiter. Eine schwingende Rückkopplung ohne Speicherglied (z. B. ein `NOT`-Gatter auf den eigenen Eingang) erzeugt endlos Ereignisse und blockiert die Logik dauerhaft. Der Editor warnt davor; der Compiler lehnt solche Schleifen ab.
 
 ---

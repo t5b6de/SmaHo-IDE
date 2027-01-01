@@ -18,7 +18,7 @@ WPF desktop schematic editor (`.NET 10`, `net10.0-windows`) for a custom Smart H
 | `SmaHo-C IDE/` | Editor (WPF): `Application/` (logic of editor and pages), `ViewModels/`, `Views/`, `Services/`, `Helper/`, `Printing/` |
 | `SmaHo-C.Core.Tests/`, `SmaHo-C.Protocol.Tests/`, `SmaHo-C IDE.Tests/` | MSTest; tests that need only `Core` or `Protocol` belong into the first two |
 | `SmaHo-C Debugger/` | TCP raw-packet debugger, only a reference. Not developed further |
-| `../SmahoC-Firmware/docs/` | Sibling repo (may be missing), **source of truth** for gate behaviour (`logikprozessor.md`), EEPROM (`eeprom-speicherlayout.md`) and packets (`uart-protokoll.md`). Target: EEPROM image for firmware >= 2.2, connection only with the current state of 2.3 (CRC-16 in every packet) |
+| `../SmahoC-Firmware/docs/` | Sibling repo (may be missing), **source of truth** for gate behaviour (`logikprozessor.md`), EEPROM (`eeprom-speicherlayout.md`) and packets (`uart-protokoll.md`). Target: EEPROM format 2.3, connection only with the current state of 2.3 (CRC-16 in every packet) |
 
 ## 3. Where to Find What
 Code paths are relative to `SmaHo-C IDE/`; `Models/`, `Compiler/` and `Layout/` lie in `SmaHo-C.Core/`. Test classes are in `SmaHo-C IDE.Tests/`, those marked (C) in `SmaHo-C.Core.Tests/`, (P) in `SmaHo-C.Protocol.Tests/`.
@@ -53,6 +53,7 @@ Code paths are relative to `SmaHo-C IDE/`; `Models/`, `Compiler/` and `Layout/` 
 | Backups, crash recovery | `Application/AutoBackup.cs`, `Services/Backup*.cs` | project-and-settings.md, "Automatic Backups" | `BackupTests`, `BackupFilesTests` |
 | Schematic check (`F7`) | `ViewModels/SchematicCheckViewModel.cs`, `Views/Controls/CheckResultPanel` | compiler.md, "Checking the Schematic" | `SchematicCheckTests` |
 | Compiler, EEPROM image | `Compiler/NetlistCompiler.cs`, `EepromCompiler.cs`, `EepromLayout.cs` | compiler.md | `NetlistCompilerTests` (C), `EepromCompilerTests` (C) |
+| Format page, images in format 2.2 | `Compiler/EepromFormat.cs` | compiler.md, "Format Page" | `EepromFormatTests` (C) |
 | Reading an EEPROM image back | `Compiler/EepromDecoder.cs` | compiler.md, "Decoding an Image" | `EepromDecoderTests` (C) |
 | Automatic layout of a decoded image | `Layout/AutoLayout.cs`, `CircuitLayout.cs` | compiler.md, "Automatic Layout" | `AutoLayoutTests` (C), `AutoLayoutLoadTests` |
 | Export / import of the EEPROM image (`.bin`) | `MainWindow.ExportImage` / `ImportImageAsync`, `Compiler/EepromFile.cs` | compiler.md, "Exporting the Image" / "Importing an Image" | `ExportImageTests`, `ImportImageTests`, `EepromFileTests` (C) |

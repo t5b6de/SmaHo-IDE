@@ -27,6 +27,12 @@ namespace SmaHo_C_IDE.ViewModels
         /// </summary>
         private readonly Dictionary<ControllerSettings, Version> _knownFirmware = [];
 
+        /// <summary>
+        /// Steuerungen, die das Format zuletzt abgelehnt haben. Am Inhalt ist das nicht zu erkennen; damit ein neuer Versuch nicht
+        /// "unverändert" meldet, wird die Formatseite dann noch einmal geschrieben und so erneut geprüft.
+        /// </summary>
+        private readonly HashSet<ControllerSettings> _rejectedFormat = [];
+
         private CancellationTokenSource? _cancellation;
         private TaskCompletionSource? _confirmation;
         private bool _isVisible;
@@ -52,6 +58,9 @@ namespace SmaHo_C_IDE.ViewModels
             WritingNames,
 
             WritingLogic,
+
+            /// <summary>Die Logik ist vollständig, aber noch nicht sicher als gültig gekennzeichnet.</summary>
+            WritingFormat,
 
             /// <summary>Alles geschrieben, aber noch nicht sicher in Betrieb.</summary>
             Committing,
@@ -154,14 +163,14 @@ namespace SmaHo_C_IDE.ViewModels
             Text = $"Verbindung zur Steuerung wird aufgebaut ({controller.Address}, Port {controller.Port})…";
             IsRunning = true;
             IsVisible = true;
-            var run = new Run();
+            var run = new Run { IsForOldFirmware = EepromFormat.Read(request.Image).Kind != EepromFormatKind.Valid };
             try
             {
                 await WriteAsync(controller, request, run, cancellation.Token);
             }
             catch (OperationCanceledException)
             {
-                Text = run.Stage == Stage.Verifying
+                Text = run.Stage == Stage.Verifying && !run.IsFormatRejected
                     ? $"Die Übertragung ist abgeschlossen, die neue Logik läuft. Die Nachprüfung wurde abgebrochen.{run.BackupText}"
                     : $"Die Übertragung wurde abgebrochen. {DescribeState(run)}";
             }
@@ -189,6 +198,14 @@ namespace SmaHo_C_IDE.ViewModels
 
             public string? BackupPath { get; set; }
 
+            /// <summary>
+            /// Das gewünschte Abbild hat absichtlich keine gültige Formatseite, weil es zu einer alten Firmware gehört.
+            /// </summary>
+            public bool IsForOldFirmware { get; init; }
+
+            /// <summary>Die Firmware hat das Format nach dem Commit abgelehnt, die Logik läuft leer.</summary>
+            public bool IsFormatRejected { get; set; }
+
             public string BackupText => BackupPath == null ? string.Empty : $"\nSicherung des vorherigen Inhalts: {BackupPath}";
         }
 
@@ -215,7 +232,18 @@ namespace SmaHo_C_IDE.ViewModels
             Text = "Der bisherige Inhalt der Steuerung wird gelesen…";
             await ReadPagesAsync(connection, Enumerable.Range(0, ControllerConnection.PageCount).ToArray(), current, cancellationToken);
 
+            // Auch für einen neuen Versuch merken: Nach einem Abbruch steht die alte Formatseite nicht mehr in der Steuerung
+            request = request with { Image = EepromFormat.KeepReserved(current, request.Image) };
+            LastRequest = request;
+
             var update = EepromUpdate.Create(current, request.Image);
+            if (_rejectedFormat.Contains(controller) && !update.Writes.Any(w => w.Kind == EepromWriteKind.Format))
+            {
+                byte[] withoutFormat = [.. current];
+                withoutFormat.AsSpan(EepromLayout.FormatPageStart).Fill(EepromLayout.Unused);
+                update = EepromUpdate.Create(withoutFormat, request.Image);
+            }
+
             if (update.ChangedPages.Count == 0 && !run.WasInConfigMode)
             {
                 Text = $"Die Steuerung enthält {request.Name} bereits unverändert. Es wurde nichts geschrieben.";
@@ -234,8 +262,12 @@ namespace SmaHo_C_IDE.ViewModels
             await Task.Run(() => ApplyAsync(connection, update, run, progress), CancellationToken.None);
             run.Stage = Stage.Committing;
             Text = "Alles geschrieben. Die Steuerung startet die neue Logik…";
-            info = await connection.CommitAsync(CancellationToken.None);
+            (info, run.IsFormatRejected) = await connection.CommitAsync(CancellationToken.None);
             _knownFirmware[controller] = info.Firmware;
+            if (run.IsFormatRejected)
+                _rejectedFormat.Add(controller);
+            else
+                _rejectedFormat.Remove(controller);
             run.Stage = Stage.Verifying;
             IsWriting = false;
 
@@ -299,6 +331,18 @@ namespace SmaHo_C_IDE.ViewModels
                 } + " Die laufende Logik wird ersetzt und neu gestartet: Flipflops, laufende Zeiten und Modus-Schalter beginnen von vorn, " +
                     "Ausgänge können dabei schalten."
             };
+            var format = EepromFormat.Read(current);
+            if (format.Kind == EepromFormatKind.UnknownVersion)
+            {
+                lines.Insert(0, $"Achtung: Der bisherige Inhalt der Steuerung hat das unbekannte Format {format.Version}. Wahrscheinlich erwartet ihre Firmware " +
+                    $"dieses Format und nicht {EepromFormat.Current}. Dann läuft die Logik nach der Übertragung leer, und alle Ausgänge sind aus. Besser die " +
+                    "passende Version dieser IDE verwenden.");
+            }
+            else if (format.CanUpgrade && format.Kind != EepromFormatKind.Empty && !run.IsForOldFirmware)
+            {
+                lines.Add($"Der bisherige Inhalt der Steuerung hat noch kein gültiges Format {EepromFormat.Current}. Er wird umgestellt.");
+            }
+
             if (run.WasInConfigMode)
                 lines.Add("Die Steuerung ist noch im Programmiermodus, wahrscheinlich nach einer gescheiterten Übertragung.");
             if (HasOtherDataInFreeArea(current, request.Image))
@@ -352,8 +396,13 @@ namespace SmaHo_C_IDE.ViewModels
             int written = 0;
             foreach (var write in update.Writes)
             {
-                // Schon der Versuch kann die Seite verändern
-                run.Stage = write.Kind == EepromWriteKind.Names ? Stage.WritingNames : Stage.WritingLogic;
+                // Schon der Versuch kann die Seite verändern. In einem unbekannten Format folgen Namen erst nach dem Ungültigmachen
+                run.Stage = write.Kind switch
+                {
+                    EepromWriteKind.Format => Stage.WritingFormat,
+                    EepromWriteKind.Names when run.Stage != Stage.WritingLogic => Stage.WritingNames,
+                    _ => Stage.WritingLogic
+                };
                 while (true)
                 {
                     try
@@ -363,7 +412,7 @@ namespace SmaHo_C_IDE.ViewModels
                     }
                     catch (ControllerException ex) when (ex.Error == ControllerError.Rejected && reentries < MaxReentries)
                     {
-                        // Neu gestartet, z. B. nach kurzem Stromausfall: Sie läuft jetzt mit halber Logik, am besten hilft Weiterschreiben
+                        // Neu gestartet, z. B. nach kurzem Stromausfall: Ihre Logik läuft jetzt leer, am besten hilft Weiterschreiben
                         reentries++;
                         await connection.EnterConfigModeAsync(CancellationToken.None);
                     }
@@ -377,7 +426,7 @@ namespace SmaHo_C_IDE.ViewModels
             ControllerConnection connection, ControllerWriteRequest request, EepromUpdate update, ControllerInfo info, Run run,
             CancellationToken cancellationToken)
         {
-            Text = "Die neue Logik läuft. Der Inhalt der Steuerung wird zur Kontrolle noch einmal gelesen…";
+            Text = $"{(run.IsFormatRejected ? "Die Logik der Steuerung läuft leer." : "Die neue Logik läuft.")} Der Inhalt der Steuerung wird zur Kontrolle noch einmal gelesen…";
             byte[] written = new byte[EepromLayout.Size];
             await ReadPagesAsync(connection, EepromUpdate.ManagedPages, written, cancellationToken);
 
@@ -387,7 +436,30 @@ namespace SmaHo_C_IDE.ViewModels
                 IsError = true;
                 CanRetry = true;
                 Text = $"Die Nachprüfung ist gescheitert: {(differences == 1 ? "1 Seite weicht" : $"{differences} Seiten weichen")} vom gewünschten Inhalt ab. " +
-                    $"Die Steuerung läuft mit dieser fehlerhaften Logik. Bitte noch einmal übertragen.{run.BackupText}";
+                    (run.IsFormatRejected
+                        ? "Die Logik der Steuerung läuft deshalb leer, und alle Ausgänge sind aus."
+                        : "Die Steuerung läuft mit dieser fehlerhaften Logik.") +
+                    $" Bitte noch einmal übertragen.{run.BackupText}";
+                return;
+            }
+
+            if (run.IsForOldFirmware)
+            {
+                Text = $"{request.Name} unverändert geschrieben und geprüft. " + (run.IsFormatRejected
+                    ? "Die Logik der Steuerung läuft wie angekündigt leer, und alle Ausgänge sind aus, bis die alte Firmware aufgespielt ist."
+                    : "Achtung: Die Firmware der Steuerung hat das Format nicht beanstandet und führt den Inhalt vielleicht als falsche Logik aus.") +
+                    run.BackupText;
+                IsError = !run.IsFormatRejected;
+                return;
+            }
+
+            if (run.IsFormatRejected)
+            {
+                IsError = true;
+                CanRetry = true;
+                Text = $"Alle Daten sind richtig geschrieben, aber die Firmware {info.Firmware} der Steuerung erwartet ein anderes Format des EEPROM als " +
+                    $"{EepromFormat.Current}. Ihre Logik läuft deshalb leer, und alle Ausgänge sind aus. Bitte Firmware und IDE auf zueinander passende " +
+                    $"Versionen bringen und dann noch einmal übertragen.{run.BackupText}";
                 return;
             }
 
@@ -410,11 +482,21 @@ namespace SmaHo_C_IDE.ViewModels
                 $"noch im Programmiermodus und nimmt solange keine Schaltbefehle an, z. B. von ioBroker. Bitte noch einmal übertragen.{run.BackupText}",
             Stage.WritingNames or Stage.WritingLogic =>
                 "Achtung: Die Logik in der Steuerung ist unvollständig. Eingänge und Zeiten können wirkungslos sein, Ausgänge bleiben eingeschaltet. " +
-                "Bitte die Steuerung nicht neu starten, sondern möglichst bald noch einmal übertragen; das geht auch im Programmiermodus, in dem " +
-                $"sie jetzt noch ist.{run.BackupText}",
+                "Bitte möglichst bald noch einmal übertragen; das geht auch im Programmiermodus, in dem sie jetzt noch ist. Nach einem Neustart " +
+                $"der Steuerung läuft ihre Logik leer, und alle Ausgänge sind aus, bis eine Übertragung gelingt.{run.BackupText}",
+            Stage.WritingFormat or Stage.Committing when run.IsForOldFirmware =>
+                "Der Inhalt ist geschrieben, aber die Steuerung ist vielleicht noch im Programmiermodus. Nach einem Neustart läuft ihre Logik leer, " +
+                $"bis die alte Firmware aufgespielt ist.{run.BackupText}",
+            Stage.WritingFormat =>
+                "Die neue Logik ist vollständig geschrieben, aber vielleicht noch nicht als gültig gekennzeichnet. Bitte noch einmal übertragen; das " +
+                "geht auch im Programmiermodus, in dem die Steuerung jetzt noch ist. Nach einem Neustart läuft ihre Logik sonst womöglich leer, " +
+                $"und alle Ausgänge sind aus.{run.BackupText}",
             Stage.Committing =>
                 "Alle Daten sind vollständig geschrieben, aber es ist unklar, ob die Steuerung die neue Logik schon gestartet hat. Bitte noch einmal " +
                 $"übertragen; auch ein Neustart der Steuerung startet die neue Logik.{run.BackupText}",
+            Stage.Verifying when run.IsFormatRejected =>
+                "Die Daten sind geschrieben, aber die Firmware der Steuerung lehnt ihr Format ab: Die Logik läuft leer, und alle Ausgänge sind aus. " +
+                $"Die Nachprüfung ist nicht abgeschlossen.{run.BackupText}",
             _ => $"Die Übertragung ist abgeschlossen, die neue Logik läuft. Nur die Nachprüfung ist gescheitert.{run.BackupText}"
         };
 

@@ -124,6 +124,16 @@ namespace SmaHo_C_IDE.Tests
             Assert.AreEqual(EepromLayout.Size, ControllerConnection.PageSize * ControllerConnection.PageCount);
         }
 
+        /// <summary>Beide Bibliotheken rechnen die CRC-16 selbst, sie kennen einander nicht.</summary>
+        [TestMethod]
+        [DataRow((byte)0xFF)]
+        [DataRow((byte)0x5A)]
+        public void Bibliothek_und_Abbild_haben_dieselbe_CRC(byte reserved)
+        {
+            FakeController.CreateFormatPage(2, 3, reserved).CopyTo(_controller.Eeprom, 0xFF80);
+            Assert.AreEqual(EepromFormatKind.Valid, EepromFormat.Read(_controller.Eeprom).Kind);
+        }
+
         [TestMethod]
         public void Gelesenes_Abbild_laesst_sich_speichern_und_oeffnen()
         {
@@ -138,6 +148,7 @@ namespace SmaHo_C_IDE.Tests
             Assert.IsFalse(Read.IsError, Read.Text);
             Assert.AreEqual(512, Read.PagesRead);
             StringAssert.Contains(Read.Text, "Firmware 2.3");
+            StringAssert.Contains(Read.Text, "Format 2.3");
             Assert.AreEqual(before, Text, "Nur der Benutzer öffnet das Abbild");
             CollectionAssert.AreEquivalent(new byte[] { 0x01, 0x05, 0x0A }, _controller.Requests.Select(r => r.Command).Distinct().ToArray());
 
@@ -387,7 +398,10 @@ namespace SmaHo_C_IDE.Tests
         {
             FakeController.CreateRandomImage().CopyTo(_controller.Eeprom, 0);
             string before = Text;
+            _window.Confirm = question => question.StartsWith("Achtung");
             ReadAll();
+            Assert.IsFalse(Read.IsError);
+            StringAssert.Contains(Read.Text, "Formatseite ist ungültig");
 
             Wait(_window.OpenControllerImageAsync());
 
@@ -395,6 +409,27 @@ namespace SmaHo_C_IDE.Tests
             StringAssert.Contains(_errors[0], "vor Version 2.2");
             Assert.AreEqual(before, Text);
             string path = Path.Combine(_folder, "Alt.bin");
+            _window.ChooseImageToSave = (_, _) => path;
+            Click(_window.ControllerPanel.SaveButton);
+            CollectionAssert.AreEqual(_controller.Eeprom, File.ReadAllBytes(path));
+        }
+
+        [TestMethod]
+        public void Unbekanntes_Format_laesst_sich_speichern_aber_nicht_oeffnen()
+        {
+            FakeController.CreateFormatPage(3, 0).CopyTo(_controller.Eeprom, 0xFF80);
+            string before = Text;
+            ReadAll();
+            Assert.IsFalse(Read.IsError);
+            StringAssert.Contains(Read.Text, "Format 3.0");
+
+            Wait(_window.OpenControllerImageAsync());
+
+            StringAssert.Contains(_errors.Single(), "Format 3.0");
+            StringAssert.Contains(_errors[0], "als Sicherung speichern");
+            Assert.IsFalse(_errors[0].Contains("Flashen"));
+            Assert.AreEqual(before, Text);
+            string path = Path.Combine(_folder, "Fremd.bin");
             _window.ChooseImageToSave = (_, _) => path;
             Click(_window.ControllerPanel.SaveButton);
             CollectionAssert.AreEqual(_controller.Eeprom, File.ReadAllBytes(path));

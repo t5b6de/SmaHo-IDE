@@ -14,20 +14,29 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/` and `Compiler/`, which li
 
 ## EEPROM Image (`SmaHo-C.Core/Compiler/EepromCompiler.cs`, `EepromLayout.cs`)
 - Second compiler stage and the entry point for callers: `EepromCompiler.Compile(ProjectDocument)` -> `EepromResult(Image?, Messages, Usage)`. Runs `NetlistCompiler` itself; `Messages` contains those of both stages. `Image` is the whole EEPROM (65536 bytes, unused = `0xFF`), null as soon as there is an error.
-- **`EepromLayout`**: memory map and `gateInputId` scheme for firmware >= 2.2. Start addresses and gate numbers are derived from the pool sizes (`GatePool`, `IoPort`) as in the firmware's `logicgateconfig.h`; the tests contain the documented addresses as plain numbers.
+- **`EepromLayout`**: memory map and `gateInputId` scheme of format 2.3. Start addresses and gate numbers are derived from the pool sizes (`GatePool`, `IoPort`) as in the firmware's `logicgateconfig.h`; the tests contain the documented addresses as plain numbers.
 - **List gates**: a source with 2–16 sinks gets one list, more are chained (15 sinks + reference to the next list). Lists are numbered in netlist order. More than 45 lists is `TooManyLists`, naming all branching sources.
 - **`TooManyEvents`** (warning): a source puts more than `MaxEventsAtOnce` = 100 entries into the firmware queue (127 usable) through its lists, chain references included, so from 95 sinks on. Only direct sinks count, not what the triggered gates send on.
 - **Gate settings** are written through the models (`FirmwareTypeCode`, `ReadSettings`), so defaults and the unused second time (0) follow the same rules as in the editor.
 - Field offsets inside the structs are constants in `EepromLayout`, shared with the decoder.
-- **Names**: UTF-8 padded with `0x00`, also for ports without a gate; unnamed ports stay `0xFF`. Virtual inputs/outputs have their own areas at `0xA000` / `0xB000`, physical ones at `0xC000` / `0xE000`. `IoNameTable.Check` holds the rules for loading and compiling.
+- **Names**: UTF-8 padded with `0x00`, also for ports without a gate; unnamed ports stay `0xFF`. Virtual inputs/outputs have their own areas at `0xA000` / `0xB000`, physical ones at `0xC000` / `0xE000`; Q252–Q255 are at `0x9F80` because the format page took their place. `IoNameTable.Check` holds the rules for loading and compiling.
 
 - **User LEDs** exist only as target IDs, `0xF400 + 4 * LED + pin` with pin 0 or 1; they occupy no memory and the memory map is unchanged. The decoder rejects pins 2 and 3 and everything from `0xF440` to `0xF7FF`.
 - **`Usage`** (`ResourceUsage`): used/available for every `ControllerResource`, also when there are errors. Gates and ports are counted from the document, lists by the compiler. `Used` of the lists is null as soon as `NetlistCompiler` reports an error (no netlist); with `TooManyLists` or `InvalidIoName` it is known and may exceed `Available`.
 
+## Format Page (`SmaHo-C.Core/Compiler/EepromFormat.cs`)
+- The last page (511, `0xFF80`) holds the version of the memory format (2.3), 124 reserved bytes and a CRC-16 over the first 126 bytes, **little endian** (big endian in packets). Every compiled image has it. Without a valid page of exactly its own version the firmware runs with empty logic.
+- **The format version is not the firmware version**, even while both are 2.3: `EepromFormat.Current` / `Legacy` versus `ControllerInfo.MinFirmware` and `EepromLayout.MinFirmwareVersion`. Early states of 2.3 report the same firmware number, run the logic but do not know the page.
+- `EepromFormat.Read` sorts an image into `Valid`, `UnknownVersion`, `Empty`, `Missing` (blank page with content: format 2.2 **or an interrupted upload**), `LegacyNames` (names of Q252–Q255 from format 2.2) and `Damaged`. The check for names is strict on purpose, so that the remains of a format page never become names.
+- `Upgrade` returns a copy in the current format. Only `Empty` may be upgraded without asking the user. Names already at `0x9F80` stay if there are none at the old address.
+- `KeepReserved` takes over the reserved bytes of the controller, which may hold settings of newer firmware.
+- The CRC-16 exists here and in `SmaHo-C.Protocol`, because the libraries must not know each other; `ControllerReadTests` compares them.
+
 ## Decoding an Image (`SmaHo-C.Core/Compiler/EepromDecoder.cs`)
 - `EepromDecoder.Decode(byte[])` -> `EepromDecodeResult(Project?, Netlist?, Messages)`, the reverse of `EepromCompiler`; both results are null as soon as there is an error.
+- **Format first**: everything except `Valid` and `Empty` is refused with the single error `InvalidFormat`. Callers ask the user and pass the result of `EepromFormat.Upgrade`.
 - **`Project`**: one page with all gates at the origin and one net per source, with a segment without points from the output to each input. It can be compiled again at once and gives the same image, but still needs a layout ("Automatic Layout"). **`Netlist`** is the same graph, in the form of `NetlistCompiler`, as input for the layout.
-- **Any content is allowed.** The image has no identifier, so types, times, targets, pins and drivers are all checked and errors refuse the image. Follow-up messages of an invalid gate are left out, and more than 20 messages of one kind are cut short.
+- **Any content is allowed.** The format page protects only itself, so types, times, targets, pins and drivers are all checked and errors refuse the image. Follow-up messages of an invalid gate are left out, and more than 20 messages of one kind are cut short.
 - **Lists** are followed with a set of visited lists per source: loops end, and lists that point to the same next list many times do not multiply the paths. A loop is an error even if no source leads to it.
 - **Accepted silently**, because the firmware ignores it too: the pin of a list target, list entries without a target, the same input twice from one source, an unused second time up to the limit, anything in the free area.
 - **Warnings** (the part is dropped): data in an entry marked as empty, a list without a source, an unreadable port name.
@@ -46,13 +55,14 @@ Paths are relative to `SmaHo-C IDE/`, except `Models/` and `Compiler/`, which li
 
 ## Importing an Image (`MainWindow.ImportImageAsync`, `SchematicEditor.OpenImported`)
 - `Datei > Importieren (EEPROM-Abbild)...`: prompt for unsaved changes, file, then reading, decoding and layout in the background. The window is locked meanwhile (`RunLockedAsync`, shared with the search for recent projects) so that the current project cannot change; closing the window cancels. Everything after choosing the file is `OpenImageAsync`, shared with reading the controller ([debugger-protocol.md](debugger-protocol.md)).
+- **Format**: without a valid format page a question follows after loading, then the image is read as format 2.2 and the final notice says so. An unknown version is refused.
 - The pages can only be built on the UI thread, which takes seconds for a full image. Status bar and wait cursor are drawn before that.
 - **Result**: an unsaved project named after the file, with the user's defaults for new projects. `ProjectPath` and `TargetPath` stay null, so saving asks for a name; `SaveProject` refuses `.bin`. The image does not appear under `Zuletzt geöffnet`.
 - **Messages**: errors leave the current project untouched. Warnings are part of the notice that always follows and names what an image does not contain. They are not put into the check panel, because they concern the file and not the schematic.
 
 ## Exporting the Image (`MainWindow.ExportImage`, `Compiler/EepromFile.cs`)
 - `Datei > Exportieren (EEPROM-Abbild)...`: `SchematicEditor.CompileImage()` compiles the current state like the check and shows the messages in the same panel, which only opens by itself if there are any. Errors end the export there; otherwise one prompt (`Confirm`) names the number of warnings and the required firmware.
-- The file is exactly the 65536 bytes of the EEPROM, **without identifier or version**, hence the notice about the firmware on every export. The project is not embedded and the free area stays `0xFF` (roadmap §4).
+- The file is exactly the 65536 bytes of the EEPROM, including the format page. Older firmware does not check it, hence the notice on every export. The project is not embedded and the free area stays `0xFF` (roadmap §4).
 - `EepromFile.Save` writes next to the target first and then replaces it, so a failure keeps the existing file. Targets with the extension of a project or backup are refused.
 
 ## Checking the Schematic (`SchematicCheckViewModel`, `Views/Controls/CheckResultPanel`)

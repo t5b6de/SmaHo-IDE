@@ -53,6 +53,23 @@ namespace SmaHo_C_IDE.Core.Tests
             Assert.IsEmpty(decoded.Netlist!.Sources);
         }
 
+        /// <summary>Ein gelöschtes EEPROM hat keine Formatseite und ist trotzdem in Ordnung.</summary>
+        [TestMethod]
+        public void Geloeschter_Speicher_ergibt_ein_leeres_Projekt()
+        {
+            Assert.IsEmpty(DecodeClean(Enumerable.Repeat((byte)0xFF, 65536).ToArray()).Netlist!.Sources);
+        }
+
+        [TestMethod]
+        [DataRow(0xFF80, "FF FF", DisplayName = "Beschädigt")]
+        [DataRow(0xFFFE, "53 A7", DisplayName = "CRC in falscher Reihenfolge")]
+        public void Ohne_gueltige_Formatseite_wird_nichts_gedeutet(int address, string bytes)
+        {
+            byte[] image = CreateImage((0x0000, "00 FC"), (0x0300, "FF FF 99"), (address, bytes));
+
+            AssertOnlyMessage(image, DecodeMessageCode.InvalidFormat);
+        }
+
         public static IEnumerable<object[]> ControllerTypes => Enum.GetValues<GateType>()
             .Where(t => GatePool.Find(t) != null)
             .Select(t => new object[] { t });
@@ -342,6 +359,8 @@ namespace SmaHo_C_IDE.Core.Tests
                 if (run % 4 == 0)
                 {
                     random.NextBytes(image = new byte[65536]);
+                    if (run % 8 == 0)
+                        WriteFormat(image); // sonst käme nur die Formatseite an die Reihe
                 }
                 else
                 {
@@ -372,7 +391,9 @@ namespace SmaHo_C_IDE.Core.Tests
         [DataRow((byte)0x20)]
         public void Gleichfoermig_gefuelltes_Abbild_wird_abgelehnt(byte value)
         {
-            var result = EepromDecoder.Decode(Enumerable.Repeat(value, 65536).ToArray());
+            byte[] image = Enumerable.Repeat(value, 65536).ToArray();
+            WriteFormat(image);
+            var result = EepromDecoder.Decode(image);
 
             Assert.IsNull(result.Project);
             Assert.IsTrue(result.Messages.All(m => m.Text.Length < 400));
@@ -514,12 +535,21 @@ namespace SmaHo_C_IDE.Core.Tests
             return result.Messages[0];
         }
 
+        /// <summary>Mit gültiger Formatseite, alles andere Ungenannte ist leer.</summary>
         private static byte[] CreateImage(params (int Address, string Bytes)[] content)
         {
             byte[] image = Enumerable.Repeat((byte)0xFF, 65536).ToArray();
+            WriteFormat(image);
             foreach (var (address, bytes) in content)
                 Write(image, address, bytes);
             return image;
+        }
+
+        private static void WriteFormat(byte[] image)
+        {
+            image.AsSpan(0xFF80).Fill(0xFF);
+            Write(image, 0xFF80, "02 03");
+            Write(image, 0xFFFE, "A7 53");
         }
 
         private static void Write(byte[] image, int address, string bytes) => Convert.FromHexString(bytes.Replace(" ", "")).CopyTo(image, address);

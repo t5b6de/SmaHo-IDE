@@ -89,7 +89,9 @@ namespace SmaHo_C_IDE.Tests
             CollectionAssert.AreEqual(EepromCompiler.Compile(Editor.ExportProject()).Image, image);
             Assert.AreEqual(0xFC00, BitConverter.ToUInt16(image, 0));
             Assert.HasCount(1, _questions);
-            StringAssert.Contains(_questions[0], "Firmware ab Version 2.2");
+            StringAssert.Contains(_questions[0], "Format 2.3");
+            StringAssert.Contains(_questions[0], "aktuellen Stand der Firmware 2.3");
+            CollectionAssert.AreEqual(new byte[] { 0x02, 0x03, 0xA7, 0x53 }, new[] { image[0xFF80], image[0xFF81], image[0xFFFE], image[0xFFFF] });
             Assert.IsFalse(_questions[0].Contains("Warnung"));
             StringAssert.Contains(Editor.StatusText, "Abbild.bin");
             Assert.IsFalse(Editor.Check.IsExpanded, "Ohne Meldungen bleibt die Liste zu");
@@ -130,7 +132,7 @@ namespace SmaHo_C_IDE.Tests
 
             Export();
 
-            Assert.IsTrue(File.ReadAllBytes(_target!).All(b => b == 0xFF));
+            Assert.IsTrue(File.ReadAllBytes(_target!).Take(0xFF80).All(b => b == 0xFF));
             Assert.IsTrue(Editor.IsModified);
         }
 
@@ -170,7 +172,7 @@ namespace SmaHo_C_IDE.Tests
             Export();
 
             StringAssert.Contains(_questions.Single(), "2 Warnungen");
-            StringAssert.Contains(_questions[0], "2.2");
+            StringAssert.Contains(_questions[0], "2.3");
             Assert.IsTrue(Editor.Check.IsExpanded);
             Assert.AreEqual(answer, File.Exists(_target));
             Assert.HasCount(answer ? 1 : 0, _suggestions);

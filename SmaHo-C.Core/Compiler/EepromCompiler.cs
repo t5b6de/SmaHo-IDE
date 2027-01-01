@@ -11,7 +11,7 @@ namespace SmaHo_C_IDE.Compiler
     public sealed record EepromResult(byte[]? Image, IReadOnlyList<CompilerMessage> Messages, IReadOnlyList<ResourceUsage> Usage);
 
     /// <summary>
-    /// Zweite Stufe des Compilers: übersetzt ein Projekt in das EEPROM-Abbild für Firmware ab 2.2.
+    /// Zweite Stufe des Compilers: übersetzt ein Projekt in das EEPROM-Abbild (Format 2.3).
     /// Die Schaltplanprüfung (<see cref="NetlistCompiler"/>) ist darin enthalten.
     /// </summary>
     public sealed class EepromCompiler
@@ -108,6 +108,7 @@ namespace SmaHo_C_IDE.Compiler
             foreach (var name in new IoNameTable(document.IoNames).Export())
                 WriteName(name);
 
+            EepromFormat.WritePage(_image);
             return _image;
         }
 

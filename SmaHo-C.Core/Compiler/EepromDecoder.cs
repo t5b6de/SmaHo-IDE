@@ -17,9 +17,10 @@ namespace SmaHo_C_IDE.Compiler
     public sealed record EepromDecodeResult(ProjectDocument? Project, Netlist? Netlist, IReadOnlyList<DecodeMessage> Messages);
 
     /// <summary>
-    /// Gegenstück zu <see cref="EepromCompiler"/>: gewinnt aus einem EEPROM-Abbild für Firmware ab 2.2 die Logik zurück.
-    /// Das Abbild darf beliebigen Inhalt haben. Es trägt keine Kennung, daher wird alles geprüft und im Zweifel abgelehnt,
-    /// statt aus einem fremden Abbild einen falschen Schaltplan zu machen.
+    /// Gegenstück zu <see cref="EepromCompiler"/>: gewinnt aus einem EEPROM-Abbild die Logik zurück. Ohne gültige
+    /// Formatseite wird nur ein leeres Abbild angenommen, ältere muss der Aufrufer erst mit <see cref="EepromFormat.Upgrade"/> umstellen.
+    /// Die Formatseite schützt nur sich selbst, daher wird auch alles andere geprüft und im Zweifel abgelehnt, statt aus einem
+    /// beschädigten Abbild einen falschen Schaltplan zu machen.
     /// </summary>
     public sealed class EepromDecoder
     {
@@ -62,6 +63,13 @@ namespace SmaHo_C_IDE.Compiler
             {
                 decoder._messages.Error(DecodeMessageCode.InvalidSize,
                     $"Das ist kein vollständiges EEPROM-Abbild: Es hat {image.Length} Byte, nötig sind genau {EepromLayout.Size}.");
+                return new EepromDecodeResult(null, null, decoder._messages.ToList());
+            }
+
+            var format = EepromFormat.Read(image);
+            if (format.Kind is not (EepromFormatKind.Valid or EepromFormatKind.Empty))
+            {
+                decoder._messages.Error(DecodeMessageCode.InvalidFormat, format.Description);
                 return new EepromDecodeResult(null, null, decoder._messages.ToList());
             }
 

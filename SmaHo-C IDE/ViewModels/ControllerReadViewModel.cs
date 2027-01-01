@@ -134,9 +134,15 @@ namespace SmaHo_C_IDE.ViewModels
             }), cancellationToken);
 
             ImageName = $"Steuerung {DateTime.Now:yyyy-MM-dd HH-mm}";
-            Text = image.AsSpan().ContainsAnyExcept(EepromLayout.Unused)
-                ? $"EEPROM der Steuerung vollständig gelesen (Firmware {info.Firmware}, Hardware {info.Hardware})."
-                : $"EEPROM der Steuerung vollständig gelesen (Firmware {info.Firmware}, Hardware {info.Hardware}). Es ist leer und enthält keine Schaltung.";
+
+            // Gelesen und gesichert wird jeder Inhalt, erst das Öffnen hängt vom Format ab
+            var format = EepromFormat.Read(image);
+            Text = $"EEPROM der Steuerung vollständig gelesen (Firmware {info.Firmware}, Hardware {info.Hardware}). {format.Description}" + format.Kind switch
+            {
+                EepromFormatKind.Valid => string.Empty,
+                EepromFormatKind.Empty => " Er enthält keine Schaltung.",
+                _ => " Die aktuelle Firmware lässt die Logik damit leer laufen. Als Sicherung speichern lässt sich der Inhalt trotzdem."
+            };
             Image = image;
         }
 

@@ -14,4 +14,9 @@ namespace SmaHo_C_IDE.Protocol
             "Zum Lesen und Übertragen ist der aktuelle Stand der Firmware 2.3 nötig; frühe Stände von 2.3 genügen nicht, obwohl sie dieselbe " +
             "Nummer melden. Bitte die Firmware der Steuerung aktualisieren.";
     }
+
+    /// <param name="IsFormatRejected">
+    /// Die Firmware erwartet ein anderes Format des EEPROM (<c>EEP FMT ERR</c>): Die Logik läuft leer, alle Ausgänge sind aus.
+    /// </param>
+    public sealed record CommitResult(ControllerInfo Info, bool IsFormatRejected);
 }

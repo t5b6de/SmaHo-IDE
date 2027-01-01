@@ -22,15 +22,17 @@ namespace SmaHo_C_IDE.Compiler
     internal readonly record struct EepromTarget(EepromTargetKind Kind, int Index = 0, int Pin = 0);
 
     /// <summary>
-    /// Speicherkarte und ID-Schema des Controllers ab Firmware 2.2 (<c>eeprom-speicherlayout.md</c>, §3 bis §5).
+    /// Speicherkarte und ID-Schema des Controllers im Format 2.3 (<c>eeprom-speicherlayout.md</c>, §3 bis §5). Was die letzte Seite
+    /// bedeutet, steht in <see cref="EepromFormat"/>.
     /// </summary>
     public static class EepromLayout
     {
         /// <summary>
-        /// Älteste Firmware, zu der das Abbild passt. Benutzer-LEDs kennt erst der neueste Stand von 2.3, ältere übergehen
-        /// sie. Frühe Stände von 2.3 melden dieselbe Nummer, daher lässt sich das nicht abfragen.
+        /// Firmware, zu der das Abbild passt, und zwar ihr aktueller Stand. Frühe Stände von 2.3 melden dieselbe Nummer, daher lässt
+        /// sich das nicht abfragen. Sie und 2.2 führen die Logik zwar aus, kennen aber die Formatseite, die neue Adresse der
+        /// Namen Q252 bis Q255 und Benutzer-LEDs noch nicht. Nicht zu verwechseln mit <see cref="EepromFormat.Current"/>.
         /// </summary>
-        public const string MinFirmwareVersion = "2.2";
+        public const string MinFirmwareVersion = "2.3";
 
         public const int Size = 0x10000;
 
@@ -63,6 +65,12 @@ namespace SmaHo_C_IDE.Compiler
         private const int MdsSize = 6;
         private const int ListSize = 1 + (2 * ListEntries);
 
+        /// <summary>Letzte Seite, <see cref="EepromFormat"/>.</summary>
+        internal const int FormatPageStart = Size - PageSize;
+
+        // Die Formatseite liegt dort, wo nach dem Schema die Namen der letzten vier Ausgänge stünden
+        private const int FirstMovedOutput = 252;
+        private const int MovedOutputNameBase = 0x9F80;
         private const int VirtualInputNameBase = 0xA000;
         private const int VirtualOutputNameBase = 0xB000;
         private const int InputNameBase = 0xC000;
@@ -83,12 +91,12 @@ namespace SmaHo_C_IDE.Compiler
         private static readonly int MdsBase = DelayBase + (DelaySize * DelayCount);
         private static readonly int ListBase = MdsBase + (MdsSize * MdsCount);
 
-        // Grenzen für das Übertragen; davor liegen nur Eingänge, hinter der Logik der freie Bereich und dann die Namen
+        // Grenzen für das Übertragen; davor liegen nur Eingänge, hinter der Logik der freie Bereich, dann die Namen und die Formatseite
         internal static int GatesStart => StandardBase;
         internal static int DelaysStart => DelayBase;
         internal static int DelaysEnd => MdsBase;
         internal static int LogicEnd => ListBase + (ListSize * ListCount);
-        internal static int NamesStart => VirtualInputNameBase;
+        internal static int NamesStart => MovedOutputNameBase;
 
         /// <summary>Adresse der Struktur eines Eingangs oder Gatters.</summary>
         /// <exception cref="ArgumentException">Typ ohne eigene Struktur (Ausgänge, LEDs, Signal-Flaggen).</exception>
@@ -114,6 +122,7 @@ namespace SmaHo_C_IDE.Compiler
         public static int GetNameAddress(GateType type, int id) => (IoPort.MaxNameBytes * id) + type switch
         {
             GateType.DIn => InputNameBase,
+            GateType.DOut when id >= FirstMovedOutput => MovedOutputNameBase - (IoPort.MaxNameBytes * FirstMovedOutput),
             GateType.DOut => OutputNameBase,
             GateType.VIn => VirtualInputNameBase,
             GateType.VOut => VirtualOutputNameBase,

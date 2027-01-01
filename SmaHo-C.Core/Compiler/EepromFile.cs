@@ -1,7 +1,8 @@
 namespace SmaHo_C_IDE.Compiler
 {
     /// <summary>
-    /// EEPROM-Abbild als Datei: genau die <see cref="EepromLayout.Size"/> Byte des Speichers, ohne Kennung oder Version.
+    /// EEPROM-Abbild als Datei: genau die <see cref="EepromLayout.Size"/> Byte des Speichers. Das Format steht in
+    /// der letzten Seite (<see cref="EepromFormat"/>), Dateien im Format 2.2 haben noch keine.
     /// </summary>
     public static class EepromFile
     {

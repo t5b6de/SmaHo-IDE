@@ -147,7 +147,7 @@ namespace SmaHo_C_IDE.Core.Tests
         {
             byte[] image = Enumerable.Repeat((byte)0xFF, 65536).ToArray();
             new byte[] { 0x00, 0x00, 0x02 }.CopyTo(image, 0x0300); // NOT auf sich selbst
-            var decoded = EepromDecoder.Decode(image);
+            var decoded = EepromDecoder.Decode(EepromFormat.Upgrade(image));
 
             var arranged = AutoLayout.Arrange(decoded.Project!, decoded.Netlist!);
 

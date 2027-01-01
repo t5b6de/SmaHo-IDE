@@ -45,7 +45,19 @@ namespace SmaHo_C_IDE.Protocol.Tests
         /// <summary>Im Programmiermodus wurde etwas geschrieben, das Commit startet die Logik neu.</summary>
         public bool HasChanges { get; private set; }
 
-        /// <summary>Inhalt des EEPROM beim letzten Neustart der Logik; null = noch keiner.</summary>
+        /// <summary>
+        /// Format, das die Firmware beim Start der Logik verlangt, unabhängig von <see cref="Firmware"/>; null = ein früher Stand
+        /// ohne diese Prüfung.
+        /// </summary>
+        public (byte Major, byte Minor)? ExpectedFormat { get; set; } = (2, 3);
+
+        /// <summary>Die Logik ist zuletzt ohne gültige Formatseite gestartet und läuft leer.</summary>
+        public bool IsFormatRejected { get; private set; }
+
+        /// <summary>
+        /// Was die Logik seit ihrem letzten Neustart ausführt: der damalige Inhalt des EEPROM, ohne gültige Formatseite nur 0xFF;
+        /// null = noch kein Neustart.
+        /// </summary>
         public byte[]? StartedLogic { get; private set; }
 
         /// <summary>Wird nach jeder geschriebenen Seite aufgerufen, um Zwischenstände zu prüfen.</summary>
@@ -94,7 +106,28 @@ namespace SmaHo_C_IDE.Protocol.Tests
         {
             IsInConfigMode = false;
             HasChanges = false;
-            StartedLogic = [.. Eeprom];
+            IsFormatRejected = ExpectedFormat is { } format && !HasFormat(format.Major, format.Minor);
+            StartedLogic = IsFormatRejected ? Enumerable.Repeat((byte)0xFF, Eeprom.Length).ToArray() : [.. Eeprom];
+        }
+
+        private bool HasFormat(byte major, byte minor)
+        {
+            var page = Eeprom.AsSpan(^ControllerConnection.PageSize..);
+            ushort crc = Crc16.Compute(page[..^2]);
+            return page[0] == major && page[1] == minor && page[^2] == (byte)crc && page[^1] == (byte)(crc >> 8);
+        }
+
+        /// <summary>Gültige Formatseite, CRC-16 in Little Endian (<c>eeprom-speicherlayout.md</c>, §4.8).</summary>
+        /// <param name="reserved">Füllt die reservierten Bytes.</param>
+        public static byte[] CreateFormatPage(byte major, byte minor, byte reserved = 0xFF)
+        {
+            byte[] page = Enumerable.Repeat(reserved, ControllerConnection.PageSize).ToArray();
+            page[0] = major;
+            page[1] = minor;
+            ushort crc = Crc16.Compute(page.AsSpan(..^2));
+            page[^2] = (byte)crc;
+            page[^1] = (byte)(crc >> 8);
+            return page;
         }
 
         /// <summary>Führt den Befehl aus und liefert die Antwort der Firmware.</summary>
@@ -125,6 +158,7 @@ namespace SmaHo_C_IDE.Protocol.Tests
                     [
                         .. Status(StatusCode.Restarted),
                         .. Event(ControllerPacket.InfoResult, 2, 1, Firmware.Major, Firmware.Minor),
+                        .. IsFormatRejected ? Event(ControllerPacket.Text, "EEP FMT ERR"u8.ToArray()) : [],
                         .. Status(StatusCode.Ok)
                     ];
                 default:

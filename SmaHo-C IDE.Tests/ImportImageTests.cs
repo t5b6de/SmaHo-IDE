@@ -3,6 +3,7 @@ using SmaHo_C_IDE.Application;
 using SmaHo_C_IDE.Compiler;
 using SmaHo_C_IDE.Models;
 using SmaHo_C_IDE.Models.Project;
+using SmaHo_C_IDE.Protocol.Tests;
 using SmaHo_C_IDE.Services;
 using SmaHo_C_IDE.Views.Controls;
 using System.IO;
@@ -230,6 +231,85 @@ namespace SmaHo_C_IDE.Tests
             StringAssert.Contains(error, "B0:");
             StringAssert.Contains(error, "und weitere");
             StringAssert.Contains(error, "2.2");
+        }
+
+        /// <summary>Macht aus einem Abbild eins im Format 2.2, mit den Namen von Q252 bis Q255 in der letzten Seite.</summary>
+        private static void MakeLegacy(byte[] image)
+        {
+            image.AsSpan(0x9F80, 128).CopyTo(image.AsSpan(0xFF80));
+            image.AsSpan(0x9F80, 128).Fill(0xFF);
+        }
+
+        [TestMethod]
+        [DataRow(false, false)]
+        [DataRow(true, false)]
+        [DataRow(false, true)]
+        [DataRow(true, true)]
+        public void Format_2_2_wird_nur_nach_Rueckfrage_geoeffnet(bool isConfirmed, bool hasNames)
+        {
+            byte[] image = WriteImage(i =>
+            {
+                MakeLegacy(i);
+                if (hasNames)
+                    "Hof"u8.ToArray().Concat(new byte[29]).ToArray().CopyTo(i, 0xFF80);
+            });
+            string before = Text;
+            var asked = new List<string>();
+            _window.Confirm = question =>
+            {
+                asked.Add(question);
+                return isConfirmed;
+            };
+
+            Import();
+
+            StringAssert.Contains(asked.Single(), "Format 2.2");
+            Assert.IsFalse(asked[0].StartsWith("Achtung"));
+            Assert.IsEmpty(_errors);
+            Assert.IsTrue(((UIElement)_window.Content).IsEnabled);
+            CollectionAssert.AreEqual(image, File.ReadAllBytes(_source!));
+            if (!isConfirmed)
+            {
+                Assert.AreEqual(before, Text);
+                Assert.IsEmpty(_notices);
+                return;
+            }
+
+            StringAssert.Contains(_notices.Single(), "als Format 2.2 gelesen");
+            var project = Editor.ExportProject();
+            Assert.AreEqual(4, project.Pages.Sum(p => p.Gates.Count));
+            Assert.AreEqual(hasNames ? "Hof" : null, project.IoNames.SingleOrDefault(n => n.Type == GateType.DOut && n.Id == 252)?.Name);
+            CollectionAssert.AreEqual(EepromFormat.Upgrade(image), EepromCompiler.Compile(project).Image);
+        }
+
+        [TestMethod]
+        public void Beschaedigte_Formatseite_warnt_und_ergibt_keine_unsinnigen_Namen()
+        {
+            WriteImage(image => image[0xFF90] = 0x41);
+            string? asked = null;
+            _window.Confirm = question =>
+            {
+                asked = question;
+                return true;
+            };
+
+            Import();
+
+            StringAssert.StartsWith(asked, "Achtung: Die Formatseite ist ungültig");
+            StringAssert.Contains(_notices.Single(), "Q252 bis Q255");
+            Assert.AreEqual("Taster", Editor.ExportProject().IoNames.Single().Name);
+        }
+
+        [TestMethod]
+        public void Unbekanntes_Format_wird_nicht_geoeffnet()
+        {
+            WriteImage(image => FakeController.CreateFormatPage(2, 4).CopyTo(image, 0xFF80));
+            string before = Text;
+
+            Import();
+
+            StringAssert.Contains(_errors.Single(), "Format 2.4");
+            Assert.AreEqual(before, Text);
         }
 
         [TestMethod]

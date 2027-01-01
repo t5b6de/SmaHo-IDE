@@ -34,11 +34,13 @@ namespace SmaHo_C_IDE.Core.Tests
                 (0x0300, "CC 10 07"),
                 (0x0303, "02 FC 00"),
                 (0x0EB8, "01 FC 08 07 00 00 06"),
-                (0x10A7, "02 00 FC 00 F8"));
+                (0x10A7, "02 00 FC 00 F8"),
+                (0xFF80, "02 03"),
+                (0xFFFE, "A7 53"));
         }
 
         [TestMethod]
-        public void Leeres_Projekt_ergibt_geloeschten_Speicher()
+        public void Leeres_Projekt_enthaelt_nur_die_Formatseite()
         {
             AssertImage(CompileImage());
         }
@@ -237,12 +239,20 @@ namespace SmaHo_C_IDE.Core.Tests
             AddName(GateType.DIn, 255, full);
             AddName(GateType.DOut, 1, "Licht");
             AddName(GateType.DOut, 2, "  ");
+            AddName(GateType.DOut, 251, "Q251");
+            for (int id = 252; id < 256; id++)
+                AddName(GateType.DOut, id, $"Q{id}");
             AddName(GateType.VIn, 0, "App");
             AddName(GateType.VIn, 127, full);
             AddName(GateType.VOut, 1, "Büro");
             AddName(GateType.VOut, 127, full);
 
             AssertImage(CompileImage(),
+                (0x9F80, "51 32 35 32" + string.Concat(Enumerable.Repeat(" 00", 28))),
+                (0x9FA0, "51 32 35 33" + string.Concat(Enumerable.Repeat(" 00", 28))),
+                (0x9FC0, "51 32 35 34" + string.Concat(Enumerable.Repeat(" 00", 28))),
+                (0x9FE0, "51 32 35 35" + string.Concat(Enumerable.Repeat(" 00", 28))),
+                (0xFF60, "51 32 35 31" + string.Concat(Enumerable.Repeat(" 00", 28))),
                 (0xA000, "41 70 70" + string.Concat(Enumerable.Repeat(" 00", 29))),
                 (0xAFE0, string.Join(' ', Enumerable.Repeat("78", 32))),
                 (0xB020, "42 C3 BC 72 6F" + string.Concat(Enumerable.Repeat(" 00", 27))),
@@ -380,10 +390,12 @@ namespace SmaHo_C_IDE.Core.Tests
         private static string Hex(byte[] image, int address, int length) =>
             string.Join(' ', image.Skip(address).Take(length).Select(b => b.ToString("X2")));
 
-        /// <summary>Vergleicht das gesamte Abbild; alle nicht genannten Bytes müssen 0xFF sein.</summary>
+        /// <summary>Vergleicht das gesamte Abbild; alle nicht genannten Bytes müssen 0xFF sein, außer der Formatseite.</summary>
         private static void AssertImage(byte[] actual, params (int Address, string Bytes)[] expected)
         {
             byte[] image = Enumerable.Repeat((byte)0xFF, 65536).ToArray();
+            new byte[] { 0x02, 0x03 }.CopyTo(image, 0xFF80);
+            new byte[] { 0xA7, 0x53 }.CopyTo(image, 0xFFFE);
             foreach (var (address, bytes) in expected)
                 Convert.FromHexString(bytes.Replace(" ", "")).CopyTo(image, address);
 

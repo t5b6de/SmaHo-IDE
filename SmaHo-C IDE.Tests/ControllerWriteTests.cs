@@ -250,13 +250,13 @@ namespace SmaHo_C_IDE.Tests
         public void Freier_Bereich_bleibt_unangetastet()
         {
             _controller.Eeprom[45 * 128] = 0x12;
-            _controller.Eeprom[0x9FFF] = 0x34;
+            _controller.Eeprom[0x9F7F] = 0x34;
 
             Upload();
 
             Assert.IsFalse(Write.IsError, Write.Text);
             Assert.AreEqual(0x12, _controller.Eeprom[45 * 128]);
-            Assert.AreEqual(0x34, _controller.Eeprom[0x9FFF]);
+            Assert.AreEqual(0x34, _controller.Eeprom[0x9F7F]);
         }
 
         [TestMethod]
@@ -401,7 +401,12 @@ namespace SmaHo_C_IDE.Tests
         /// <summary>Nach jeder Stelle, an der es scheitern kann, gelingt ein neuer Versuch, auch im Programmiermodus.</summary>
         [TestMethod]
         [DataRow(1, "bisherige Logik läuft unverändert", DisplayName = "Bei den Namen")]
-        [DataRow(4, "Logik in der Steuerung ist unvollständig", DisplayName = "Bei der Logik")]
+        [DataRow(2, "bisherige Logik läuft unverändert", DisplayName = "Beim letzten Namen")]
+        [DataRow(3, "Logik in der Steuerung ist unvollständig", DisplayName = "Beim Ungültigmachen")]
+        [DataRow(4, "Logik in der Steuerung ist unvollständig", DisplayName = "Beim Leeren der Eingänge")]
+        [DataRow(5, "Logik in der Steuerung ist unvollständig", DisplayName = "Beim ersten Gatter")]
+        [DataRow(8, "Logik in der Steuerung ist unvollständig", DisplayName = "Bei den Eingängen")]
+        [DataRow(9, "noch nicht als gültig gekennzeichnet", DisplayName = "Bei der Formatseite")]
         public void Verbindungsverlust_beim_Schreiben(int lastWrite, string expected)
         {
             _controller.Handler = (request, _) =>
@@ -453,22 +458,39 @@ namespace SmaHo_C_IDE.Tests
 
             Upload();
 
-            AssertError("nicht richtig schreiben", "unvollständig", "nicht neu starten");
+            AssertError("nicht richtig schreiben", "unvollständig", "Nach einem Neustart", "Ausgänge sind aus");
             Assert.AreEqual(0, Count(HostCommand.Commit));
         }
 
+        /// <summary>Ein Neustart vor jeder der neun Seiten: Bis dahin läuft die alte Logik oder gar keine, nie eine halbe.</summary>
         [TestMethod]
-        public void Neustart_der_Steuerung_mitten_im_Schreiben_wird_fortgesetzt()
+        [DataRow(1)]
+        [DataRow(2)]
+        [DataRow(3)]
+        [DataRow(4)]
+        [DataRow(5)]
+        [DataRow(6)]
+        [DataRow(7)]
+        [DataRow(8)]
+        [DataRow(9)]
+        public void Neustart_der_Steuerung_mitten_im_Schreiben_wird_fortgesetzt(int write)
         {
+            byte[]? interim = null;
             _controller.Handler = (request, _) =>
             {
-                if (request.Command == (byte)HostCommand.WriteEeprom && Count(HostCommand.WriteEeprom) == 4)
+                if (request.Command == (byte)HostCommand.WriteEeprom && Count(HostCommand.WriteEeprom) == write)
+                {
                     _controller.Restart();
+                    interim = _controller.StartedLogic;
+                }
+
                 return _controller.AnswerAsync(request);
             };
 
             Upload();
 
+            byte[] expected = write <= 3 ? _before : Enumerable.Repeat((byte)0xFF, 65536).ToArray();
+            CollectionAssert.AreEqual(expected[..(45 * 128)], interim![..(45 * 128)]);
             AssertSuccess();
             Assert.AreEqual(2, Count(HostCommand.EnterConfigMode));
         }
@@ -628,12 +650,242 @@ namespace SmaHo_C_IDE.Tests
                 StringAssert.Contains(question, "Achtung");
                 StringAssert.Contains(question, "außerhalb der Bereiche");
                 CollectionAssert.AreEqual(old[..(45 * 128)], _controller.Eeprom[..(45 * 128)]);
-                CollectionAssert.AreEqual(old[0xA000..], _controller.Eeprom[0xA000..]);
-                CollectionAssert.AreEqual(_before[(45 * 128)..0xA000], _controller.Eeprom[(45 * 128)..0xA000]);
+                CollectionAssert.AreEqual(old[0x9F80..], _controller.Eeprom[0x9F80..]);
+                Assert.IsTrue(_controller.IsFormatRejected, "Der alte Inhalt wird nicht ausgeführt");
+                Assert.IsFalse(Write.IsError, Write.Text);
+                StringAssert.Contains(Write.Text, "läuft wie angekündigt leer");
+                CollectionAssert.AreEqual(_before[(45 * 128)..0x9F80], _controller.Eeprom[(45 * 128)..0x9F80]);
             }
 
             StringAssert.Contains(questions.Single(), "älteren Firmware");
             StringAssert.Contains(questions[0], "unerwartet schalten");
+        }
+
+        private byte[][] WrittenPages(int page) => _controller.Requests
+            .Where(r => r.Command == (byte)HostCommand.WriteEeprom && FakeController.GetPage(r) == page)
+            .Select(r => r.Data[2..^1]).ToArray();
+
+        /// <summary>Namen zuerst, dann die Formatseite ungültig, die Logik, zuletzt die gültige Formatseite und das Commit.</summary>
+        [TestMethod]
+        public void Reihenfolge_beim_Schreiben()
+        {
+            Upload();
+
+            Assert.AreEqual("384 450 511 0 6 17 29 0 511", string.Join(" ", _controller.Requests
+                .Where(r => r.Command == (byte)HostCommand.WriteEeprom).Select(FakeController.GetPage)));
+            Assert.IsTrue(WrittenPages(511)[0].All(b => b == 0xFF));
+            CollectionAssert.AreEqual(FakeController.CreateFormatPage(2, 3), WrittenPages(511)[1]);
+        }
+
+        /// <summary>Neue Firmware, im EEPROM steht noch derselbe Schaltplan im Format 2.2 mit einem Namen für Q252.</summary>
+        [TestMethod]
+        [DataRow(true, DisplayName = "Neue Firmware")]
+        [DataRow(false, DisplayName = "Noch ein Stand ohne Formatprüfung")]
+        public void Inhalt_im_Format_2_2_wird_umgestellt(bool checksFormat)
+        {
+            var project = CreateNew();
+            project.IoNames.Add(new IoNameDocument { Type = GateType.DOut, Id = 252, Name = "Hof" });
+            Editor.LoadProject(project);
+            byte[] target = Target;
+            target.CopyTo(_controller.Eeprom, 0);
+            target.AsSpan(0x9F80, 128).CopyTo(_controller.Eeprom.AsSpan(0xFF80));
+            _controller.Eeprom.AsSpan(0x9F80, 128).Fill(0xFF);
+            _controller.ExpectedFormat = checksFormat ? (2, 3) : null;
+
+            string question = Upload();
+
+            StringAssert.Contains(question, "2 Seiten");
+            StringAssert.Contains(question, "umgestellt");
+            AssertSuccess();
+            Assert.HasCount(1, WrittenPages(511), "Ungültig war die Seite schon");
+        }
+
+        [TestMethod]
+        public void Reservierte_Bytes_ueberstehen_auch_einen_Abbruch()
+        {
+            byte[] page = FakeController.CreateFormatPage(2, 3, 0x21);
+            page.CopyTo(_controller.Eeprom, 0xFF80);
+            _controller.Handler = (request, _) =>
+            {
+                if (Count(HostCommand.WriteEeprom) < 6)
+                    return _controller.AnswerAsync(request);
+                _controller.Disconnect();
+                return Task.CompletedTask;
+            };
+            Upload();
+            Assert.IsTrue(Write.IsError);
+            _controller.Handler = null;
+
+            Retry();
+
+            Assert.IsFalse(Write.IsError, Write.Text);
+            CollectionAssert.AreEqual(page, _controller.Eeprom[0xFF80..]);
+            CollectionAssert.AreEqual(Target[..0xFF80], _controller.StartedLogic![..0xFF80]);
+
+            Wait(_window.WriteControllerAsync());
+            StringAssert.Contains(Write.Text, "bereits unverändert");
+        }
+
+        [TestMethod]
+        public void Abgelehntes_Format_gilt_nicht_als_Erfolg()
+        {
+            _controller.ExpectedFormat = (2, 4);
+
+            Upload();
+
+            AssertError("anderes Format", "läuft deshalb leer", "Ausgänge sind aus", Backups.Single());
+            CollectionAssert.AreEqual(Target, _controller.Eeprom);
+            Assert.IsTrue(Write.CanRetry);
+
+            // Der Inhalt stimmt schon, trotzdem darf ein neuer Versuch nicht "unverändert" melden
+            Retry();
+            AssertError("anderes Format");
+
+            _controller.ExpectedFormat = (2, 3); // Firmware aktualisiert
+            Retry();
+            AssertSuccess();
+            Wait(_window.WriteControllerAsync());
+            StringAssert.Contains(Write.Text, "bereits unverändert");
+        }
+
+        /// <summary>Die Firmware kann inzwischen aktualisiert sein, dann wäre die alte Seite wieder gültig.</summary>
+        [TestMethod]
+        public void Geaenderte_Logik_nach_abgelehntem_Format_macht_die_Seite_zuerst_ungueltig()
+        {
+            _controller.ExpectedFormat = (2, 4);
+            Upload();
+            _controller.ExpectedFormat = (2, 3);
+            Editor.LoadProject(CreateOld());
+
+            Upload();
+
+            AssertSuccess();
+            Assert.HasCount(4, WrittenPages(511));
+            Assert.IsTrue(WrittenPages(511)[2].All(b => b == 0xFF));
+        }
+
+        [TestMethod]
+        public void Abbrechen_der_Nachpruefung_verschweigt_das_abgelehnte_Format_nicht()
+        {
+            _controller.ExpectedFormat = (2, 4);
+            _controller.Handler = (request, _) =>
+                _controller.StartedLogic != null && request.Command == (byte)HostCommand.ReadEeprom ? Task.CompletedTask : _controller.AnswerAsync(request);
+            var writing = _window.WriteControllerAsync();
+            WaitUntil(() => Write.IsAsking);
+            Write.Confirm();
+            WaitUntil(() => _controller.StartedLogic != null && Write.CanCancel);
+
+            Write.Cancel();
+            Wait(writing);
+
+            StringAssert.Contains(Write.Text, "lehnt ihr Format ab");
+            Assert.IsFalse(Write.Text.Contains("neue Logik läuft"));
+        }
+
+        [TestMethod]
+        public void Unbekanntes_Format_in_der_Steuerung_warnt_vor_dem_Ueberschreiben()
+        {
+            FakeController.CreateFormatPage(2, 4).CopyTo(_controller.Eeprom, 0xFF80);
+            var writing = _window.WriteControllerAsync();
+            WaitUntil(() => Write.IsAsking);
+
+            StringAssert.StartsWith(Write.Text, "Achtung");
+            StringAssert.Contains(Write.Text, "unbekannte Format 2.4");
+            Assert.AreEqual(0, Count(HostCommand.EnterConfigMode));
+
+            Write.Cancel();
+            Wait(writing);
+        }
+
+        private string WriteFile(byte[] image)
+        {
+            string path = Path.Combine(_folder, "Datei.bin");
+            File.WriteAllBytes(path, image);
+            _window.ChooseImageToRestore = () => path;
+            return path;
+        }
+
+        /// <summary>Sicherung im Format 2.2: umgestellt in die Steuerung, die Datei bleibt, wie sie ist.</summary>
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void Sicherung_im_Format_2_2_wird_nach_Hinweis_umgestellt(bool isConfirmed)
+        {
+            byte[] old = [.. _before];
+            old.AsSpan(0xFF80).Clear();
+            for (int slot = 0; slot < 4; slot++)
+                "Alt"u8.CopyTo(old.AsSpan(0xFF80 + (32 * slot)));
+            string path = WriteFile(old);
+            string? asked = null;
+            _window.Confirm = question =>
+            {
+                asked = question;
+                return isConfirmed;
+            };
+
+            var writing = _window.RestoreControllerAsync();
+            if (isConfirmed)
+                StringAssert.Contains(ConfirmAndFinish(writing), "auf das Format 2.3 umgestellt");
+            else
+                Wait(writing);
+
+            StringAssert.Contains(asked, "Format 2.2");
+            Assert.IsFalse(asked!.Contains("Achtung"));
+            CollectionAssert.AreEqual(old, File.ReadAllBytes(path));
+            Assert.AreEqual(isConfirmed ? 1 : 0, _controller.ConnectionCount);
+            if (!isConfirmed)
+                return;
+
+            Assert.IsFalse(Write.IsError, Write.Text);
+            CollectionAssert.AreEqual(EepromFormat.Upgrade(old), _controller.StartedLogic);
+            CollectionAssert.AreEqual(old[0xFF80..], _controller.Eeprom[0x9F80..0xA000]);
+        }
+
+        [TestMethod]
+        public void Sicherung_mit_beschaedigter_Formatseite_braucht_eine_eigene_Bestaetigung()
+        {
+            byte[] image = [.. _before];
+            image[0xFF90] = 0x41;
+            WriteFile(image);
+            _controller.Eeprom[0xE120] = 0x42; // sonst gäbe es nichts zu schreiben
+            string? asked = null;
+            _window.Confirm = question =>
+            {
+                asked = question;
+                return true;
+            };
+
+            StringAssert.Contains(ConfirmAndFinish(_window.RestoreControllerAsync()), "Achtung");
+
+            StringAssert.StartsWith(asked, "Achtung: Die Formatseite ist ungültig");
+            CollectionAssert.AreEqual(_before, _controller.StartedLogic);
+        }
+
+        [TestMethod]
+        public void Sicherung_in_unbekanntem_Format_wird_abgelehnt()
+        {
+            byte[] image = [.. _before];
+            FakeController.CreateFormatPage(3, 0).CopyTo(image, 0xFF80);
+            WriteFile(image);
+
+            Wait(_window.RestoreControllerAsync());
+
+            StringAssert.Contains(_errors.Single(), "Format 3.0");
+            Assert.AreEqual(0, _controller.ConnectionCount);
+        }
+
+        [TestMethod]
+        public void Leere_Datei_ergibt_eine_gueltige_leere_Konfiguration()
+        {
+            WriteFile(Enumerable.Repeat((byte)0xFF, 65536).ToArray());
+
+            string question = ConfirmAndFinish(_window.RestoreControllerAsync());
+
+            StringAssert.Contains(question, "Die Datei ist leer");
+            Assert.IsFalse(Write.IsError, Write.Text);
+            Assert.IsFalse(_controller.IsFormatRejected);
+            Assert.IsTrue(_controller.Eeprom.Take(0xFF80).All(b => b == 0xFF));
+            CollectionAssert.AreEqual(FakeController.CreateFormatPage(2, 3), _controller.Eeprom[0xFF80..]);
         }
 
         /// <summary>Der Dekoder nimmt die Schleife an, in der Steuerung blockiert sie die Logik.</summary>

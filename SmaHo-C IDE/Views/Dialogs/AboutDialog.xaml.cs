@@ -11,8 +11,8 @@ namespace SmaHo_C_IDE.Views.Dialogs
         {
             InitializeComponent();
             VersionLabel.Text = $"Version {typeof(AboutDialog).Assembly.GetName().Version!.ToString(3)}";
-            FirmwareLabel.Text = $"Unterstützte Firmware: EEPROM-Abbilder ab Version {EepromLayout.MinFirmwareVersion}, Lesen und Übertragen ab dem " +
-                $"aktuellen Stand von {ControllerInfo.MinFirmware}";
+            FirmwareLabel.Text = $"Unterstützte Firmware: ab dem aktuellen Stand von {ControllerInfo.MinFirmware}. Format der EEPROM-Abbilder: " +
+                $"{EepromFormat.Current}, lesbar auch {EepromFormat.Legacy}";
         }
     }
 }
