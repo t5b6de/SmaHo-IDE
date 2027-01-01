@@ -81,7 +81,8 @@ namespace SmaHo_C_IDE.Tests
             StringAssert.Contains(dialog.Title, "SmaHo-C IDE");
             // Jahr.Monat.Nummer des Releases
             StringAssert.Matches(dialog.VersionLabel.Text, new(@"^Version \d{2}\.([1-9]|1[0-2])\.[1-9]\d*$"));
-            StringAssert.Contains(dialog.FirmwareLabel.Text, "2.2");
+            StringAssert.Contains(dialog.FirmwareLabel.Text, "Abbilder ab Version 2.2");
+            StringAssert.Contains(dialog.FirmwareLabel.Text, "aktuellen Stand von 2.3");
         }
 
         [TestMethod]

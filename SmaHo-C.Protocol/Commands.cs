@@ -44,7 +44,7 @@ namespace SmaHo_C_IDE.Protocol
         InvalidCommand = (byte)'I',
 
         MissingData = (byte)'M',
-        /// <summary>Bei den hier benutzten Befehlen nur: Prüfsumme der Seite falsch.</summary>
+        /// <summary>Bei den hier benutzten Befehlen nur: CRC-8 der Seite falsch. Beschädigte Pakete beantwortet die Firmware gar nicht.</summary>
         InvalidParameter = (byte)'P',
 
         /// <summary>Kommt auch von sich aus, wenn ein Expander ausfällt.</summary>

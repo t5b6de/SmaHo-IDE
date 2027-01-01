@@ -21,10 +21,16 @@ namespace SmaHo_C_IDE.Protocol
         private readonly Channel<Packet> _received = Channel.CreateUnbounded<Packet>();
         private readonly CancellationTokenSource _closing = new();
         private readonly SemaphoreSlim _openCommand = new(1, 1);
+        private readonly PacketParser _parser = new();
         private readonly Task _receiving;
 
         /// <summary>Ein Befehl blieb ohne Abschluss, seine Antwort kann noch eintreffen.</summary>
         private bool _mayAnswerLate;
+
+        /// <summary>Mindestens ein Paket mit richtiger CRC-16 ist angekommen: Die Firmware beherrscht das Format.</summary>
+        private volatile bool _hasReceivedPacket;
+
+        private volatile bool _isFirmwareTooOld;
 
         private enum AnswerMatch
         {
@@ -80,9 +86,31 @@ namespace SmaHo_C_IDE.Protocol
             }
         }
 
-        /// <summary>Prüft, ob die Steuerung antwortet. Geht auch im Programmiermodus.</summary>
-        public Task PingAsync(CancellationToken cancellationToken = default) =>
-            ExecuteAsync(HostCommand.Ping, [], matchAnswer: null, cancellationToken);
+        /// <summary>
+        /// Prüft, ob die Steuerung antwortet und das Paketformat mit CRC-16 beherrscht. Geht auch im Programmiermodus. Muss der
+        /// erste Befehl sein: Nur hier wird alte Firmware erkannt.
+        /// </summary>
+        /// <exception cref="ControllerException">Auch <see cref="ControllerError.FirmwareTooOld"/>.</exception>
+        public async Task PingAsync(CancellationToken cancellationToken = default)
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                int legacyOkCount = _parser.LegacyOkCount;
+                var (_, error) = await ExecuteOnceAsync(HostCommand.Ping, [], matchAnswer: null, cancellationToken).ConfigureAwait(false);
+                if (error == null)
+                    return;
+
+                // Die vier Bytes können auch zufällig in beschädigten Daten stehen. Jedes gültige Paket widerlegt alte Firmware
+                if (error == ControllerError.NoAnswer && !_hasReceivedPacket && _parser.LegacyOkCount != legacyOkCount)
+                {
+                    _isFirmwareTooOld = true;
+                    throw CreateException(HostCommand.Ping, ControllerError.FirmwareTooOld);
+                }
+
+                if (attempt >= _options.Attempts)
+                    throw CreateException(HostCommand.Ping, error.Value);
+            }
+        }
 
         /// <summary>Im Programmiermodus lehnt die Steuerung das ab (<see cref="ControllerError.Rejected"/>).</summary>
         public async Task<ControllerInfo> ReadInfoAsync(CancellationToken cancellationToken = default)
@@ -200,7 +228,7 @@ namespace SmaHo_C_IDE.Protocol
             }
         }
 
-        /// <returns>Die <see cref="PageSize"/> Byte der Seite, Prüfsumme geprüft.</returns>
+        /// <returns>Die <see cref="PageSize"/> Byte der Seite, CRC-8 geprüft.</returns>
         public async Task<byte[]> ReadPageAsync(int page, CancellationToken cancellationToken = default)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(page);
@@ -287,14 +315,21 @@ namespace SmaHo_C_IDE.Protocol
             ControllerError.WriteFailed =>
                 "Eine Seite ließ sich mehrmals nicht richtig schreiben. Vielleicht ist das EEPROM der Steuerung defekt.",
             ControllerError.WrongChecksum =>
-                "Die Daten kamen mehrmals mit falscher Prüfsumme an. Die Verbindung zwischen Netzwerkmodul und Steuerung ist gestört.",
+                "Die Prüfsumme der EEPROM-Seite war mehrmals falsch, obwohl die Pakete unbeschädigt ankamen. Der Fehler liegt daher " +
+                "wahrscheinlich in der Steuerung und nicht an der Leitung.",
+            ControllerError.FirmwareTooOld =>
+                $"Die Firmware der Steuerung ist zu alt, sie antwortet im früheren Paketformat ohne Prüfsumme. {ControllerInfo.FirmwareHint}",
             _ =>
                 "Das Netzwerkmodul ist verbunden, aber die Steuerung antwortet nicht. Oft ist noch ein anderes Programm verbunden, z. B. ioBroker: " +
-                "Bitte dort die Verbindung trennen und es erneut versuchen."
+                "Bitte dort die Verbindung trennen und es erneut versuchen. Auch eine gestörte Leitung zwischen Netzwerkmodul und Steuerung ist " +
+                "möglich: Beschädigte Pakete bleiben unbeantwortet."
         });
 
         private async Task SendAsync(byte[] request, CancellationToken cancellationToken)
         {
+            if (_isFirmwareTooOld)
+                throw CreateException(HostCommand.Ping, ControllerError.FirmwareTooOld);
+
             try
             {
                 // In einem Stück: Die Firmware verwirft ein Paket, das 200 ms lang stockt
@@ -412,20 +447,22 @@ namespace SmaHo_C_IDE.Protocol
         /// <summary>Liest dauernd mit, unabhängig von Befehlen: Ein abgelaufenes Warten kann so kein Paket zerreißen.</summary>
         private async Task ReceiveAsync()
         {
-            var parser = new PacketParser();
             byte[] buffer = new byte[4096];
             Exception? error = null;
             try
             {
-                var lastData = Stopwatch.StartNew();
-                while (await _stream.ReadAsync(buffer, _closing.Token).ConfigureAwait(false) is > 0 and int count)
+                while (true)
                 {
-                    if (lastData.Elapsed > _options.PacketGap)
-                        parser.Reset();
-                    lastData.Restart();
+                    var reading = _stream.ReadAsync(buffer, _closing.Token).AsTask();
 
-                    foreach (var packet in parser.Push(buffer.AsSpan(0, count)))
-                        _received.Writer.TryWrite(packet);
+                    // Ein falscher Anfang darf eine Antwort dahinter nicht aufhalten, bis zufällig wieder Daten kommen
+                    if (_parser.HasPendingBytes && !await CompletesWithinAsync(reading, _options.PacketGap).ConfigureAwait(false))
+                        Publish(_parser.Flush());
+
+                    int count = await reading.ConfigureAwait(false);
+                    if (count == 0)
+                        break;
+                    Publish(_parser.Push(buffer.AsSpan(0, count)));
                 }
             }
             catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException)
@@ -434,7 +471,37 @@ namespace SmaHo_C_IDE.Protocol
             }
 
             _received.Writer.TryComplete(error);
+
+            void Publish(IReadOnlyList<Packet> packets)
+            {
+                foreach (var packet in packets)
+                {
+                    _hasReceivedPacket = true;
+                    if (HasRequiredData(packet))
+                        _received.Writer.TryWrite(packet);
+                }
+            }
         }
+
+        private static async Task<bool> CompletesWithinAsync(Task task, TimeSpan time)
+        {
+            using var timeout = new CancellationTokenSource();
+            await Task.WhenAny(task, Task.Delay(time, timeout.Token)).ConfigureAwait(false);
+            await timeout.CancelAsync().ConfigureAwait(false);
+            return task.IsCompleted;
+        }
+
+        /// <summary>
+        /// Schützt die Auswertung der Antworten vor zu kurzen Daten. Gehört nicht in den Parser: Ein Paket mit richtiger CRC-16
+        /// ist echt, und neuere Firmware darf Daten anhängen.
+        /// </summary>
+        private static bool HasRequiredData(Packet packet) => (ControllerPacket)packet.Command switch
+        {
+            ControllerPacket.Status => packet.Data.Length >= 1,
+            ControllerPacket.InfoResult => packet.Data.Length >= 4,
+            ControllerPacket.EepromData => packet.Data.Length == 2 + PageSize + 1,
+            _ => true
+        };
 
         public async ValueTask DisposeAsync()
         {

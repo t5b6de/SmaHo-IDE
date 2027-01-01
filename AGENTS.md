@@ -18,7 +18,7 @@ WPF desktop schematic editor (`.NET 10`, `net10.0-windows`) for a custom Smart H
 | `SmaHo-C IDE/` | Editor (WPF): `Application/` (logic of editor and pages), `ViewModels/`, `Views/`, `Services/`, `Helper/`, `Printing/` |
 | `SmaHo-C.Core.Tests/`, `SmaHo-C.Protocol.Tests/`, `SmaHo-C IDE.Tests/` | MSTest; tests that need only `Core` or `Protocol` belong into the first two |
 | `SmaHo-C Debugger/` | TCP raw-packet debugger, only a reference. Not developed further |
-| `../SmahoC-Firmware/docs/` | Sibling repo (may be missing), **source of truth** for gate behaviour (`logikprozessor.md`), EEPROM (`eeprom-speicherlayout.md`) and packets (`uart-protokoll.md`). Target: firmware >= 2.2 |
+| `../SmahoC-Firmware/docs/` | Sibling repo (may be missing), **source of truth** for gate behaviour (`logikprozessor.md`), EEPROM (`eeprom-speicherlayout.md`) and packets (`uart-protokoll.md`). Target: EEPROM image for firmware >= 2.2, connection only with the current state of 2.3 (CRC-16 in every packet) |
 
 ## 3. Where to Find What
 Code paths are relative to `SmaHo-C IDE/`; `Models/`, `Compiler/` and `Layout/` lie in `SmaHo-C.Core/`. Test classes are in `SmaHo-C IDE.Tests/`, those marked (C) in `SmaHo-C.Core.Tests/`, (P) in `SmaHo-C.Protocol.Tests/`.

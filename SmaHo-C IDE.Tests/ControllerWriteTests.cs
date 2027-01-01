@@ -297,16 +297,30 @@ namespace SmaHo_C_IDE.Tests
 
         [TestMethod]
         [DataRow(1, 20)]
-        [DataRow(2, 1)]
+        [DataRow(2, 2)]
         public void Alte_Firmware_wird_abgelehnt(int major, int minor)
         {
             _controller.Firmware = ((byte)major, (byte)minor);
 
             Wait(_window.WriteControllerAsync());
 
-            AssertError($"Firmware {major}.{minor}", "2.2", "nichts geschrieben");
+            AssertError($"Firmware {major}.{minor}", "aktuelle Stand der Firmware 2.3", "nichts geschrieben");
             AssertUntouched();
             Assert.AreEqual(0, Count(HostCommand.ReadEeprom));
+        }
+
+        /// <summary>Auch frühe Stände von 2.3 benutzen noch das Paketformat ohne CRC-16. Nach dem Ping folgt kein Befehl mehr.</summary>
+        [TestMethod]
+        public void Firmware_ohne_CRC_wird_am_Ping_erkannt()
+        {
+            _controller.IsLegacy = true;
+
+            Wait(_window.WriteControllerAsync());
+
+            AssertError("Firmware der Steuerung ist zu alt", "aktuelle Stand der Firmware 2.3", "nichts geschrieben");
+            AssertUntouched();
+            Assert.IsFalse(Write.CanRetry);
+            Assert.AreEqual((byte)HostCommand.Ping, _controller.Requests.Single().Command);
         }
 
         [TestMethod]
@@ -502,14 +516,14 @@ namespace SmaHo_C_IDE.Tests
         }
 
         [TestMethod]
-        public void Unbekannte_Firmware_im_Programmiermodus_wird_in_der_Rueckfrage_genannt()
+        public void Im_Programmiermodus_nennt_die_Rueckfrage_die_Mindestversion()
         {
             _controller.IsInConfigMode = true;
 
             string question = Upload();
 
-            StringAssert.Contains(question, "Firmware unbekannt");
-            StringAssert.Contains(question, "nur fortfahren, wenn es sicher Version 2.2");
+            StringAssert.Contains(question, "noch im Programmiermodus");
+            StringAssert.Contains(question, "(Firmware 2.3 oder neuer)");
             AssertSuccess();
         }
 

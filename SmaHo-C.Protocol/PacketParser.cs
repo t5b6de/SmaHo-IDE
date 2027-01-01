@@ -1,57 +1,102 @@
+using System.Runtime.InteropServices;
+
 namespace SmaHo_C_IDE.Protocol
 {
     /// <summary>
-    /// Findet Pakete im Datenstrom der Steuerung. Die Stücke dürfen beliebig geteilt sein. Es gibt kein Escaping und keine
-    /// Prüfsumme über das Paket: Nach verlorenen Bytes kann ein 0x5A in den Daten wie ein Anfang aussehen. Ein unmöglicher
-    /// Anfang wird daher übersprungen und gleich dahinter weitergesucht.
+    /// Findet Pakete im Datenstrom der Steuerung. Die Stücke dürfen beliebig geteilt sein. Es gibt kein Escaping: Nach
+    /// verlorenen Bytes kann ein 0x5A in Länge, Daten oder CRC wie ein Anfang aussehen. Nach einem ungültigen Paket wird
+    /// daher ab dem Längenbyte weitergesucht. Was ein Befehl an Daten haben muss, prüft erst der Empfänger.
     /// </summary>
     public sealed class PacketParser
     {
+        /// <summary>
+        /// <c>ST G</c> der Firmware bis 2.2 und früher Stände von 2.3, ohne CRC. Im neuen Format ist die Länge 2 ungültig.
+        /// </summary>
+        private static ReadOnlySpan<byte> LegacyOk => [Packet.Sync, 0x02, (byte)ControllerPacket.Status, (byte)StatusCode.Ok];
+
         private readonly List<byte> _buffer = [];
+        private volatile int _legacyOkCount;
+
+        /// <summary>Es liegt ein angefangenes Paket vor. Kommt nichts mehr nach, ist <see cref="Flush"/> nötig.</summary>
+        public bool HasPendingBytes => _buffer.Count > 0;
+
+        /// <summary>So oft kam außerhalb gültiger Pakete ein OK im alten Format vor. Auch aus einem anderen Thread lesbar.</summary>
+        public int LegacyOkCount => _legacyOkCount;
 
         public IReadOnlyList<Packet> Push(ReadOnlySpan<byte> bytes)
         {
             _buffer.AddRange(bytes);
+            return Scan(isComplete: false);
+        }
+
+        /// <summary>
+        /// Nach einer Empfangspause: Angefangene Pakete sind abgerissen oder waren keine. Liefert, was hinter ihnen vollständig
+        /// angekommen ist, und verwirft den Rest.
+        /// </summary>
+        public IReadOnlyList<Packet> Flush() => Scan(isComplete: true);
+
+        /// <param name="isComplete">Es kommt nichts mehr nach: Unvollständiges ist ungültig.</param>
+        private List<Packet> Scan(bool isComplete)
+        {
             var packets = new List<Packet>();
+            var buffer = CollectionsMarshal.AsSpan(_buffer);
             int start = 0;
             while (true)
             {
-                while (start < _buffer.Count && _buffer[start] != Packet.Sync)
-                    start++;
-
-                int available = _buffer.Count - start;
-                if (available < 2)
-                    break;
-
-                int length = _buffer[start + 1];
-                if (length is < 1 or > Packet.MaxLength || (available > 2 && !IsPlausible(_buffer[start + 2], length)))
+                int offset = buffer[start..].IndexOf(Packet.Sync);
+                if (offset < 0)
                 {
-                    start++;
-                    continue;
+                    start = buffer.Length;
+                    break;
                 }
 
-                if (available < 2 + length)
-                    break;
+                start += offset;
+                var rest = buffer[start..];
+                int? size = GetSize(rest);
+                if (size > rest.Length)
+                {
+                    if (!isComplete)
+                        break;
+                    size = null;
+                }
 
-                packets.Add(new Packet(_buffer[start + 2], _buffer.GetRange(start + 3, length - 1).ToArray()));
-                start += 2 + length;
+                if (size is not { } count)
+                {
+                    start++;
+                }
+                else if (count == LegacyOk.Length)
+                {
+                    _legacyOkCount++;
+                    start += count;
+                }
+                else if (Crc16.Compute(rest[1..count]) == 0)
+                {
+                    packets.Add(new Packet(rest[2], rest[3..(count - Packet.CrcSize)].ToArray()));
+                    start += count;
+                }
+                else
+                {
+                    start++;
+                }
             }
 
             _buffer.RemoveRange(0, start);
             return packets;
         }
 
-        /// <summary>Verwirft ein angefangenes Paket, dessen Rest nicht mehr kommt.</summary>
-        public void Reset() => _buffer.Clear();
-
-        /// <summary>Pakete mit fester Länge. Unbekannte Befehle sind erlaubt, neuere Firmware darf mehr senden.</summary>
-        private static bool IsPlausible(byte command, int length) => (ControllerPacket)command switch
+        /// <returns>
+        /// Länge des Pakets am Anfang einschließlich Sync, soweit schon bekannt; null = hier kann keins anfangen. Die Länge von
+        /// <see cref="LegacyOk"/> ist eindeutig, weil gültige Pakete größer sind.
+        /// </returns>
+        private static int? GetSize(ReadOnlySpan<byte> bytes)
         {
-            ControllerPacket.Status => length == 2,
-            ControllerPacket.InputChanged or ControllerPacket.OutputChanged or ControllerPacket.VirtualOutputChanged => length == 3,
-            ControllerPacket.ExpanderState or ControllerPacket.InfoResult => length == 5,
-            ControllerPacket.EepromData => length == 1 + 2 + ControllerConnection.PageSize + 1,
-            _ => true
-        };
+            if (bytes.Length < 2)
+                return 2;
+            if (bytes[1] is >= Packet.MinLength and <= Packet.MaxLength)
+                return 2 + bytes[1];
+
+            int known = Math.Min(bytes.Length, LegacyOk.Length);
+            return bytes[..known].SequenceEqual(LegacyOk[..known]) ? LegacyOk.Length : null;
+        }
     }
 }

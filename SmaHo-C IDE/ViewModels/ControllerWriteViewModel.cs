@@ -21,11 +21,9 @@ namespace SmaHo_C_IDE.ViewModels
         /// <summary>So oft wird nach einem Neustart der Steuerung mitten im Schreiben der Programmiermodus wieder eingeschaltet.</summary>
         private const int MaxReentries = 3;
 
-        private static readonly Version MinFirmware = Version.Parse(EepromLayout.MinFirmwareVersion);
-
         /// <summary>
         /// Im Programmiermodus nennt die Steuerung ihre Version nicht. Für einen neuen Versuch nach einem Fehler gilt daher die
-        /// zuletzt unter dieser Adresse gelesene.
+        /// zuletzt unter dieser Adresse gelesene. Ohne sie steht durch das Paketformat nur die Mindestversion fest.
         /// </summary>
         private readonly Dictionary<ControllerSettings, Version> _knownFirmware = [];
 
@@ -170,7 +168,7 @@ namespace SmaHo_C_IDE.ViewModels
             catch (ControllerException ex)
             {
                 IsError = true;
-                CanRetry = true;
+                CanRetry = ex.Error != ControllerError.FirmwareTooOld;
                 Text = $"{ex.Message}\n{DescribeState(run)}";
             }
             finally
@@ -206,11 +204,10 @@ namespace SmaHo_C_IDE.ViewModels
                 _knownFirmware[controller] = info.Firmware;
 
             var firmware = _knownFirmware.GetValueOrDefault(controller);
-            if (firmware < MinFirmware && firmware != null)
+            if (firmware != null && firmware < ControllerInfo.MinFirmware)
             {
                 IsError = true;
-                Text = $"Die Steuerung hat Firmware {firmware}, nötig ist mindestens Version {EepromLayout.MinFirmwareVersion}. " +
-                    "Ältere Versionen erwarten die Daten im EEPROM an anderen Adressen. Es wurde nichts geschrieben.";
+                Text = $"Die Steuerung hat Firmware {firmware}. {ControllerInfo.FirmwareHint} Es wurde nichts geschrieben.";
                 return;
             }
 
@@ -241,14 +238,6 @@ namespace SmaHo_C_IDE.ViewModels
             _knownFirmware[controller] = info.Firmware;
             run.Stage = Stage.Verifying;
             IsWriting = false;
-
-            if (info.Firmware < MinFirmware)
-            {
-                IsError = true;
-                Text = $"Geschrieben, aber die Steuerung hat Firmware {info.Firmware} und kann mit diesen Daten nichts anfangen (nötig ist mindestens " +
-                    $"Version {EepromLayout.MinFirmwareVersion}). Bitte die Firmware aktualisieren.{run.BackupText}";
-                return;
-            }
 
             await VerifyAsync(connection, request, update, info, run, cancellationToken);
         }
@@ -300,7 +289,7 @@ namespace SmaHo_C_IDE.ViewModels
             var lines = new List<string>
             {
                 $"{request.Name} an die Steuerung {controller.Address}, Port {controller.Port} übertragen? " + (firmware == null
-                    ? "(Firmware unbekannt)"
+                    ? $"(Firmware {ControllerInfo.MinFirmware} oder neuer)" // mehr sagt das Paketformat nicht, aber das genügt für das Abbild
                     : $"(Firmware {firmware}{(run.WasInConfigMode ? ", zuletzt gelesen" : string.Empty)})"),
                 update.ChangedPages.Count switch
                 {
@@ -312,10 +301,6 @@ namespace SmaHo_C_IDE.ViewModels
             };
             if (run.WasInConfigMode)
                 lines.Add("Die Steuerung ist noch im Programmiermodus, wahrscheinlich nach einer gescheiterten Übertragung.");
-            if (firmware == null)
-                lines.Add(
-                    $"Ihre Firmware lässt sich deshalb nicht abfragen. Bitte nur fortfahren, wenn es sicher Version {EepromLayout.MinFirmwareVersion} " +
-                    "oder neuer ist; sonst abbrechen, die Steuerung neu starten und noch einmal übertragen.");
             if (HasOtherDataInFreeArea(current, request.Image))
                 lines.Add("Die Datei enthält auch Daten außerhalb der Bereiche für Logik und Namen. Diese werden nicht übertragen.");
             if (request.Hint.Length > 0)

@@ -11,8 +11,6 @@ namespace SmaHo_C_IDE.ViewModels
     /// </summary>
     public sealed class ControllerReadViewModel : SettingsViewModelBase
     {
-        private static readonly Version MinFirmware = Version.Parse(EepromLayout.MinFirmwareVersion);
-
         private CancellationTokenSource? _cancellation;
         private bool _isVisible;
         private bool _isReading;
@@ -121,11 +119,10 @@ namespace SmaHo_C_IDE.ViewModels
             // Den Ping beantwortet die Steuerung immer: Scheitert erst die Versionsabfrage, ist sie im Programmiermodus
             await connection.PingAsync(cancellationToken);
             var info = await connection.ReadInfoAsync(cancellationToken);
-            if (info.Firmware < MinFirmware)
+            if (info.Firmware < ControllerInfo.MinFirmware)
             {
                 IsError = true;
-                Text = $"Die Steuerung hat Firmware {info.Firmware}, nötig ist mindestens Version {EepromLayout.MinFirmwareVersion}. " +
-                    "Ältere Versionen legen die Daten im EEPROM anders ab. Es wurde nichts gelesen.";
+                Text = $"Die Steuerung hat Firmware {info.Firmware}. {ControllerInfo.FirmwareHint} Es wurde nichts gelesen.";
                 return;
             }
 

@@ -9,8 +9,8 @@ namespace SmaHo_C_IDE.Protocol.Tests
         private static readonly ConnectionOptions Fast = new()
         {
             AnswerTimeout = TimeSpan.FromMilliseconds(300),
-            SettleTime = TimeSpan.FromMilliseconds(60),
-            PacketGap = TimeSpan.FromMilliseconds(150),
+            SettleTime = TimeSpan.FromMilliseconds(150),
+            PacketGap = TimeSpan.FromMilliseconds(100),
             CommitStartTimeout = TimeSpan.FromMilliseconds(400),
             CommitTimeout = TimeSpan.FromSeconds(20),
             Attempts = 3
@@ -135,6 +135,7 @@ namespace SmaHo_C_IDE.Protocol.Tests
         {
             WrongEcho,
             WriteErrorWithMatchingEcho,
+            DamagedBeforePacking,
             DamagedOnTheWay,
             DamagedEcho,
             LostAnswer
@@ -144,16 +145,27 @@ namespace SmaHo_C_IDE.Protocol.Tests
         [Timeout(60000, CooperativeCancellation = true)]
         [DataRow(Fault.WrongEcho, ControllerError.WriteFailed)]
         [DataRow(Fault.WriteErrorWithMatchingEcho, ControllerError.WriteFailed)]
-        [DataRow(Fault.DamagedOnTheWay, ControllerError.WrongChecksum)]
-        [DataRow(Fault.DamagedEcho, ControllerError.WrongChecksum)]
+        [DataRow(Fault.DamagedBeforePacking, ControllerError.WrongChecksum)]
+        [DataRow(Fault.DamagedOnTheWay, ControllerError.NoAnswer)]
+        [DataRow(Fault.DamagedEcho, ControllerError.NoAnswer)]
         [DataRow(Fault.LostAnswer, ControllerError.NoAnswer)]
         public async Task Fehler_beim_Schreiben_werden_wiederholt_und_dann_gemeldet(Fault fault, ControllerError expected)
         {
             await using var controller = new FakeController { IsInConfigMode = true };
             int faults = 1;
+            if (fault == Fault.DamagedOnTheWay)
+            {
+                controller.DamageCommand = (bytes, number) =>
+                {
+                    if (number <= faults)
+                        bytes[50] ^= 0x10;
+                    return bytes;
+                };
+            }
+
             controller.Handler = (request, number) =>
             {
-                if (number > faults)
+                if (number > faults || fault == Fault.DamagedOnTheWay)
                     return controller.AnswerAsync(request);
 
                 switch (fault)
@@ -165,7 +177,7 @@ namespace SmaHo_C_IDE.Protocol.Tests
                     case Fault.WriteErrorWithMatchingEcho:
                         return controller.SendAsync(
                             [.. FakeController.Event(ControllerPacket.Text, "EEP WERR"u8.ToArray()), .. controller.CreateAnswer(request)]);
-                    case Fault.DamagedOnTheWay:
+                    case Fault.DamagedBeforePacking:
                         byte[] data = [.. request.Data];
                         data[50] ^= 0x10;
                         return controller.SendAsync(controller.CreateAnswer(new Packet(request.Command, data)));
@@ -181,11 +193,35 @@ namespace SmaHo_C_IDE.Protocol.Tests
 
             await connection.WritePageAsync(3, Data, Token);
             CollectionAssert.AreEqual(Data, GetPage(controller, 3));
-            Assert.HasCount(2, controller.Requests);
+            Assert.AreEqual(2, controller.ReceivedCount);
 
             faults = int.MaxValue;
             Assert.AreEqual(expected, await GetErrorAsync(() => connection.WritePageAsync(3, Data, Token)));
-            Assert.HasCount(5, controller.Requests);
+            Assert.AreEqual(5, controller.ReceivedCount);
+        }
+
+        /// <summary>Nur die Antwort ist beschädigt: Der Befehl hat schon gewirkt und darf nicht noch einmal gesendet werden.</summary>
+        [TestMethod]
+        [Timeout(60000, CooperativeCancellation = true)]
+        public async Task Beschaedigte_Antwort_auf_ENTER_CFG_und_CFG_COMMIT_fuehrt_nicht_zur_Wiederholung()
+        {
+            await using var controller = new FakeController();
+            controller.Handler = (request, _) =>
+            {
+                byte[] answer = controller.CreateAnswer(request);
+                if (request.Command is (byte)HostCommand.EnterConfigMode or (byte)HostCommand.Commit)
+                    answer[^1] ^= 0x01;
+                return controller.SendAsync(answer);
+            };
+            await using var connection = await ConnectAsync(controller);
+
+            await connection.EnterConfigModeAsync(Token);
+            await connection.WritePageAsync(0, Data, Token);
+            await connection.CommitAsync(Token);
+
+            Assert.AreEqual(1, Count(controller, HostCommand.EnterConfigMode));
+            Assert.AreEqual(1, Count(controller, HostCommand.Commit));
+            Assert.IsNotNull(controller.StartedLogic);
         }
 
         /// <summary>Die Firmware antwortet während des Neustarts der Logik nicht, aber sie meldet dessen Beginn.</summary>
@@ -199,10 +235,10 @@ namespace SmaHo_C_IDE.Protocol.Tests
             controller.Handler = async (request, _) =>
             {
                 byte[] answer = controller.CreateAnswer(request);
-                await controller.SendAsync(answer[..^4]);
+                await controller.SendAsync(answer[..^6]);
                 if (request.Command == (byte)HostCommand.Commit)
                     await Task.Delay(1500);
-                await controller.SendAsync(answer[^4..]);
+                await controller.SendAsync(answer[^6..]);
             };
 
             await connection.CommitAsync(Token);

@@ -25,7 +25,7 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
   - Opening `.smaho` files by double-click: the setup registers the file type with the icon inside the exe (`DefaultIcon` = `<path>\SmaHo-C IDE.exe,-32513`) and the command `"<path>\SmaHo-C IDE.exe" "%1"` (quotes are needed for paths with spaces). The IDE already opens a file passed on the command line.
   - Suggested tool: Inno Setup, which supports both kinds of installation in one file (check the current license terms). Open: include .NET in the setup (larger, no requirements) or install the runtime (if as a self-contained single file: check that the exe still has both icons, only the other kinds of publishing were tested); code signing, since Windows SmartScreen warns about unsigned setups.
 - **Connection through a USB serial adapter** (requested 2027-01-01, waits until the user has the adapters at hand again): emergency access without the network module, for reading, uploading and restoring a backup.
-  - Same protocol over a COM port: UART0 of the master, 230400 baud, 8N1, no flow control. The application settings choose between network and COM port.
+  - Same protocol and packet format (with CRC-16, current firmware 2.3) over a COM port: UART0 of the master, 230400 baud, 8N1, no flow control. The application settings choose between network and COM port.
   - Hardware: 3.3 V levels, no 5 V adapter. The network module is connected to the same UART and must be unplugged first.
   - `ControllerConnection` is still tied to `TcpClient`/`NetworkStream`: only `ConnectAsync`, the stream field and closing need a general stream, commands and parser do not. `ControllerWriteViewModel`, `ControllerReadViewModel` and some messages in `ControllerConnection` name address, port, network module or ioBroker, and the last known firmware version is stored per address.
   - Cannot be tested on hardware until the adapter is available.
@@ -80,15 +80,16 @@ The format is no longer pending. Sources of truth in the firmware repo (firmware
   2. Merge cross-page signals: the net feeding a `SignalSource` also drives the sinks of all nets driven by the `SignalTarget`s of the same name (names are compared case-insensitively, `SignalFlagModel.NameComparer`). Flags may be chained; an unwired source leaves its targets undriven. Afterwards no flag is left.
   3. Resolve nets: 0 sinks -> `0xFFFF`, 1 sink -> its ID, 2–16 sinks -> list gate, more -> chained lists. No topological sort is needed.
   4. Serialize into a `0xFF`-filled image. Unused `time2` must be 0, otherwise the firmware ignores the delay.
-  5. Upload: check `INFO_RES` for version >= 2.2, `ENTER_CFG`, `WRITE_EE` per changed page (compare the `DATA_EE` echo), `CFG_COMMIT`. Order and failures: [debugger-protocol.md](debugger-protocol.md), "Writing to the Controller".
+  5. Upload: `PING` (packet format with CRC-16), check `INFO_RES` for version >= 2.3, `ENTER_CFG`, `WRITE_EE` per changed page (compare the `DATA_EE` echo), `CFG_COMMIT`. Order and failures: [debugger-protocol.md](debugger-protocol.md), "Writing to the Controller".
 - **Compiler input**: `ProjectDocument`, not `SchematicEditor`, `NetGraphManager` or `GateConnectionModel`. This keeps the compiler free of WPF and testable directly with `.smaho` files. `GateConnectionModel` would first need an unambiguous gate reference and pin index (see AGENTS.md §5).
 
 ### Compiler Work Steps
-All steps are done: `SmaHo-C.Core`, netlist and validation, EEPROM image, schematic check in the IDE (`F7`), adaptation to firmware 2.2, reading and uploading. See [compiler.md](compiler.md). The image was checked byte by byte against the worked example in the firmware docs (§7). Reading and uploading ([debugger-protocol.md](debugger-protocol.md)) were tested by the user on the real controller, the upload with several small circuits that all worked (2027-01-01): slow clock generators with feedback through on/off delays, MDS, AND/OR/NOT. Restoring a backup and opening an image read from the controller work too. The restart after `CFG_COMMIT` was not measured, but is short enough not to be annoying.
+All steps are done: `SmaHo-C.Core`, netlist and validation, EEPROM image, schematic check in the IDE (`F7`), adaptation to firmware 2.2, reading and uploading. See [compiler.md](compiler.md). The image was checked byte by byte against the worked example in the firmware docs (§7). Reading and uploading ([debugger-protocol.md](debugger-protocol.md)) were tested by the user on the real controller, the upload with several small circuits that all worked (2027-01-01): slow clock generators with feedback through on/off delays, MDS, AND/OR/NOT. Restoring a backup and opening an image read from the controller work too. The restart after `CFG_COMMIT` takes a good second with the configuration of the whole house (firmware docs). The packet format with CRC-16 was confirmed by the user on the real controller as well (2027-01-01).
 
 - [ ] **Not tested on the real controller**: a failure while writing (only against `FakeController`) and large circuits.
-  - **Hardware** since 2027-01-01: network module (UART-TCP), main board and two extension boards, flashed with the current firmware (sources: SW 2.3, same EEPROM layout as 2.2). Slave board and smart meter interface are not connected. Only the user connects to it.
+  - **Hardware** since 2027-01-01: network module (UART-TCP), main board and two extension boards, SW 2.3 (same EEPROM layout as 2.2). The IDE needs its current state with CRC-16 on the host interface. Slave board and smart meter interface are not connected. Only the user connects to it.
   - Protocol change in 2.2: `VIO_STATE_RES` carries 32 bytes (16 inputs, 16 outputs) instead of 16; derive the block size from the length.
+  - Protocol change in 2.3: CRC-16 in every packet, not compatible with older firmware. Rejected: switching between both formats or falling back to the old one.
 
 ### Splitting the Solution into Libraries (Done)
 Split only where code has a second user or must stay free of WPF:
@@ -96,7 +97,7 @@ Split only where code has a second user or must stay free of WPF:
 | Project | Target | Content | When |
 |---|---|---|---|
 | `SmaHo-C.Core` | `net10.0` | `Models/` (incl. `ProjectDocument`, `ProjectSerializer`), `Compiler/` (netlist, validation, EEPROM image, decoder), `Layout/` | Done |
-| `SmaHo-C.Protocol` | `net10.0` | Packets, commands, CRC, TCP connection; written anew, the Debugger was only a reference | Done |
+| `SmaHo-C.Protocol` | `net10.0` | Packets, commands, CRC-16 and CRC-8, TCP connection; written anew, the Debugger was only a reference | Done |
 | `SmaHo-C IDE` | WPF | References `Core` and `Protocol` | – |
 
 - Tests that need only `Core` go into `SmaHo-C.Core.Tests`, those of the connection into `SmaHo-C.Protocol.Tests` (real sockets and waiting times), everything that needs the editor or controls into `SmaHo-C IDE.Tests`. The namespaces were kept when moving `Models/` (`SmaHo_C_IDE.Models...`); new code in `Core` follows them.

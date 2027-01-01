@@ -5,13 +5,16 @@ namespace SmaHo_C_IDE.Protocol
         /// <summary>Keine Verbindung zustande gekommen.</summary>
         Unreachable,
 
-        /// <summary>Verbunden, aber alle Versuche blieben ohne vollständige Antwort.</summary>
+        /// <summary>Verbunden, aber alle Versuche blieben ohne vollständige, unbeschädigte Antwort.</summary>
         NoAnswer,
+
+        /// <summary>Die Steuerung antwortet im früheren Paketformat ohne CRC-16. Diese Verbindung sendet nichts mehr.</summary>
+        FirmwareTooOld,
 
         /// <summary>Die Verbindung ist während der Arbeit abgebrochen.</summary>
         ConnectionLost,
 
-        /// <summary>Die Daten kamen bei jedem Versuch mit falscher Prüfsumme an.</summary>
+        /// <summary>Die CRC-8 der Seite war bei jedem Versuch falsch, obwohl das Paket unbeschädigt ankam.</summary>
         WrongChecksum,
 
         /// <summary>Die Steuerung lehnt den Befehl ab.</summary>

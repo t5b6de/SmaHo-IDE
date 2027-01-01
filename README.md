@@ -12,8 +12,8 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 |---|---|---|---|
 | **SmaHo-C IDE** | .NET 10 / WPF (C#) | Grafischer Schaltplaneditor für Logikgatter-Schaltungen | Teilimplementiert (`dev`) |
 | **SmaHo-C.Core** | .NET 10 (C#, ohne WPF) | Modelle, Projektdatei, Pin-Tabelle der Gattertypen sowie der Compiler vom Schaltplan zum EEPROM-Abbild; für den Rückweg der Dekoder und die automatische Anordnung | Aktiv |
-| **SmaHo-C.Protocol** | .NET 10 (C#, ohne WPF) | Verbindung zum Controller über TCP: Pakete, Lesen und Schreiben des EEPROM, Prüfsumme, Wiederholungen | Lesen und Übertragen am Gerät erprobt |
-| **SmaHo-C Debugger** | .NET 10 / WPF (C#) | TCP-Protokoll-Debugger zur Rohpaket-Kommunikation mit dem Controller (`0x5A`-Framing, EEPROM-Blöcke, CRC-8) | Grundfunktionalität vorhanden |
+| **SmaHo-C.Protocol** | .NET 10 (C#, ohne WPF) | Verbindung zum Controller über TCP: Pakete, Lesen und Schreiben des EEPROM, Prüfsummen, Wiederholungen | Lesen und Übertragen am Gerät erprobt, auch mit CRC-16 |
+| **SmaHo-C Debugger** | .NET 10 / WPF (C#) | TCP-Protokoll-Debugger zur Rohpaket-Kommunikation mit dem Controller (`0x5A`-Framing, EEPROM-Blöcke, CRC-8) | Wird nicht weiterentwickelt; funktioniert mit der aktuellen Firmware 2.3 nicht mehr, weil er die CRC-16 nicht kennt |
 | **SmaHo-C.Core.Tests**, **SmaHo-C.Protocol.Tests**, **SmaHo-C IDE.Tests** | MSTest | Automatische Tests ohne bzw. mit WPF | Aktiv |
 
 ---
@@ -55,7 +55,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 - **Controller auslesen** (`Werkzeuge` > `Schaltplan von Controller lesen`)
   - Liest über das Netzwerkmodul das vollständige EEPROM (512 Seiten mit Prüfsumme). Adresse und Port (Vorgabe 8234) stehen in den Programmeinstellungen. Gesendet werden nur Lesebefehle; verbunden wird nur auf diesen Menüpunkt hin.
   - Während des Lesens bleibt der Schaltplan bedienbar. Eine Leiste am unteren Rand zeigt den Fortschritt und bietet danach an, das Abbild als Sicherung (`.bin`) zu speichern oder wie beim Import als neues Projekt zu öffnen.
-  - Nötig ist Firmware ab 2.2. Andere Programme wie ioBroker müssen vorher getrennt werden.
+  - Nötig ist der aktuelle Stand der Firmware 2.3, auch zum Übertragen. Frühe Stände von 2.3 melden dieselbe Nummer, benutzen aber noch Pakete ohne CRC-16; die IDE erkennt das und meldet, dass die Firmware zu alt ist. Andere Programme wie ioBroker müssen vorher getrennt werden.
 - **An den Controller übertragen** (`Werkzeuge` > `Schaltplan an Controller übertragen`)
   - Prüft und übersetzt den aktuellen, auch ungespeicherten Stand, liest das EEPROM, sichert es und fragt nach, bevor etwas geschrieben wird. Geschrieben werden nur geänderte Seiten, jede wird verglichen; nach dem Neustart der Logik folgt eine Nachprüfung.
   - Die laufende Logik wird dabei ersetzt: Flipflops, laufende Zeiten und Modus-Schalter beginnen von vorn. Während des Schreibens reagiert die Steuerung nicht auf Eingänge.
@@ -115,7 +115,7 @@ dotnet test "SmaHo-C IDE.sln"
 ## Geplante Funktionen (Roadmap)
 
 - **Controller-Kompilierung & Upload**:
-  - Übersetzen des Schaltplans in das EEPROM-Abbild des Mikrocontrollers, anschließend Übertragung in 128-Byte-Seiten mit CRC-8. Format und Protokoll sind im Firmware-Repository `SmahoC-Firmware` unter `docs/` beschrieben (Firmware ab 2.2; für ältere Versionen ist das Abbild nicht verwendbar).
+  - Übersetzen des Schaltplans in das EEPROM-Abbild des Mikrocontrollers, anschließend Übertragung in 128-Byte-Seiten mit CRC-8, jedes Paket zusätzlich mit CRC-16. Format und Protokoll sind im Firmware-Repository `SmahoC-Firmware` unter `docs/` beschrieben (Abbild für Firmware ab 2.2, für ältere Versionen nicht verwendbar; Übertragung ab dem aktuellen Stand von 2.3).
   - Der Compiler entsteht in `SmaHo-C.Core` in mehreren Schritten. Erledigt sind die Auslagerung der Modelle samt Pin-Tabelle, Prüfung des Schaltplans, Netzliste, EEPROM-Abbild samt Namen aller Ein-/Ausgänge, die Einbindung in die Oberfläche und die Anpassung an Firmware 2.2. Auch die Übertragung zum Controller ist fertig und am Gerät erprobt.
   - **Hinweis zu Rückkopplungen**: Der Mikrocontroller arbeitet ereignisgesteuert und reicht nur Signaländerungen weiter. Eine schwingende Rückkopplung ohne Speicherglied (z. B. ein `NOT`-Gatter auf den eigenen Eingang) erzeugt endlos Ereignisse und blockiert die Logik dauerhaft. Der Editor warnt davor; der Compiler lehnt solche Schleifen ab.
 

@@ -18,6 +18,7 @@ namespace SmaHo_C_IDE.Protocol.Tests
         private readonly Task _running;
         private TcpClient? _client;
         private int _connections;
+        private int _chunks;
 
         public FakeController()
         {
@@ -30,6 +31,14 @@ namespace SmaHo_C_IDE.Protocol.Tests
         public byte[] Eeprom { get; init; } = CreateRandomImage();
 
         public (byte Major, byte Minor) Firmware { get; set; } = (2, 3);
+
+        /// <summary>
+        /// Firmware bis 2.2 oder ein früher Stand von 2.3: Pakete ohne CRC-16. Die des Befehls gilt ihr als überzählige Daten.
+        /// </summary>
+        public bool IsLegacy { get; set; }
+
+        /// <summary>Stört die Leitung zur Steuerung: empfangene Bytes und ihre laufende Nummer ab 1. Ein Befehl kommt am Stück an.</summary>
+        public Func<byte[], int, byte[]>? DamageCommand { get; set; }
 
         public bool IsInConfigMode { get; set; }
 
@@ -56,6 +65,9 @@ namespace SmaHo_C_IDE.Protocol.Tests
         }
 
         public int ConnectionCount => Volatile.Read(ref _connections);
+
+        /// <summary>Anzahl der gesendeten Befehle, auch der beschädigten.</summary>
+        public int ReceivedCount => Volatile.Read(ref _chunks);
 
         /// <summary>Zufällig, aber immer gleich; enthält damit auch viele 0x5A.</summary>
         public static byte[] CreateRandomImage()
@@ -132,7 +144,27 @@ namespace SmaHo_C_IDE.Protocol.Tests
             return [.. EepromData(page), .. Status(StatusCode.Ok)];
         }
 
-        public Task AnswerAsync(Packet request) => SendAsync(CreateAnswer(request));
+        public Task AnswerAsync(Packet request)
+        {
+            byte[] answer = CreateAnswer(request);
+            return SendAsync(IsLegacy ? new PacketParser().Push(answer).SelectMany(ToLegacyBytes).ToArray() : answer);
+        }
+
+        /// <summary>Früheres Format: Die Länge zählt nur Befehl und Daten, es gibt keine CRC-16.</summary>
+        public static byte[] ToLegacyBytes(Packet packet) => [Packet.Sync, (byte)(1 + packet.Data.Length), packet.Command, .. packet.Data];
+
+        /// <summary>Prüft wie die alte Firmware nur Sync und Länge. Nur für Befehle, die am Stück ankommen.</summary>
+        private static List<Packet> ParseLegacy(ReadOnlySpan<byte> bytes)
+        {
+            var packets = new List<Packet>();
+            while (bytes.Length >= 3 && bytes[0] == Packet.Sync && bytes.Length >= 2 + bytes[1])
+            {
+                packets.Add(new Packet(bytes[2], bytes[3..(2 + bytes[1])].ToArray()));
+                bytes = bytes[(2 + bytes[1])..];
+            }
+
+            return packets;
+        }
 
         public async Task SendAsync(params byte[] bytes) => await _client!.GetStream().WriteAsync(bytes, _closing.Token);
 
@@ -171,7 +203,10 @@ namespace SmaHo_C_IDE.Protocol.Tests
             byte[] buffer = new byte[1024];
             while (await stream.ReadAsync(buffer, _closing.Token) is > 0 and int count)
             {
-                foreach (var request in parser.Push(buffer.AsSpan(0, count)))
+                byte[] bytes = buffer[..count];
+                int chunk = Interlocked.Increment(ref _chunks);
+                bytes = DamageCommand?.Invoke(bytes, chunk) ?? bytes;
+                foreach (var request in IsLegacy ? ParseLegacy(bytes) : parser.Push(bytes))
                 {
                     int number;
                     lock (_requests)

@@ -11,7 +11,7 @@ namespace SmaHo_C_IDE.Protocol.Tests
         private static readonly ConnectionOptions Fast = new()
         {
             AnswerTimeout = TimeSpan.FromMilliseconds(400),
-            SettleTime = TimeSpan.FromMilliseconds(100),
+            SettleTime = TimeSpan.FromMilliseconds(200),
             PacketGap = TimeSpan.FromMilliseconds(150),
             Attempts = 3
         };
@@ -75,9 +75,9 @@ namespace SmaHo_C_IDE.Protocol.Tests
             {
                 await controller.SendAsync(events);
                 byte[] answer = controller.CreateAnswer(request);
-                await controller.SendAsync(answer[..^4]); // Daten
+                await controller.SendAsync(answer[..^6]); // Daten
                 await controller.SendAsync(events);
-                await controller.SendAsync(answer[^4..]); // Status
+                await controller.SendAsync(answer[^6..]); // Status
                 await controller.SendAsync(events);
             };
             await using var connection = await ConnectAsync(controller);
@@ -126,11 +126,11 @@ namespace SmaHo_C_IDE.Protocol.Tests
 
         [TestMethod]
         [Timeout(60000, CooperativeCancellation = true)]
-        [DataRow(0, 138, DisplayName = "Ganze Antwort")]
+        [DataRow(0, 142, DisplayName = "Ganze Antwort")]
         [DataRow(0, 1, DisplayName = "Anfang")]
         [DataRow(60, 1, DisplayName = "Ein Datenbyte")]
-        [DataRow(134, 4, DisplayName = "Nur der Status")]
-        [DataRow(0, 134, DisplayName = "Nur die Daten")]
+        [DataRow(136, 6, DisplayName = "Nur der Status")]
+        [DataRow(0, 136, DisplayName = "Nur die Daten")]
         public async Task Verlorene_Bytes_fuehren_zur_Wiederholung(int start, int count)
         {
             await using var controller = new FakeController();
@@ -189,7 +189,9 @@ namespace SmaHo_C_IDE.Protocol.Tests
 
         [TestMethod]
         [Timeout(60000, CooperativeCancellation = true)]
-        public async Task Falsche_Pruefsumme_wird_wiederholt_und_nach_allen_Versuchen_gemeldet()
+        [DataRow(false, ControllerError.NoAnswer, DisplayName = "Paket beschädigt")]
+        [DataRow(true, ControllerError.WrongChecksum, DisplayName = "Nur die CRC-8 der Seite falsch")]
+        public async Task Falsche_Pruefsumme_wird_wiederholt_und_nach_allen_Versuchen_gemeldet(bool hasValidPacket, ControllerError expected)
         {
             await using var controller = new FakeController();
             int damaged = 1;
@@ -197,7 +199,12 @@ namespace SmaHo_C_IDE.Protocol.Tests
             {
                 byte[] answer = controller.CreateAnswer(request);
                 if (number <= damaged)
+                {
                     answer[50] ^= 0x01;
+                    if (hasValidPacket)
+                        answer = [.. new Packet(answer[2], answer[3..134]).ToBytes(), .. answer[136..]];
+                }
+
                 return controller.SendAsync(answer);
             };
             await using var connection = await ConnectAsync(controller);
@@ -206,8 +213,125 @@ namespace SmaHo_C_IDE.Protocol.Tests
             Assert.HasCount(2, controller.Requests);
 
             damaged = int.MaxValue;
-            Assert.AreEqual(ControllerError.WrongChecksum, await GetErrorAsync(() => connection.ReadPageAsync(0, Token)));
+            Assert.AreEqual(expected, await GetErrorAsync(() => connection.ReadPageAsync(0, Token)));
             Assert.HasCount(5, controller.Requests);
+        }
+
+        /// <summary>Die Firmware verwirft das Paket still, nur die Wiederholung hilft.</summary>
+        [TestMethod]
+        [Timeout(60000, CooperativeCancellation = true)]
+        [DataRow(0, DisplayName = "Sync")]
+        [DataRow(1, DisplayName = "Länge")]
+        [DataRow(2, DisplayName = "Befehl")]
+        [DataRow(4, DisplayName = "Seitennummer")]
+        [DataRow(6, DisplayName = "CRC")]
+        public async Task Beschaedigter_Befehl_wird_wiederholt(int index)
+        {
+            await using var controller = new FakeController();
+            controller.DamageCommand = (bytes, number) =>
+            {
+                if (number == 1)
+                    bytes[index] ^= 0x01;
+                return bytes;
+            };
+            await using var connection = await ConnectAsync(controller);
+
+            CollectionAssert.AreEqual(GetPage(controller, 6), await connection.ReadPageAsync(6, Token));
+
+            Assert.AreEqual(2, controller.ReceivedCount);
+            Assert.AreEqual(6, FakeController.GetPage(controller.Requests.Single()));
+        }
+
+        /// <summary>Nach der Antwort kommt nichts mehr: Nur die Empfangspause kann sie freigeben.</summary>
+        [TestMethod]
+        [Timeout(60000, CooperativeCancellation = true)]
+        public async Task Falscher_Anfang_haelt_die_Antwort_nicht_bis_zum_Timeout_auf()
+        {
+            await using var controller = new FakeController();
+            controller.Handler = (request, _) => controller.SendAsync([0x5A, 0x86, 0x53, .. controller.CreateAnswer(request)]);
+            await using var connection = await ConnectAsync(controller, Fast with { AnswerTimeout = TimeSpan.FromSeconds(20) });
+
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            await connection.PingAsync(Token);
+            Assert.AreEqual(new Version(2, 3), (await connection.ReadInfoAsync(Token)).Firmware);
+
+            Assert.IsLessThan(TimeSpan.FromSeconds(10), clock.Elapsed);
+            Assert.HasCount(2, controller.Requests);
+        }
+
+        [TestMethod]
+        [Timeout(60000, CooperativeCancellation = true)]
+        [DataRow(false)]
+        [DataRow(true)]
+        public async Task Alte_Firmware_wird_am_Ping_erkannt_und_bekommt_keinen_weiteren_Befehl(bool isSplit)
+        {
+            await using var controller = new FakeController { IsLegacy = true };
+            if (isSplit)
+            {
+                controller.Handler = async (_, _) =>
+                {
+                    // Davor ein Ereignis im alten Format, dessen Länge die Antwort mit einschließt
+                    foreach (byte value in new byte[] { 0x5A, 0x40, 0x53, 0x01, 0x5A, 0x02, 0xFF, 0x47 })
+                    {
+                        await controller.SendAsync(value);
+                        await Task.Delay(1);
+                    }
+                };
+            }
+
+            await using var connection = await ConnectAsync(controller, Fast with { AnswerTimeout = TimeSpan.FromSeconds(1) });
+
+            var error = await Assert.ThrowsExactlyAsync<ControllerException>(() => connection.PingAsync(Token));
+            Assert.AreEqual(ControllerError.FirmwareTooOld, error.Error);
+            StringAssert.Contains(error.Message, "zu alt");
+            StringAssert.Contains(error.Message, "aktuelle Stand der Firmware 2.3");
+
+            Assert.AreEqual(ControllerError.FirmwareTooOld, await GetErrorAsync(() => connection.PingAsync(Token)));
+            Assert.AreEqual(ControllerError.FirmwareTooOld, await GetErrorAsync(() => connection.ReadPageAsync(0, Token)));
+            Assert.AreEqual(ControllerError.FirmwareTooOld, await GetErrorAsync(() => connection.EnterConfigModeAsync(Token)));
+            Assert.AreEqual(ControllerError.FirmwareTooOld, await GetErrorAsync(() => connection.CommitAsync(Token)));
+            Assert.AreEqual(0x01, controller.Requests.Single().Command);
+            Assert.AreEqual(1, controller.ReceivedCount);
+        }
+
+        /// <summary>Die Bytefolge des alten OK steht zufällig im Datenstrom.</summary>
+        [TestMethod]
+        [Timeout(60000, CooperativeCancellation = true)]
+        public async Task Gueltige_Pakete_widerlegen_alte_Firmware()
+        {
+            await using var controller = new FakeController();
+            byte[] legacyOk = [0x5A, 0x02, 0xFF, 0x47];
+            controller.Handler = (request, _) => controller.SendAsync([.. legacyOk, .. controller.CreateAnswer(request), .. legacyOk]);
+            await using var connection = await ConnectAsync(controller);
+            await connection.PingAsync(Token);
+            CollectionAssert.AreEqual(GetPage(controller, 1), await connection.ReadPageAsync(1, Token));
+
+            controller.Handler = (_, _) => controller.SendAsync(legacyOk);
+            Assert.AreEqual(ControllerError.NoAnswer, await GetErrorAsync(() => connection.PingAsync(Token)));
+
+            controller.Handler = null;
+            await connection.PingAsync(Token);
+        }
+
+        /// <summary>Echte Pakete mit zu wenig Daten dürfen die Auswertung nicht zum Absturz bringen.</summary>
+        [TestMethod]
+        [Timeout(60000, CooperativeCancellation = true)]
+        public async Task Gueltige_Pakete_mit_unerwarteter_Laenge_stoeren_nicht()
+        {
+            await using var controller = new FakeController();
+            controller.Handler = (request, _) => controller.SendAsync(
+            [
+                .. FakeController.Event(ControllerPacket.Status),
+                .. FakeController.Event(ControllerPacket.InfoResult, 2),
+                .. FakeController.Event(ControllerPacket.EepromData, 0),
+                .. controller.CreateAnswer(request)
+            ]);
+            await using var connection = await ConnectAsync(controller);
+
+            await connection.PingAsync(Token);
+            Assert.AreEqual(new Version(2, 3), (await connection.ReadInfoAsync(Token)).Firmware);
+            CollectionAssert.AreEqual(GetPage(controller, 0), await connection.ReadPageAsync(0, Token));
+            Assert.HasCount(3, controller.Requests);
         }
 
         [TestMethod]
