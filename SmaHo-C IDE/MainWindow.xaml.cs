@@ -65,6 +65,9 @@ namespace SmaHo_C_IDE
         /// <summary>Lesen der Steuerung; verbindet sich nur über den Menüpunkt.</summary>
         internal ControllerReadViewModel ControllerRead { get; } = new();
 
+        /// <summary>Übertragen an die Steuerung; verbindet sich nur über die Menüpunkte.</summary>
+        internal ControllerWriteViewModel ControllerWrite { get; } = new();
+
         /// <summary>Automatische Sicherung; null = ausgeschaltet, z. B. in Tests.</summary>
         internal AutoBackup? Backups { get; }
 
@@ -85,6 +88,9 @@ namespace SmaHo_C_IDE
 
         /// <summary>Fragt nach dem zu importierenden EEPROM-Abbild, null = abgebrochen. In Tests ersetzbar.</summary>
         internal Func<string?> ChooseImageToOpen { get; set; }
+
+        /// <summary>Fragt nach der Sicherung, die in die Steuerung soll, null = abgebrochen. In Tests ersetzbar.</summary>
+        internal Func<string?> ChooseImageToRestore { get; set; }
 
         /// <summary>Frage mit Ja, Nein und Abbrechen. In Tests ersetzbar.</summary>
         internal Func<string, MessageBoxResult> Ask { get; set; }
@@ -126,15 +132,21 @@ namespace SmaHo_C_IDE
         /// <param name="createBackups">Automatische Sicherung für den Editor des Fensters; null = keine.</param>
         /// <param name="recentProjects">Zuletzt geöffnete Projekte des Benutzers; null = keine Liste führen.</param>
         /// <param name="theme">Umschalter für das Design; null = immer hell.</param>
+        /// <param name="controllerBackups">Ablage für den Inhalt der Steuerung vor dem Übertragen; null = keine, Übertragen ist dann nicht möglich.</param>
         public MainWindow(
             AppSettingsStore? settingsStore,
             IPrintOutput? printOutput = null,
             Func<SchematicEditor, AutoBackup>? createBackups = null,
             RecentProjectsStore? recentProjects = null,
-            ThemeSwitcher? theme = null)
+            ThemeSwitcher? theme = null,
+            ControllerBackupFolder? controllerBackups = null)
         {
             InitializeComponent();
             ControllerPanel.DataContext = ControllerRead;
+            ControllerWritePanel.DataContext = ControllerWrite;
+            ControllerWrite.Backups = controllerBackups;
+            ControllerRead.PropertyChanged += (_, _) => UpdateControllerMenu();
+            ControllerWrite.PropertyChanged += (_, _) => UpdateControllerMenu();
             _settingsStore = settingsStore;
             _printOutput = printOutput;
             _recentProjects = recentProjects;
@@ -156,6 +168,7 @@ namespace SmaHo_C_IDE
             ShowNotice = message => MessageBox.Show(this, message, "SmaHo IDE", MessageBoxButton.OK, MessageBoxImage.Information);
             ChooseFileToOpen = () => ShowOpenDialog(OpenFilter);
             ChooseImageToOpen = () => ShowOpenDialog($"{cImageFilter}|{cAllFilesFilter}");
+            ChooseImageToRestore = () => ShowOpenDialog($"{cImageFilter}|{cAllFilesFilter}", ControllerWrite.Backups?.Folder);
             ChooseFileToSave = (name, folder) => ShowSaveDialog(cProjectFilter, ProjectSerializer.FileExtension, name, folder);
             ChooseImageToSave = (name, folder) => ShowSaveDialog(cImageFilter, EepromFile.FileExtension, name, folder);
 
@@ -191,9 +204,12 @@ namespace SmaHo_C_IDE
             }
         }
 
-        private string? ShowOpenDialog(string filter)
+        /// <param name="folder">Ordner beim Öffnen; null oder nicht vorhanden = zuletzt benutzter.</param>
+        private string? ShowOpenDialog(string filter, string? folder = null)
         {
             var dialog = new OpenFileDialog { Filter = filter };
+            if (Directory.Exists(folder))
+                dialog.InitialDirectory = folder;
             return dialog.ShowDialog(this) == true ? dialog.FileName : null;
         }
 
@@ -309,6 +325,15 @@ namespace SmaHo_C_IDE
         protected override void OnClosing(CancelEventArgs e)
         {
             base.OnClosing(e);
+            if (!e.Cancel && ControllerWrite.IsWriting)
+            {
+                e.Cancel = true;
+                ShowNotice(
+                    "Gerade werden Daten in die Steuerung geschrieben. Ein Abbruch würde sie mit unvollständiger Logik zurücklassen.\n\n" +
+                    "Bitte warten, bis die Übertragung beendet ist. Den Fortschritt zeigt die Leiste am unteren Fensterrand.");
+                return;
+            }
+
             _isClosingWhileLocked = true;
             if (!e.Cancel && !ConfirmDiscardChanges())
                 e.Cancel = true;
@@ -317,6 +342,7 @@ namespace SmaHo_C_IDE
             if (!e.Cancel)
             {
                 ControllerRead.Cancel();
+                ControllerWrite.Cancel();
                 Backups?.Close();
             }
         }
@@ -460,14 +486,8 @@ namespace SmaHo_C_IDE
                 return;
 
             int warnings = _Editor.Check.WarningCount;
-            string warningText = warnings switch
-            {
-                0 => string.Empty,
-                1 => "Der Schaltplan hat 1 Warnung, sie steht in der Meldungsliste.\n\n",
-                _ => $"Der Schaltplan hat {warnings} Warnungen, sie stehen in der Meldungsliste.\n\n"
-            };
             if (!Confirm(
-                $"{warningText}Das Abbild passt nur zu Firmware ab Version {EepromLayout.MinFirmwareVersion}. Ältere Versionen erwarten " +
+                $"{(warnings > 0 ? $"{GetWarningText(warnings)}\n\n" : string.Empty)}Das Abbild passt nur zu Firmware ab Version {EepromLayout.MinFirmwareVersion}. Ältere Versionen erwarten " +
                 "die Daten an anderen Adressen, und der Datei ist die Version nicht anzusehen.\n\n" +
                 (warnings > 0 ? "EEPROM-Abbild trotzdem exportieren?" : "EEPROM-Abbild exportieren?")))
                 return;
@@ -479,6 +499,14 @@ namespace SmaHo_C_IDE
             if (SaveImage(path, image))
                 _Editor.ShowInfo($"EEPROM-Abbild \"{Path.GetFileName(path)}\" exportiert.");
         }
+
+        /// <returns>Leer, wenn es keine Warnungen gibt.</returns>
+        private static string GetWarningText(int warnings) => warnings switch
+        {
+            0 => string.Empty,
+            1 => "Der Schaltplan hat 1 Warnung, sie steht in der Meldungsliste.",
+            _ => $"Der Schaltplan hat {warnings} Warnungen, sie stehen in der Meldungsliste."
+        };
 
         private bool SaveImage(string path, byte[] image) =>
             TryFileAction("Das EEPROM-Abbild konnte nicht gespeichert werden.", () =>
@@ -497,18 +525,94 @@ namespace SmaHo_C_IDE
         /// </summary>
         internal async Task ReadControllerAsync()
         {
-            if (_isLocked || ControllerRead.IsReading)
+            if (_isLocked || IsControllerBusy || !EnsureControllerAddress())
                 return;
 
-            if (_Editor.AppSettings.Controller.Address.Length == 0)
+            await ControllerRead.ReadAsync(_Editor.AppSettings.Controller);
+        }
+
+        /// <summary>Das Netzwerkmodul bedient nur eine Verbindung: Lesen und Übertragen schließen sich gegenseitig aus.</summary>
+        private bool IsControllerBusy => ControllerRead.IsReading || ControllerWrite.IsRunning;
+
+        private void UpdateControllerMenu()
+        {
+            foreach (var item in new[] { UploadMenuItem, DownloadMenuItem, RestoreMenuItem })
+                item.IsEnabled = !IsControllerBusy;
+        }
+
+        /// <summary>Führt in die Einstellungen, falls die Adresse der Steuerung fehlt.</summary>
+        private bool EnsureControllerAddress()
+        {
+            if (_Editor.AppSettings.Controller.Address.Length == 0
+                && Confirm("Es ist noch keine Adresse der Steuerung eingetragen (Werkzeuge > Einstellungen..., Bereich \"Steuerung\").\n\nEinstellungen jetzt öffnen?"))
+                EditSettings();
+            return _Editor.AppSettings.Controller.Address.Length > 0;
+        }
+
+        private async void WriteController_Click(object sender, RoutedEventArgs e) => await WriteControllerAsync();
+
+        /// <summary>
+        /// Überträgt den aktuellen Stand, auch ungespeichert, in die Steuerung. Bei Fehlern im Schaltplan wird nicht verbunden.
+        /// Das Abbild steht danach fest; während der Übertragung lässt sich weiterarbeiten.
+        /// </summary>
+        internal async Task WriteControllerAsync()
+        {
+            if (_isLocked || IsControllerBusy || _Editor.CompileImage("Nicht übertragen") is not { } image || !EnsureControllerAddress())
+                return;
+
+            await ControllerWrite.WriteAsync(_Editor.AppSettings.Controller, new ControllerWriteRequest(
+                image,
+                $"Schaltplan \"{_Editor.ProjectName}\" (Stand {DateTime.Now:HH:mm} Uhr)",
+                GetWarningText(_Editor.Check.WarningCount)));
+        }
+
+        private async void RestoreController_Click(object sender, RoutedEventArgs e) => await RestoreControllerAsync();
+
+        /// <summary>
+        /// Schreibt ein Abbild aus einer Datei in die Steuerung, nach denselben Regeln wie einen Schaltplan. Der Datei ist nicht
+        /// anzusehen, zu welcher Firmware sie gehört; passt der Inhalt nicht zum heutigen Aufbau, wird vorher gewarnt.
+        /// </summary>
+        internal async Task RestoreControllerAsync()
+        {
+            if (_isLocked || IsControllerBusy || !EnsureControllerAddress() || ChooseImageToRestore() is not string path)
+                return;
+
+            byte[]? image = null;
+            if (!TryFileAction("Die Sicherung konnte nicht gelesen werden.", () => image = EepromFile.Load(path)))
+                return;
+
+            string hint = string.Empty;
+            if (DescribeRisk(image!) is { } risk)
             {
-                if (Confirm("Es ist noch keine Adresse der Steuerung eingetragen (Werkzeuge > Einstellungen..., Bereich \"Steuerung\").\n\nEinstellungen jetzt öffnen?"))
-                    EditSettings();
-                if (_Editor.AppSettings.Controller.Address.Length == 0)
+                if (!Confirm($"Achtung: {risk}\n\nDie Datei trotzdem in die Steuerung schreiben?"))
                     return;
+                hint = "Achtung: Diese Datei ist für die Firmware der Steuerung ungeeignet oder fehlerhaft, wie schon gemeldet.";
             }
 
-            await ControllerRead.ReadAsync(_Editor.AppSettings.Controller);
+            await ControllerWrite.WriteAsync(
+                _Editor.AppSettings.Controller, new ControllerWriteRequest(image!, $"Sicherung \"{Path.GetFileName(path)}\"", hint));
+        }
+
+        /// <returns>Warum das Abbild nicht in die Steuerung gehört; null = nichts Auffälliges.</returns>
+        private static string? DescribeRisk(byte[] image)
+        {
+            var decoded = EepromDecoder.Decode(image);
+            string messages = DescribeMessages(decoded, decoded.Project == null ? MessageSeverity.Error : MessageSeverity.Warning);
+            if (messages.Length > 0)
+                return $"Der Inhalt dieser Datei passt nicht zum Speicheraufbau ab Firmware {EepromLayout.MinFirmwareVersion}. Wahrscheinlich stammt er von einer " +
+                    "älteren Firmware (1.x, 2.0 oder 2.1). Die Steuerung würde daraus eine falsche Logik lesen: Ausgänge können unerwartet schalten, " +
+                    "und die Logik kann blockieren. Sinnvoll ist das nur, wenn gleich danach wieder die alte Firmware aufgespielt wird und an den " +
+                    $"Ausgängen nichts Gefährliches hängt.\n\n{messages}";
+
+            // Der Dekoder lässt schwingende Schleifen zu, in der Steuerung blockieren sie die Logik
+            string errors = ToList(EepromCompiler.Compile(decoded.Project!).Messages.Where(m => m.Severity == MessageSeverity.Error).Select(m => m.Text));
+            return errors.Length > 0 ? $"Die Schaltung in dieser Datei ist fehlerhaft und kann die Logik der Steuerung blockieren.\n\n{errors}" : null;
+        }
+
+        private async void ControllerWritePanel_RetryRequested()
+        {
+            if (!_isLocked && !IsControllerBusy && ControllerWrite.LastRequest is { } request && EnsureControllerAddress())
+                await ControllerWrite.WriteAsync(_Editor.AppSettings.Controller, request);
         }
 
         private void ControllerPanel_SaveRequested()
@@ -733,9 +837,12 @@ namespace SmaHo_C_IDE
                 "und Modus-Schalter.");
         }
 
-        private static string DescribeMessages(EepromDecodeResult result, MessageSeverity severity)
+        private static string DescribeMessages(EepromDecodeResult result, MessageSeverity severity) =>
+            ToList(result.Messages.Where(m => m.Severity == severity).Select(m => m.Text));
+
+        private static string ToList(IEnumerable<string> messages)
         {
-            var texts = result.Messages.Where(m => m.Severity == severity).Select(m => $"• {m.Text}").ToList();
+            var texts = messages.Select(m => $"• {m}").ToList();
             return string.Join("\n", texts.Take(cMaxShownMessages)) + (texts.Count > cMaxShownMessages ? "\n• … und weitere" : string.Empty);
         }
 

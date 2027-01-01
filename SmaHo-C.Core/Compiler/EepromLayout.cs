@@ -78,6 +78,13 @@ namespace SmaHo_C_IDE.Compiler
         private static readonly int MdsBase = DelayBase + (DelaySize * DelayCount);
         private static readonly int ListBase = MdsBase + (MdsSize * MdsCount);
 
+        // Grenzen für das Übertragen; davor liegen nur Eingänge, hinter der Logik der freie Bereich und dann die Namen
+        internal static int GatesStart => StandardBase;
+        internal static int DelaysStart => DelayBase;
+        internal static int DelaysEnd => MdsBase;
+        internal static int LogicEnd => ListBase + (ListSize * ListCount);
+        internal static int NamesStart => VirtualInputNameBase;
+
         /// <summary>Adresse der Struktur eines Eingangs oder Gatters.</summary>
         /// <exception cref="ArgumentException">Typ ohne eigene Struktur (Ausgänge, Signal-Flaggen).</exception>
         public static int GetAddress(GateType type, int id)

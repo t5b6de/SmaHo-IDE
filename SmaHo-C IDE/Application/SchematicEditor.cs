@@ -442,11 +442,12 @@ namespace SmaHo_C_IDE.Application
         /// <see cref="CheckSchematic"/> nichts am Projekt. Fehler und Warnungen stehen danach in <see cref="Check"/>.
         /// </summary>
         /// <returns>Vollständiges EEPROM-Abbild; null, wenn der Schaltplan Fehler enthält.</returns>
-        public byte[]? CompileImage()
+        /// <param name="errorText">Anfang der Meldung in der Statusleiste, falls der Schaltplan Fehler hat.</param>
+        public byte[]? CompileImage(string errorText = "EEPROM-Abbild nicht exportiert")
         {
             byte[]? image = Compile(alwaysExpand: false);
             if (image == null)
-                OnPageStatusChanged($"EEPROM-Abbild nicht exportiert, der Schaltplan ist fehlerhaft: {Check.SummaryText}.", StatusSeverity.Error);
+                OnPageStatusChanged($"{errorText}, der Schaltplan ist fehlerhaft: {Check.SummaryText}.", StatusSeverity.Error);
 
             return image;
         }

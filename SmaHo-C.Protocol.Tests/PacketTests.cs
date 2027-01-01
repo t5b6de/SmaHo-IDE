@@ -34,10 +34,10 @@ namespace SmaHo_C_IDE.Protocol.Tests
             Assert.ThrowsExactly<ArgumentException>(() => new Packet(1, new byte[149]));
         }
 
-        /// <summary>Solange das Übertragen fehlt, darf es nur lesende Befehle geben.</summary>
+        /// <summary>Lesen und Übertragen, aber nichts, was direkt schaltet: kein OUT (02), VINP_SET (0D) oder LED_CTR (0E).</summary>
         [TestMethod]
-        public void Es_gibt_nur_lesende_Befehle() =>
-            CollectionAssert.AreEquivalent(new byte[] { 0x01, 0x05, 0x0A }, Enum.GetValues<HostCommand>().Select(c => (byte)c).ToArray());
+        public void Es_gibt_keine_schaltenden_Befehle() =>
+            CollectionAssert.AreEquivalent(new byte[] { 0x01, 0x05, 0x0A, 0x0F, 0xBA, 0xCC }, Enum.GetValues<HostCommand>().Select(c => (byte)c).ToArray());
 
         [TestMethod]
         public void Parser_findet_Pakete_bei_jeder_Teilung()

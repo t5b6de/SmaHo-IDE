@@ -21,7 +21,8 @@ namespace SmaHo_C_IDE
                 new WindowsPrintOutput(),
                 editor => new AutoBackup(editor, new BackupSession(BackupSession.UserFolder)),
                 new RecentProjectsStore(RecentProjectsStore.UserFilePath),
-                ThemeSwitcher.CreateFor(this));
+                ThemeSwitcher.CreateFor(this),
+                new ControllerBackupFolder(ControllerBackupFolder.UserFolder));
             window.Show();
 
             // Erst das Fenster zeichnen lassen, damit Meldungen zur übergebenen Datei nicht über einer leeren Fläche stehen

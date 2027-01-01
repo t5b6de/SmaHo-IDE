@@ -65,9 +65,10 @@
             <MenuItem Header="_Werkzeuge">
                 <MenuItem x:Name="CheckSchematicMenuItem" Header="Schaltplan _prüfen" InputGestureText="F7" Click="CheckSchematic_Click" />
                 <Separator/>
-                <MenuItem x:Name="UploadMenuItem" Header="Schaltplan an Controller übertragen" IsEnabled="False" ToolTip="Noch nicht verfügbar" ToolTipService.ShowOnDisabled="True" />
-                <MenuItem x:Name="DownloadMenuItem" Header="Schaltplan von Controller lesen" Click="ReadController_Click"
-                          IsEnabled="{Binding DataContext.CanStart, ElementName=ControllerPanel}" />
+                <!-- Gesperrt, solange eine Verbindung besteht, siehe MainWindow.xaml.cs -->
+                <MenuItem x:Name="UploadMenuItem" Header="Schaltplan an Controller übertragen" Click="WriteController_Click" />
+                <MenuItem x:Name="DownloadMenuItem" Header="Schaltplan von Controller lesen" Click="ReadController_Click" />
+                <MenuItem x:Name="RestoreMenuItem" Header="Sicherung an Controller zurückspielen..." Click="RestoreController_Click" />
                 <Separator/>
                 <MenuItem x:Name="DebugMenuItem" Header="Debugfunktion einschalten" IsEnabled="False" ToolTip="Noch nicht verfügbar" ToolTipService.ShowOnDisabled="True" />
                 <Separator/>
@@ -118,6 +119,11 @@
                                       Visibility="{Binding IsVisible, Converter={StaticResource BoolToVisibility}}"
                                       SaveRequested="ControllerPanel_SaveRequested"
                                       OpenRequested="ControllerPanel_OpenRequested" />
+
+        <!-- Übertragen an die Steuerung; DataContext wird in MainWindow.xaml.cs gesetzt -->
+        <controls:ControllerWritePanel x:Name="ControllerWritePanel" DockPanel.Dock="Bottom"
+                                       Visibility="{Binding IsVisible, Converter={StaticResource BoolToVisibility}}"
+                                       RetryRequested="ControllerWritePanel_RetryRequested" />
 
         <!-- Ergebnis der Schaltplanprüfung -->
         <controls:CheckResultPanel x:Name="CheckPanel" DockPanel.Dock="Bottom" DataContext="{Binding Check}"

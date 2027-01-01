@@ -31,7 +31,10 @@ namespace SmaHo_C_IDE.Protocol
             /// <summary>Ereignis oder verspätete Antwort auf einen früheren Befehl.</summary>
             Other,
             Valid,
-            WrongChecksum
+            WrongChecksum,
+
+            /// <summary>Die Steuerung meldet einen Schreibfehler oder liefert anderen Inhalt zurück.</summary>
+            WriteFailed
         }
 
         private ControllerConnection(TcpClient client, ConnectionOptions options)
@@ -91,22 +94,128 @@ namespace SmaHo_C_IDE.Protocol
             return new ControllerInfo(new Version(data[0], data[1]), new Version(data[2], data[3]));
         }
 
+        /// <summary>Wie <see cref="ReadInfoAsync"/>; null = die Steuerung ist im Programmiermodus und nennt ihre Version nicht.</summary>
+        public async Task<ControllerInfo?> TryReadInfoAsync(CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                return await ReadInfoAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (ControllerException ex) when (ex.Error == ControllerError.Rejected)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Schaltet den Programmiermodus ein. Die Logik läuft weiter. Ist er schon an, lehnt die Steuerung den Befehl ab; ob
+        /// er gewirkt hat, entscheidet daher im Zweifel die Versionsabfrage, die es nur außerhalb des Programmiermodus gibt.
+        /// </summary>
+        public async Task EnterConfigModeAsync(CancellationToken cancellationToken = default)
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                var (_, error) = await ExecuteOnceAsync(HostCommand.EnterConfigMode, [], matchAnswer: null, cancellationToken).ConfigureAwait(false);
+                if (error == null || await TryReadInfoAsync(cancellationToken).ConfigureAwait(false) == null)
+                    return;
+                if (attempt >= _options.Attempts)
+                    throw CreateException(HostCommand.EnterConfigMode, error.Value);
+            }
+        }
+
+        /// <summary>
+        /// Schreibt eine Seite und vergleicht, was die Steuerung danach aus dem EEPROM zurückliefert. Nur im Programmiermodus,
+        /// sonst <see cref="ControllerError.Rejected"/>. Nach einem Fehler ist der Inhalt der Seite unbekannt.
+        /// </summary>
+        /// <param name="data">Genau <see cref="PageSize"/> Byte.</param>
+        public async Task WritePageAsync(int page, byte[] data, CancellationToken cancellationToken = default)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(page);
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(page, PageCount);
+            if (data.Length != PageSize)
+                throw new ArgumentException($"Eine Seite hat {PageSize} Byte, nicht {data.Length}.", nameof(data));
+
+            byte[] address = [(byte)(page >> 8), (byte)page];
+            await ExecuteAsync(HostCommand.WriteEeprom, [.. address, .. data, Crc8.Compute(data)], Match, cancellationToken).ConfigureAwait(false);
+
+            AnswerMatch Match(Packet packet)
+            {
+                // Scheitert auch das Zurücklesen, schickt die Firmware die empfangenen Daten zurück: Der Vergleich allein genügt nicht
+                if (packet.Is(ControllerPacket.Text) && packet.Data.AsSpan().SequenceEqual("EEP WERR"u8))
+                    return AnswerMatch.WriteFailed;
+
+                var match = MatchPage(packet, address);
+                return match == AnswerMatch.Valid && !packet.Data.AsSpan(2, PageSize).SequenceEqual(data) ? AnswerMatch.WriteFailed : match;
+            }
+        }
+
+        /// <summary>
+        /// Beendet den Programmiermodus; wurde etwas geschrieben, startet die Steuerung ihre Logik neu. Ein zweites Commit
+        /// würde abgelehnt, auch wenn das erste gewirkt hat. Ob es gewirkt hat, entscheidet daher immer die Versionsabfrage,
+        /// und nur wenn der Programmiermodus sicher noch an ist, wird es wiederholt.
+        /// </summary>
+        /// <exception cref="ControllerException">Der Ausgang ist unbekannt, außer bei <see cref="ControllerError.Rejected"/>.</exception>
+        public async Task<ControllerInfo> CommitAsync(CancellationToken cancellationToken = default)
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                await SendCommitAsync(cancellationToken).ConfigureAwait(false);
+                if (await TryReadInfoAsync(cancellationToken).ConfigureAwait(false) is { } info)
+                    return info;
+                if (attempt >= _options.Attempts)
+                    throw CreateException(HostCommand.Commit, ControllerError.Rejected);
+            }
+        }
+
+        private async Task SendCommitAsync(CancellationToken cancellationToken)
+        {
+            await _openCommand.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await DiscardOldPacketsAsync(cancellationToken).ConfigureAwait(false);
+                _mayAnswerLate = true;
+                await SendAsync(new Packet((byte)HostCommand.Commit, []).ToBytes(), cancellationToken).ConfigureAwait(false);
+
+                var clock = Stopwatch.StartNew();
+                var end = _options.CommitStartTimeout;
+                while (await TryReceiveAsync(end - clock.Elapsed, cancellationToken).ConfigureAwait(false) is { } packet)
+                {
+                    if (!packet.Is(ControllerPacket.Status))
+                        continue;
+
+                    switch ((StatusCode)packet.Data[0])
+                    {
+                        case StatusCode.Restarted:
+                            end = clock.Elapsed + _options.CommitTimeout;
+                            break;
+                        case StatusCode.Ok or StatusCode.InvalidCommand:
+                            _mayAnswerLate = false;
+                            return;
+                    }
+                }
+            }
+            finally
+            {
+                _openCommand.Release();
+            }
+        }
+
         /// <returns>Die <see cref="PageSize"/> Byte der Seite, Prüfsumme geprüft.</returns>
         public async Task<byte[]> ReadPageAsync(int page, CancellationToken cancellationToken = default)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(page);
             ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(page, PageCount);
             byte[] address = [(byte)(page >> 8), (byte)page];
-            var answer = await ExecuteAsync(HostCommand.ReadEeprom, address, Match, cancellationToken).ConfigureAwait(false);
+            var answer = await ExecuteAsync(HostCommand.ReadEeprom, address, p => MatchPage(p, address), cancellationToken).ConfigureAwait(false);
             return answer!.Data[2..^1];
+        }
 
-            AnswerMatch Match(Packet packet)
-            {
-                if (!packet.Is(ControllerPacket.EepromData) || !packet.Data.AsSpan(0, 2).SequenceEqual(address))
-                    return AnswerMatch.Other;
+        private static AnswerMatch MatchPage(Packet packet, byte[] address)
+        {
+            if (!packet.Is(ControllerPacket.EepromData) || !packet.Data.AsSpan(0, 2).SequenceEqual(address))
+                return AnswerMatch.Other;
 
-                return Crc8.Compute(packet.Data.AsSpan(2, PageSize)) == packet.Data[^1] ? AnswerMatch.Valid : AnswerMatch.WrongChecksum;
-            }
+            return Crc8.Compute(packet.Data.AsSpan(2, PageSize)) == packet.Data[^1] ? AnswerMatch.Valid : AnswerMatch.WrongChecksum;
         }
 
         /// <summary>Liest das ganze EEPROM. Ein Ergebnis gibt es nur, wenn jede Seite mit richtiger Prüfsumme angekommen ist.</summary>
@@ -133,26 +242,30 @@ namespace SmaHo_C_IDE.Protocol
         private async Task<Packet?> ExecuteAsync(
             HostCommand command, byte[] data, Func<Packet, AnswerMatch>? matchAnswer, CancellationToken cancellationToken)
         {
-            byte[] request = new Packet((byte)command, data).ToBytes();
+            for (int attempt = 1; ; attempt++)
+            {
+                var (answer, error) = await ExecuteOnceAsync(command, data, matchAnswer, cancellationToken).ConfigureAwait(false);
+                if (error == null)
+                    return answer;
+                if (attempt >= _options.Attempts)
+                    throw CreateException(command, error.Value);
+            }
+        }
+
+        private async Task<(Packet? Answer, ControllerError? Error)> ExecuteOnceAsync(
+            HostCommand command, byte[] data, Func<Packet, AnswerMatch>? matchAnswer, CancellationToken cancellationToken)
+        {
             await _openCommand.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                for (int attempt = 1; ; attempt++)
-                {
-                    await DiscardOldPacketsAsync(cancellationToken).ConfigureAwait(false);
-                    _mayAnswerLate = true;
-                    await SendAsync(request, cancellationToken).ConfigureAwait(false);
+                await DiscardOldPacketsAsync(cancellationToken).ConfigureAwait(false);
+                _mayAnswerLate = true;
+                await SendAsync(new Packet((byte)command, data).ToBytes(), cancellationToken).ConfigureAwait(false);
 
-                    var (answer, error) = await ReceiveAnswerAsync(matchAnswer, cancellationToken).ConfigureAwait(false);
-                    if (error == null)
-                    {
-                        _mayAnswerLate = false;
-                        return answer;
-                    }
-
-                    if (attempt >= _options.Attempts)
-                        throw CreateException(error.Value);
-                }
+                var result = await ReceiveAnswerAsync(matchAnswer, cancellationToken).ConfigureAwait(false);
+                if (result.Error == null)
+                    _mayAnswerLate = false;
+                return result;
             }
             finally
             {
@@ -160,10 +273,19 @@ namespace SmaHo_C_IDE.Protocol
             }
         }
 
-        private static ControllerException CreateException(ControllerError error) => new(error, error switch
+        private static ControllerException CreateException(HostCommand command, ControllerError error) => new(error, error switch
         {
+            ControllerError.Rejected when command == HostCommand.WriteEeprom =>
+                "Die Steuerung nimmt keine Daten an. Sie ist nicht mehr im Programmiermodus, wahrscheinlich wurde sie neu gestartet.",
+            ControllerError.Rejected when command == HostCommand.Commit =>
+                "Die Steuerung beendet den Programmiermodus nicht.",
+            ControllerError.Rejected when command == HostCommand.EnterConfigMode =>
+                "Die Steuerung wechselt nicht in den Programmiermodus.",
             ControllerError.Rejected =>
-                "Die Steuerung lehnt den Befehl ab. Wahrscheinlich ist sie noch im Programmiermodus; ein Neustart der Steuerung beendet ihn.",
+                "Die Steuerung lehnt den Befehl ab. Wahrscheinlich ist sie noch im Programmiermodus, z. B. nach einer gescheiterten Übertragung. " +
+                "Eine vollständige Übertragung beendet ihn, ebenso ein Neustart der Steuerung.",
+            ControllerError.WriteFailed =>
+                "Eine Seite ließ sich mehrmals nicht richtig schreiben. Vielleicht ist das EEPROM der Steuerung defekt.",
             ControllerError.WrongChecksum =>
                 "Die Daten kamen mehrmals mit falscher Prüfsumme an. Die Verbindung zwischen Netzwerkmodul und Steuerung ist gestört.",
             _ =>
@@ -194,6 +316,7 @@ namespace SmaHo_C_IDE.Protocol
             var clock = Stopwatch.StartNew();
             Packet? answer = null;
             bool isDamaged = false;
+            bool isWriteFailed = false;
             while (await TryReceiveAsync(_options.AnswerTimeout - clock.Elapsed, cancellationToken).ConfigureAwait(false) is { } packet)
             {
                 if (!packet.Is(ControllerPacket.Status))
@@ -206,6 +329,9 @@ namespace SmaHo_C_IDE.Protocol
                         case AnswerMatch.WrongChecksum:
                             isDamaged = true;
                             break;
+                        case AnswerMatch.WriteFailed:
+                            isWriteFailed = true;
+                            break;
                     }
 
                     continue;
@@ -213,11 +339,15 @@ namespace SmaHo_C_IDE.Protocol
 
                 switch ((StatusCode)packet.Data[0])
                 {
+                    case StatusCode.Ok when isWriteFailed:
+                        return (null, ControllerError.WriteFailed);
                     case StatusCode.Ok when matchAnswer == null || answer != null:
                         return (answer, null);
                     case StatusCode.Ok when isDamaged:
                         return (null, ControllerError.WrongChecksum);
-                    case StatusCode.InvalidCommand or StatusCode.MissingData or StatusCode.InvalidParameter when answer == null:
+                    case StatusCode.InvalidParameter when answer == null:
+                        return (null, ControllerError.WrongChecksum);
+                    case StatusCode.InvalidCommand or StatusCode.MissingData when answer == null:
                         return (null, ControllerError.Rejected);
                 }
             }

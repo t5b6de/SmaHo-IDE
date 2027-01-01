@@ -5,7 +5,7 @@
 ## 1. Project Goal
 WPF desktop schematic editor (`.NET 10`, `net10.0-windows`) for a custom Smart Home microcontroller programmed with logic gates (similar to Siemens LOGO!).
 
-- **Forward flow**: draw schematic -> compile to the controller's EEPROM image (done, checked with `F7`) -> upload over TCP (open, roadmap §3).
+- **Forward flow**: draw schematic -> compile to the controller's EEPROM image (done, checked with `F7`) -> upload over TCP (done).
 - **Reverse flow** (done, from image files and from the controller): read the EEPROM -> reconstruct the schematic with auto-layout. Positions live only in project files.
 - **MCU semantics**: event-driven, not cyclic: only signal *changes* travel from gate to gate through a queue (127 usable entries). Feedback through flip-flops, delays or MDS is fine. A purely combinational loop that keeps toggling (e.g. `NOT` onto itself) **blocks the logic permanently**. The editor only warns; the compiler rejects such loops.
 - What users can do: `README.md` (German). What is open: [docs/roadmap-and-specs.md](docs/roadmap-and-specs.md) §2 and §5.
@@ -57,6 +57,7 @@ Code paths are relative to `SmaHo-C IDE/`; `Models/`, `Compiler/` and `Layout/` 
 | Automatic layout of a decoded image | `Layout/AutoLayout.cs`, `CircuitLayout.cs` | compiler.md, "Automatic Layout" | `AutoLayoutTests` (C), `AutoLayoutLoadTests` |
 | Export / import of the EEPROM image (`.bin`) | `MainWindow.ExportImage` / `ImportImageAsync`, `Compiler/EepromFile.cs` | compiler.md, "Exporting the Image" / "Importing an Image" | `ExportImageTests`, `ImportImageTests`, `EepromFileTests` (C) |
 | Connection to the controller, reading its EEPROM | `SmaHo-C.Protocol/ControllerConnection.cs` (from the repository root), `ViewModels/ControllerReadViewModel.cs` | debugger-protocol.md, "Library" / "Reading the Controller" | `ControllerConnectionTests` (P), `ControllerReadTests` |
+| Writing to the controller, its backups | `ViewModels/ControllerWriteViewModel.cs`, `Compiler/EepromUpdate.cs`, `Services/ControllerBackupFolder.cs` | debugger-protocol.md, "Writing to the Controller" | `ControllerWriteTests`, also (P), `EepromUpdateTests` (C) |
 | Printing, PDF | `Printing/`, `ViewModels/PrintViewModel.cs` | printing.md | `PrintDialogTests`, `PrintSheetTests` |
 | One-time converter for firmware 1.20 dumps | `Tools/V1-Konverter/` (from the repository root) | Tools/V1-Konverter/LIESMICH.md | `V1ConverterTests` (C) |
 | Debugger, packets | `SmaHo-C Debugger/` | debugger-protocol.md | – |

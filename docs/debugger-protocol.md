@@ -3,15 +3,15 @@
 Located in `SmaHo-C Debugger/`. Functional WPF TCP client (default `10.0.10.145:8234`) kept as a reference; the IDE uses `SmaHo-C.Protocol` instead. The authoritative protocol description is `../SmahoC-Firmware/docs/uart-protokoll.md` (firmware repo); it describes the UART side, the Debugger sends the same packets over TCP.
 
 ## Library `SmaHo-C.Protocol` (`ControllerConnection.cs`, `PacketParser.cs`)
-- `ControllerConnection.ConnectAsync` -> `PingAsync`, `ReadInfoAsync`, `ReadPageAsync`, `ReadEepromAsync`. `HostCommand` contains **only reading commands** until the upload is built; a test checks the list.
+- `ControllerConnection.ConnectAsync` -> `PingAsync`, `ReadInfoAsync`, `ReadPageAsync`, `ReadEepromAsync`; for the upload `TryReadInfoAsync`, `EnterConfigModeAsync`, `WritePageAsync`, `CommitAsync`. `HostCommand` contains **no switching commands** (`OUT`, `VINP_SET`, `LED_CTR`); a test checks the list.
 - **One open command** at a time (`ExecuteAsync`), 1 s timeout, 5 attempts (`ConnectionOptions`). Status packets do not say what they belong to, therefore:
   - `ST G` counts only after the command's own data packet. An earlier one belongs to an older command or its data was lost.
   - `DATA_EE` must carry the requested page and a correct CRC. Late or duplicate answers to other pages are skipped.
   - Everything received before sending is dropped. After a failed attempt the next one waits until no answers arrive for 200 ms (at most 1 s), because a late `ST G` could otherwise answer a command that expects only a status.
-  - `ST R` and `ST F` are always events, never answers to the present commands. Events do not extend the timeout.
+  - `ST F` is always an event, `ST R` too except at the start of the answer to `CFG_COMMIT`. Events do not extend the timeout.
 - **Parser**: no escaping, so lost bytes can make a `0x5A` inside data look like a start. Impossible lengths, also per known command, are skipped; an unfinished packet is dropped after a pause of 300 ms. Unknown commands are accepted.
 - `ControllerException` carries a `ControllerError` (for code and tests) and a German message for the user.
-- **For the upload**: `ExecuteAsync` repeats commands, so use it only for those that have the same effect twice. `WRITE_EE` does (compare the echo), `ENTER_CFG` does not: in programming mode it is answered with `ST I`. `INFO_REQ` is also refused there, so read the version first.
+- `ExecuteAsync` repeats commands, so use it only for those that have the same effect twice (not `ENTER_CFG` and `CFG_COMMIT`, see "Writing to the Controller").
 
 ## Reading the Controller (`ControllerReadViewModel`, `Views/Controls/ControllerReadPanel`)
 - `Werkzeuge > Schaltplan von Controller lesen` -> `MainWindow.ReadControllerAsync`. Address and port are an application setting (`AppSettings.Controller`, no default address); without an address a prompt leads to the settings.
@@ -20,6 +20,23 @@ Located in `SmaHo-C Debugger/`. Functional WPF TCP client (default `10.0.10.145:
 - **All 512 pages** are read, not only the used ones, because the image is also the backup. There is no partial result.
 - **Version**: firmware < 2.2 is refused before reading. The version says nothing about the content: after flashing, the EEPROM may still hold the layout of an older firmware (seen on the real controller). The decoder usually refuses it; the messages name this cause. All `0xFF` is a valid empty configuration.
 - Closing the window cancels reading. Nothing connects at program start.
+
+## Writing to the Controller (`ControllerWriteViewModel`, `Views/Controls/ControllerWritePanel`)
+- `Werkzeuge > Schaltplan an Controller übertragen` -> `MainWindow.WriteControllerAsync` (compiles first, errors do not connect); `Sicherung an Controller zurückspielen...` -> `RestoreControllerAsync` (a `.bin` file). Both use the same path; the image is fixed before connecting, so editing continues. The question before writing is part of the panel for the same reason.
+- **Sequence**: `PING`, version, read all 512 pages, compare, back up, ask, `ENTER_CFG`, write, `CFG_COMMIT`, read the managed pages again. Nothing changed = nothing written, no backup.
+- **Pages** (`SmaHo-C.Core/Compiler/EepromUpdate.cs`): only changed pages of 0–44 and 320–511. The area between is neither compared nor written.
+- **Order of writing**: the firmware reads its configuration live and the logic keeps running, so old and new gates are mixed for a while.
+  1. Names first: no effect on the logic, a failure here leaves the old logic intact.
+  2. Blank everything that can start events: inputs (pages 0–5) and delays (29–31; a running delay reads its target when it ends, and a blank one does nothing). The outputs keep their state.
+  3. Gates, then delays, inputs last. So nothing from outside reaches the logic until it is complete, and a failure leaves a passive controller.
+  - Blanking is skipped if only one logic page or only input pages change: writing one page is atomic enough, and inputs alone cannot form a dangerous mixture.
+- **Backup** (`Services/ControllerBackupFolder`): `Dokumente\SmaHo-C IDE\Sicherungen der Steuerung`, a new file for every upload, read back for comparison, never deleted automatically. No backup, no writing. If the controller was already in programming mode, the file name says that the content may be incomplete. The folder is connected only in `App.OnStartup`; without it (tests) nothing can be written.
+- **Cancelling** and closing the window are possible until writing starts and again during the final check, not in between. Waiting times are bounded, so writing always ends.
+- **Failures**: never `CFG_COMMIT` after an incomplete write. The message depends on the `Stage`: names, logic incomplete, or complete but unclear whether started. `Erneut versuchen` sends the same image again, also in programming mode. If the controller restarts while writing (`ST I` to `WRITE_EE`), programming mode is entered again and writing continues, because it would otherwise run with half a configuration.
+- **`ENTER_CFG` and `CFG_COMMIT`** are never repeated blindly: `INFO_REQ` tells afterwards whether programming mode is on (`ST I`) or off. `CFG_COMMIT` waits 5 s for `ST R` and then up to 30 s for `ST G`, because the initialization blocks the firmware (not measured; the user found it short enough with small circuits).
+- **`WRITE_EE`**: besides a different echo, the text `EEP WERR` counts as a failure even if the echo matches. If reading back fails as well, the firmware returns the received data unchanged.
+- **Version in programming mode** is unknown. The last version read from this address in this session is used, otherwise the question says so.
+- **Restoring**: a file that does not decode (or only with parts dropped) is probably from firmware 1.x/2.0/2.1, and one that does not compile may contain an oscillating loop. Both need an extra confirmation before connecting. Data in the free area of the file is not written, the question mentions it.
 
 ## Frame Format (`Packet.cs`, `MainWindow.xaml.cs`)
 ```

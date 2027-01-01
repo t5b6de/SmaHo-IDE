@@ -15,7 +15,10 @@ namespace SmaHo_C_IDE.Protocol
         WrongChecksum,
 
         /// <summary>Die Steuerung lehnt den Befehl ab.</summary>
-        Rejected
+        Rejected,
+
+        /// <summary>Im EEPROM steht nach dem Schreiben bei jedem Versuch etwas anderes.</summary>
+        WriteFailed
     }
 
     /// <summary>Fehler im Umgang mit der Steuerung. Die Meldung ist für den Benutzer bestimmt.</summary>

@@ -24,10 +24,15 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
   - Expected: start menu entry, optional desktop icon, entry in the installed apps with uninstall, update over an existing installation, German texts. Uninstalling keeps projects and asks before removing settings.
   - Opening `.smaho` files by double-click: the setup registers the file type with the icon inside the exe (`DefaultIcon` = `<path>\SmaHo-C IDE.exe,-32513`) and the command `"<path>\SmaHo-C IDE.exe" "%1"` (quotes are needed for paths with spaces). The IDE already opens a file passed on the command line.
   - Suggested tool: Inno Setup, which supports both kinds of installation in one file (check the current license terms). Open: include .NET in the setup (larger, no requirements) or install the runtime (if as a self-contained single file: check that the exe still has both icons, only the other kinds of publishing were tested); code signing, since Windows SmartScreen warns about unsigned setups.
-- Upload to the controller: step E in §3. Larger topics such as a language setting: §5.
+- **Connection through a USB serial adapter** (requested 2027-01-01, waits until the user has the adapters at hand again): emergency access without the network module, for reading, uploading and restoring a backup.
+  - Same protocol over a COM port: UART0 of the master, 230400 baud, 8N1, no flow control. The application settings choose between network and COM port.
+  - Hardware: 3.3 V levels, no 5 V adapter. The network module is connected to the same UART and must be unplugged first.
+  - `ControllerConnection` is still tied to `TcpClient`/`NetworkStream`: only `ConnectAsync`, the stream field and closing need a general stream, commands and parser do not. `ControllerWriteViewModel`, `ControllerReadViewModel` and some messages in `ControllerConnection` name address, port, network module or ioBroker, and the last known firmware version is stored per address.
+  - Cannot be tested on hardware until the adapter is available.
+- Remaining checks of the upload on the real controller: §3, "Compiler Work Steps". Larger topics such as a language setting: §5.
 
 ### Ideas, Not Decided
-- **Live view of the running logic (idea, still vague)**: the controller gets an operating mode in which it reports the states of all gates, and the IDE shows them in the schematic by coloring the wires. Needs an extension of the firmware and the connection to the controller (§3 step E).
+- **Live view of the running logic (idea, still vague)**: the controller gets an operating mode in which it reports the states of all gates, and the IDE shows them in the schematic by coloring the wires. Needs an extension of the firmware and the connection to the controller ([debugger-protocol.md](debugger-protocol.md)).
 - **Line elements (idea, not decided whether to implement)**: lines for drawing, for documentation only and without any technical meaning, like texts and frames (ignored by nets, router and compiler). Same choice of colors as for frames (`FrameColor`, `SchemeColors.GetFrame`).
 - **Stable gate keys in project files (idea)**: `key` is renumbered on every export, so deleting a gate changes all following references and inflates Git diffs.
 - **Own colors for printing**, chosen in the settings (could use the same list as the gate colors, [editor.md](editor.md), "Colors"; until then the printout keeps the default colors).
@@ -53,7 +58,7 @@ How the finished features work is described in the files listed in `AGENTS.md` �
 - **Page names** are not unique and never an identifier.
 - **MDS behaviour** (firmware commit `6c1075c`, 2026-12-25): `Mode +` steps AUTO -> ON -> OFF -> AUTO, `Mode −` backwards. AUTO: `Out` follows `In`; ON: `Out` = 1; OFF: `Out` = 0. Earlier builds kept the last AUTO value at `Out`.
 
-## 3. MCU Binary Compilation & Upload (Specified, Partly Implemented)
+## 3. MCU Binary Compilation & Upload (Done)
 The format is no longer pending. Sources of truth in the firmware repo (firmware >= 2.2): `../SmahoC-Firmware/docs/eeprom-speicherlayout.md` (structs, addresses, IDs, compiler algorithm, worked example) and `uart-protokoll.md` (packets). Summary for orientation (firmware 2.2):
 
 - **Format**: 64 KiB EEPROM, 128-byte pages, packed structs, **little endian**, `0xFF` = unconfigured.
@@ -70,20 +75,19 @@ The format is no longer pending. Sources of truth in the firmware repo (firmware
   | Input / output names | `0xC000` / `0xE000` | 256 × 32 each | text |
 - **Connections** are stored in the source only: each source holds one 16-bit target `gateInputId = (gateId << 2) | pin`. Global `gateId` = standard gate n, delay 1000 + n, MDS 1045 + n, list 1075 + n; virtual output m = `0xF800 + m`, physical output k = `0xFC00 + k`, not connected = `0xFFFF`.
 - **Execution**: event-driven, queue with 127 usable entries; full queues drop events silently. Combinational loops can block the logic permanently.
-- **Compiler pipeline** (1 to 4 done):
+- **Compiler pipeline**:
   1. Validate: one driver per net, valid IDs and pins, times 0–54000, **reject** combinational feedback loops (across pages), signal targets without a source and unnamed flags, IDs outside their pool (which covers the pool capacities).
   2. Merge cross-page signals: the net feeding a `SignalSource` also drives the sinks of all nets driven by the `SignalTarget`s of the same name (names are compared case-insensitively, `SignalFlagModel.NameComparer`). Flags may be chained; an unwired source leaves its targets undriven. Afterwards no flag is left.
   3. Resolve nets: 0 sinks -> `0xFFFF`, 1 sink -> its ID, 2–16 sinks -> list gate, more -> chained lists. No topological sort is needed.
   4. Serialize into a `0xFF`-filled image. Unused `time2` must be 0, otherwise the firmware ignores the delay.
-  5. Upload: check `INFO_RES` for version >= 2.2, `ENTER_CFG`, `WRITE_EE` per changed page (compare the `DATA_EE` echo), `CFG_COMMIT`.
+  5. Upload: check `INFO_RES` for version >= 2.2, `ENTER_CFG`, `WRITE_EE` per changed page (compare the `DATA_EE` echo), `CFG_COMMIT`. Order and failures: [debugger-protocol.md](debugger-protocol.md), "Writing to the Controller".
 - **Compiler input**: `ProjectDocument`, not `SchematicEditor`, `NetGraphManager` or `GateConnectionModel`. This keeps the compiler free of WPF and testable directly with `.smaho` files. `GateConnectionModel` would first need an unambiguous gate reference and pin index (see AGENTS.md §5).
 
 ### Compiler Work Steps
-Steps A to D2 are done: `SmaHo-C.Core`, netlist and validation, EEPROM image, schematic check in the IDE (`F7`), adaptation to firmware 2.2. See [compiler.md](compiler.md). The image was checked byte by byte against the worked example in the firmware docs (§7), not yet on a real controller. Of step E, reading is done (see [debugger-protocol.md](debugger-protocol.md)) and tested by the user on the real controller (2027-01-01).
+All steps are done: `SmaHo-C.Core`, netlist and validation, EEPROM image, schematic check in the IDE (`F7`), adaptation to firmware 2.2, reading and uploading. See [compiler.md](compiler.md). The image was checked byte by byte against the worked example in the firmware docs (§7). Reading and uploading ([debugger-protocol.md](debugger-protocol.md)) were tested by the user on the real controller, the upload with several small circuits that all worked (2027-01-01): slow clock generators with feedback through on/off delays, MDS, AND/OR/NOT. Restoring a backup and opening an image read from the controller work too. The restart after `CFG_COMMIT` was not measured, but is short enough not to be annoying.
 
-- [ ] **E – upload**: pipeline step 5, based on `SmaHo-C.Protocol`.
-  - **Hardware** since 2027-01-01: network module (UART-TCP), main board and two extension boards, flashed with the current firmware (sources: SW 2.3, same EEPROM layout as 2.2). Slave board and smart meter interface are not connected. Only the user connects to it. Its EEPROM still holds the content of the old firmware.
-  - Before the first write: back up the existing EEPROM to a file, and refuse to write to firmware < 2.2.
+- [ ] **Not tested on the real controller**: a failure while writing (only against `FakeController`) and large circuits.
+  - **Hardware** since 2027-01-01: network module (UART-TCP), main board and two extension boards, flashed with the current firmware (sources: SW 2.3, same EEPROM layout as 2.2). Slave board and smart meter interface are not connected. Only the user connects to it.
   - Protocol change in 2.2: `VIO_STATE_RES` carries 32 bytes (16 inputs, 16 outputs) instead of 16; derive the block size from the length.
 
 ### Splitting the Solution into Libraries (Done)
@@ -101,7 +105,7 @@ Split only where code has a second user or must stay free of WPF:
 
 ## 4. Reverse Flow: MCU Download -> Auto-Layout Schematic (Done)
 - Sources are an image file and the controller itself ([debugger-protocol.md](debugger-protocol.md), "Reading the Controller"); decoding, layout and opening are shared, see [compiler.md](compiler.md).
-- **Tested by the user (2026-12-30)**: import of images exported from own schematics. Reading the real controller works (2027-01-01). Not tested: opening an image read from it, because its content is still that of the old firmware; repeat after the first upload.
+- **Tested by the user (2026-12-30)**: import of images exported from own schematics. Reading the real controller and opening the image as a schematic (2027-01-01).
 - **Kept**: logic, gate IDs, times, names of the ports. **Lost**: positions, drawings, signal flags, texts and frames; also unused inputs, outputs and MDS, because nothing in the image shows that they were placed.
 - Used pages: 0–44 for the logic, 320–511 for the names (320–351 virtual inputs, 352–383 virtual outputs, 384–447 inputs, 448–511 outputs). The IDE reads all 512, because the image is also the backup.
 - **Distribution over pages (decided 2026-12-30)**: by circuits, i.e. everything that is electrically connected stays together on one page. Small circuits (e.g. input -> T flip-flop -> output) share a page, placed below each other in the order of their lowest input, until it is full; only a large circuit gets a page of its own. A circuit is never cut apart automatically, not even with signal flags. The user joins or rearranges pages afterwards with cut and paste, which keeps the ports. "Full" means one A3 landscape sheet at 1:1.

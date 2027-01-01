@@ -60,14 +60,13 @@ namespace SmaHo_C_IDE.Tests
         }
 
         [TestMethod]
-        public void Fehlende_Funktionen_fuer_den_Controller_sind_ausgegraut_und_erklaert()
+        public void Fehlende_Debugfunktion_ist_ausgegraut_und_erklaert()
         {
-            foreach (var item in new[] { _window.UploadMenuItem, _window.DebugMenuItem })
-            {
-                Assert.IsFalse(item.IsEnabled);
-                Assert.AreEqual("Noch nicht verfügbar", item.ToolTip);
-                Assert.IsTrue(ToolTipService.GetShowOnDisabled(item));
-            }
+            Assert.IsFalse(_window.DebugMenuItem.IsEnabled);
+            Assert.AreEqual("Noch nicht verfügbar", _window.DebugMenuItem.ToolTip);
+            Assert.IsTrue(ToolTipService.GetShowOnDisabled(_window.DebugMenuItem));
+            foreach (var item in new[] { _window.UploadMenuItem, _window.DownloadMenuItem, _window.RestoreMenuItem })
+                Assert.IsTrue(item.IsEnabled);
         }
 
         [TestMethod]
@@ -120,7 +119,8 @@ namespace SmaHo_C_IDE.Tests
             string help = HelpText;
             foreach (string text in new[]
                 { "Werkzeuge", "Maus", "Tastenkürzel", "Automatische Sicherungen", ".shc0", ".shc9", @"%LOCALAPPDATA%\SmaHo-C IDE\Backups", "Projekt öffnen...",
-                  "Zuletzt geöffnet", "Liste leeren", "Schaltplan von Controller lesen", "ioBroker" })
+                  "Zuletzt geöffnet", "Liste leeren", "Schaltplan von Controller lesen", "ioBroker",
+                  "Schaltplan an Controller übertragen", "Sicherung an Controller zurückspielen...", @"Dokumente\SmaHo-C IDE\Sicherungen der Steuerung" })
                 StringAssert.Contains(help, text);
 
             // Der beschriebene Dateityp muss im Dialog wirklich so heißen

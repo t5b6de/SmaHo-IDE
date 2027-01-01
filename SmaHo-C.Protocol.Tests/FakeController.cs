@@ -33,6 +33,15 @@ namespace SmaHo_C_IDE.Protocol.Tests
 
         public bool IsInConfigMode { get; set; }
 
+        /// <summary>Im Programmiermodus wurde etwas geschrieben, das Commit startet die Logik neu.</summary>
+        public bool HasChanges { get; private set; }
+
+        /// <summary>Inhalt des EEPROM beim letzten Neustart der Logik; null = noch keiner.</summary>
+        public byte[]? StartedLogic { get; private set; }
+
+        /// <summary>Wird nach jeder geschriebenen Seite aufgerufen, um Zwischenstände zu prüfen.</summary>
+        public Action? PageWritten { get; set; }
+
         /// <summary>Ersetzt die normale Antwort: Befehl und seine laufende Nummer ab 1.</summary>
         public Func<Packet, int, Task>? Handler { get; set; }
 
@@ -68,6 +77,15 @@ namespace SmaHo_C_IDE.Protocol.Tests
 
         public static int GetPage(Packet request) => (request.Data[0] << 8) | request.Data[1];
 
+        /// <summary>Wie Strom aus und wieder an.</summary>
+        public void Restart()
+        {
+            IsInConfigMode = false;
+            HasChanges = false;
+            StartedLogic = [.. Eeprom];
+        }
+
+        /// <summary>Führt den Befehl aus und liefert die Antwort der Firmware.</summary>
         public byte[] CreateAnswer(Packet request)
         {
             switch ((HostCommand)request.Command)
@@ -78,9 +96,40 @@ namespace SmaHo_C_IDE.Protocol.Tests
                     return [.. Event(ControllerPacket.InfoResult, 2, 1, Firmware.Major, Firmware.Minor), .. Status(StatusCode.Ok)];
                 case HostCommand.ReadEeprom:
                     return [.. EepromData(GetPage(request)), .. Status(StatusCode.Ok)];
+                case HostCommand.EnterConfigMode when !IsInConfigMode:
+                    IsInConfigMode = true;
+                    return Status(StatusCode.Ok);
+                case HostCommand.WriteEeprom when IsInConfigMode:
+                    return Write(request);
+                case HostCommand.Commit when IsInConfigMode:
+                    if (!HasChanges)
+                    {
+                        IsInConfigMode = false;
+                        return Status(StatusCode.Ok);
+                    }
+
+                    Restart();
+                    return
+                    [
+                        .. Status(StatusCode.Restarted),
+                        .. Event(ControllerPacket.InfoResult, 2, 1, Firmware.Major, Firmware.Minor),
+                        .. Status(StatusCode.Ok)
+                    ];
                 default:
                     return Status(StatusCode.InvalidCommand);
             }
+        }
+
+        private byte[] Write(Packet request)
+        {
+            if (Crc8.Compute(request.Data.AsSpan(2)) != 0)
+                return [.. Event(ControllerPacket.Text, "EEP CRC ERR"u8.ToArray()), .. Status(StatusCode.InvalidParameter)];
+
+            int page = GetPage(request);
+            request.Data.AsSpan(2, ControllerConnection.PageSize).CopyTo(Eeprom.AsSpan(page * ControllerConnection.PageSize));
+            HasChanges = true;
+            PageWritten?.Invoke();
+            return [.. EepromData(page), .. Status(StatusCode.Ok)];
         }
 
         public Task AnswerAsync(Packet request) => SendAsync(CreateAnswer(request));
