@@ -2,7 +2,7 @@
 
 Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Home-Steuerung auf Mikrocontroller-Basis (Logikgatter-Programmierung ähnlich Siemens LOGO!).
 
-> **Projektstatus**: **Work in Progress (unvollständig)** – Schaltpläne lassen sich mit allen Gattertypen der Firmware zeichnen, verdrahten, speichern und laden, auch über mehrere Zeichnungen und mit Undo/Redo. Der Schaltplan lässt sich auf Fehler und auf die Auslastung des Controllers prüfen; das EEPROM-Abbild lässt sich als Binärdatei exportieren und wieder als Schaltplan importieren. Übertragen zum und Lesen vom Controller fehlen noch.
+> **Projektstatus**: **Work in Progress (unvollständig)** – Schaltpläne lassen sich mit allen Gattertypen der Firmware zeichnen, verdrahten, speichern und laden, auch über mehrere Zeichnungen und mit Undo/Redo. Der Schaltplan lässt sich auf Fehler und auf die Auslastung des Controllers prüfen; das EEPROM-Abbild lässt sich als Binärdatei exportieren und wieder als Schaltplan importieren. Der Inhalt des Controllers lässt sich über das Netzwerk auslesen; das Übertragen zum Controller fehlt noch.
 
 ---
 
@@ -12,8 +12,9 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 |---|---|---|---|
 | **SmaHo-C IDE** | .NET 10 / WPF (C#) | Grafischer Schaltplaneditor für Logikgatter-Schaltungen | Teilimplementiert (`dev`) |
 | **SmaHo-C.Core** | .NET 10 (C#, ohne WPF) | Modelle, Projektdatei, Pin-Tabelle der Gattertypen sowie der Compiler vom Schaltplan zum EEPROM-Abbild; für den Rückweg der Dekoder und die automatische Anordnung | Aktiv |
+| **SmaHo-C.Protocol** | .NET 10 (C#, ohne WPF) | Verbindung zum Controller über TCP: Pakete, Lesebefehle, Prüfsumme, Wiederholungen | Lesen fertig, Übertragen offen |
 | **SmaHo-C Debugger** | .NET 10 / WPF (C#) | TCP-Protokoll-Debugger zur Rohpaket-Kommunikation mit dem Controller (`0x5A`-Framing, EEPROM-Blöcke, CRC-8) | Grundfunktionalität vorhanden |
-| **SmaHo-C.Core.Tests**, **SmaHo-C IDE.Tests** | MSTest | Automatische Tests ohne bzw. mit WPF | Aktiv |
+| **SmaHo-C.Core.Tests**, **SmaHo-C.Protocol.Tests**, **SmaHo-C IDE.Tests** | MSTest | Automatische Tests ohne bzw. mit WPF | Aktiv |
 
 ---
 
@@ -21,13 +22,13 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
 
 ### Bereits implementiert
 - **Hauptfenster & Navigation** (`MainWindow.xaml`)
-  - Menüleiste mit Projektdateien, zuletzt geöffneten Projekten, Drucken, PDF-Export sowie Import und Export des EEPROM-Abbilds (`Datei`), Undo/Redo, Ausschneiden/Kopieren/Einfügen, Namen der Ein-/Ausgänge und neuen Zeichnungen (`Bearbeiten`), Zoom, Raster und Gatter-Leiste (`Ansicht`), Schaltplanprüfung und Einstellungen (`Werkzeuge`) sowie Bedienungshilfe und Versionsangaben (`Hilfe`). Die Einträge für Controller und Debugfunktion sind bis zu ihrer Umsetzung ausgegraut.
+  - Menüleiste mit Projektdateien, zuletzt geöffneten Projekten, Drucken, PDF-Export sowie Import und Export des EEPROM-Abbilds (`Datei`), Undo/Redo, Ausschneiden/Kopieren/Einfügen, Namen der Ein-/Ausgänge und neuen Zeichnungen (`Bearbeiten`), Zoom, Raster und Gatter-Leiste (`Ansicht`), Schaltplanprüfung, Lesen des Controllers und Einstellungen (`Werkzeuge`) sowie Bedienungshilfe und Versionsangaben (`Hilfe`). Die Einträge für das Übertragen und die Debugfunktion sind bis zu ihrer Umsetzung ausgegraut.
   - Linke Werkzeugleiste mit Modus-Umschaltung (`Select`, `AddGate`, `Connect`, `Remove`) inkl. Tooltips, `Esc`-Abbruch und Statusleiste mit Live-Diagnose & Zählern der aktuellen Zeichnung.
   - Gatter-Leiste neben der Werkzeugleiste: alle Gattertypen mit Symbol und Namen in aufklappbaren Gruppen. Klick oder `Enter` startet das Platzieren, Ziehen auf die Zeichenfläche setzt genau ein Gatter. Die Gruppe `Beschriftung` enthält Texte und Rahmen. Der Button `Gatter hinzufügen` nimmt den zuletzt benutzten Typ; `Esc` oder Rechtsklick beendet das Platzieren. Breite, Sichtbarkeit (`Ansicht` > `Gatter-Leiste`) und aufgeklappte Gruppen bleiben gespeichert.
   - Mehrere Zeichnungen über Tabs (`+`-Tab für neue Zeichnungen), jede mit praktisch unbegrenzter Zeichenfläche.
   - Zoom mit dem Mausrad (10–800 %), Verschieben mit gedrückter mittlerer Maustaste, `Alles anzeigen` (`Pos1`) und `Zoom 100 %` (`Strg+0`).
   - Einstellbares Fangraster von 0,025 bis 10 mm (`Ansicht` > `Raster`, Standard 2,5 mm), als Punkte oder Linien im Hintergrund sichtbar. Beim Herauszoomen wird nur noch jede n-te Linie gezeigt.
-  - Einstellungsdialog (`Werkzeuge` > `Einstellungen...`) mit getrennten Bereichen für das Programm (Design hell, dunkel oder wie Windows, Darstellung des Rasters, Gatterfarben, automatische Sicherung, Vorgaben für neue Projekte; gespeichert pro Benutzer unter `%APPDATA%\SmaHo-C IDE\settings.json`) und das aktuelle Projekt.
+  - Einstellungsdialog (`Werkzeuge` > `Einstellungen...`) mit getrennten Bereichen für das Programm (Design hell, dunkel oder wie Windows, Darstellung des Rasters, Gatterfarben, automatische Sicherung, Adresse der Steuerung, Vorgaben für neue Projekte; gespeichert pro Benutzer unter `%APPDATA%\SmaHo-C IDE\settings.json`) und das aktuelle Projekt.
 - **Projektdateien & Undo/Redo**
   - Neu, Öffnen, Speichern und Speichern unter (`.smaho`, JSON) mit Rückfrage bei ungespeicherten Änderungen.
   - Ein Sternchen am Projektnamen in der Titelleiste und an den Reitern geänderter Zeichnungen zeigt ungespeicherte Änderungen. Rückgängig bis zum gespeicherten Stand entfernt es wieder; ohne Änderungen ist `Projekt speichern` im Menü ausgegraut.
@@ -51,6 +52,10 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
   - Öffnet ein Abbild (`.bin`) als neues, noch nicht gespeichertes Projekt. Speichern fragt nach einem Projektnamen, die Abbild-Datei bleibt unverändert.
   - Die Zeichnungen werden automatisch angeordnet: Signalfluss von links nach rechts, Zusammenhängendes auf einer Zeichnung, kleine Schaltungen gemeinsam auf einem Blatt A3 quer, Rückkopplungen laufen unter den Gattern zurück.
   - Nicht im Abbild enthalten sind die ursprüngliche Anordnung, Texte, Rahmen, Signal-Flaggen sowie unbenutzte Ein-/Ausgänge und Modus-Schalter. Fehlerhafte Abbilder werden mit einer Erklärung abgelehnt.
+- **Controller auslesen** (`Werkzeuge` > `Schaltplan von Controller lesen`)
+  - Liest über das Netzwerkmodul das vollständige EEPROM (512 Seiten mit Prüfsumme). Adresse und Port (Vorgabe 8234) stehen in den Programmeinstellungen. Gesendet werden nur Lesebefehle; verbunden wird nur auf diesen Menüpunkt hin.
+  - Während des Lesens bleibt der Schaltplan bedienbar. Eine Leiste am unteren Rand zeigt den Fortschritt und bietet danach an, das Abbild als Sicherung (`.bin`) zu speichern oder wie beim Import als neues Projekt zu öffnen.
+  - Nötig ist Firmware ab 2.2. Andere Programme wie ioBroker müssen vorher getrennt werden.
 - **Gatter-Verwaltung & Platzierung**
   - ID-Pool-Verwaltung je Gatterkategorie (`IdManager`) inkl. ID-Freigabe beim Löschen.
   - Alle Gattertypen der Firmware sind platzierbar, mit Ein-/Ausgangs-Ankern und ID-Anzeige:
@@ -86,7 +91,7 @@ Schaltplaneditor und Entwicklungsumgebung für eine selbst entwickelte Smart-Hom
   - Rückkopplungs-/Zyklus-Erkennung im gerichteten Gatter-Graphen per BFS mit Warnhinweis. Schleifen über Flipflops, Zeitfunktionen und Modus-Schalter sind unkritisch und werden nicht gemeldet.
 
 ### Noch unvollständig / offene Baustellen
-1. **Controller-Anbindung**: Übertragen zum und Lesen vom Controller stehen noch aus.
+1. **Controller-Anbindung**: Das Übertragen zum Controller steht noch aus.
 2. **Leitungsführung**: Leitungen weichen Gattern nicht aus.
 
 ---
@@ -106,10 +111,8 @@ dotnet test "SmaHo-C IDE.sln"
 
 - **Controller-Kompilierung & Upload**:
   - Übersetzen des Schaltplans in das EEPROM-Abbild des Mikrocontrollers, anschließend Übertragung in 128-Byte-Seiten mit CRC-8. Format und Protokoll sind im Firmware-Repository `SmahoC-Firmware` unter `docs/` beschrieben (Firmware ab 2.2; für ältere Versionen ist das Abbild nicht verwendbar).
-  - Der Compiler entsteht in `SmaHo-C.Core` in mehreren Schritten. Erledigt sind die Auslagerung der Modelle samt Pin-Tabelle, Prüfung des Schaltplans, Netzliste, EEPROM-Abbild samt Namen aller Ein-/Ausgänge, die Einbindung in die Oberfläche und die Anpassung an Firmware 2.2. Offen ist die Übertragung zum Controller, sie ist bis zu einem Testaufbau zurückgestellt.
+  - Der Compiler entsteht in `SmaHo-C.Core` in mehreren Schritten. Erledigt sind die Auslagerung der Modelle samt Pin-Tabelle, Prüfung des Schaltplans, Netzliste, EEPROM-Abbild samt Namen aller Ein-/Ausgänge, die Einbindung in die Oberfläche und die Anpassung an Firmware 2.2. Offen ist die Übertragung zum Controller.
   - **Hinweis zu Rückkopplungen**: Der Mikrocontroller arbeitet ereignisgesteuert und reicht nur Signaländerungen weiter. Eine schwingende Rückkopplung ohne Speicherglied (z. B. ein `NOT`-Gatter auf den eigenen Eingang) erzeugt endlos Ereignisse und blockiert die Logik dauerhaft. Der Editor warnt davor; der Compiler lehnt solche Schleifen ab.
-- **Rücklesen & Auto-Layout**:
-  - Auslesen der aktiven Logik vom Controller. Dekodieren und automatische Anordnung sind über den Import einer Abbild-Datei bereits nutzbar; offen ist das Lesen über die Verbindung zum Controller.
 
 ---
 

@@ -48,6 +48,9 @@ namespace SmaHo_C_IDE.ViewModels.Settings
         private bool _isBackupEnabled = settings.Backup.IsEnabled;
         private int _backupIntervalMinutes = settings.Backup.IntervalMinutes;
 
+        private string _controllerAddress = settings.Controller.Address;
+        private string _controllerPort = settings.Controller.Port.ToString();
+
         public static IReadOnlyList<ThemeOption> Themes { get; } =
         [
             new(AppTheme.Light, "Hell"),
@@ -83,6 +86,51 @@ namespace SmaHo_C_IDE.ViewModels.Settings
         {
             get => _backupIntervalMinutes;
             set => SetField(ref _backupIntervalMinutes, value);
+        }
+
+        public string ControllerAddress
+        {
+            get => _controllerAddress;
+            set
+            {
+                if (SetField(ref _controllerAddress, value))
+                    OnControllerChanged();
+            }
+        }
+
+        /// <summary>Als Text, damit sich auch eine unfertige Eingabe anzeigen lässt.</summary>
+        public string ControllerPort
+        {
+            get => _controllerPort;
+            set
+            {
+                if (SetField(ref _controllerPort, value))
+                    OnControllerChanged();
+            }
+        }
+
+        /// <summary>Fehler in Adresse oder Port; leer = in Ordnung.</summary>
+        public string ControllerErrorText
+        {
+            get
+            {
+                if (!ControllerSettings.IsValidAddress(ControllerAddress.Trim()))
+                    return "Bitte nur eine IP-Adresse oder einen Namen eintragen, den Port getrennt.";
+
+                return TryGetPort(out _) ? string.Empty : $"Der Port muss eine Zahl von {ControllerSettings.MinPort} bis {ControllerSettings.MaxPort} sein.";
+            }
+        }
+
+        /// <summary>Lassen sich die Eingaben übernehmen?</summary>
+        public bool IsValid => ControllerErrorText.Length == 0;
+
+        private bool TryGetPort(out int port) =>
+            int.TryParse(ControllerPort, out port) && port is >= ControllerSettings.MinPort and <= ControllerSettings.MaxPort;
+
+        private void OnControllerChanged()
+        {
+            OnPropertyChanged(nameof(ControllerErrorText));
+            OnPropertyChanged(nameof(IsValid));
         }
 
         public GateColorChoice StandardGateColor { get; } =
@@ -126,6 +174,9 @@ namespace SmaHo_C_IDE.ViewModels.Settings
                 VirtualIo = VirtualIoGateColor.Color
             },
             Backup = new BackupSettings { IsEnabled = IsBackupEnabled, IntervalMinutes = BackupIntervalMinutes },
+            Controller = IsValid && TryGetPort(out int port)
+                ? new ControllerSettings { Address = ControllerAddress.Trim(), Port = port }
+                : settings.Controller,
             NewProject = NewProject.ToSettings()
         };
     }

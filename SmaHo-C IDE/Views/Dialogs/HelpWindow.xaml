@@ -200,6 +200,11 @@
             <Paragraph>Datei &gt; Importieren (EEPROM-Abbild)... öffnet eine Binärdatei (.bin) als neues Projekt und ordnet die Schaltung automatisch an: Eingänge links, Ausgänge rechts, kleine Schaltungen gemeinsam auf einer Zeichnung. Das Projekt ist danach noch nicht gespeichert; Speichern fragt nach einem Namen und lässt die Abbild-Datei unverändert.</Paragraph>
             <Paragraph>Ein Abbild enthält nur die Logik, die Zeiten und die Namen der Ein-/Ausgänge. Die ursprüngliche Anordnung, Texte, Rahmen, Signal-Flaggen sowie unbenutzte Ein-/Ausgänge und Modus-Schalter lassen sich daraus nicht wiederherstellen. Ist das Abbild fehlerhaft, bleibt das aktuelle Projekt offen und eine Meldung nennt die Gründe.</Paragraph>
 
+            <Paragraph Style="{StaticResource Heading}">Steuerung auslesen</Paragraph>
+            <Paragraph>Werkzeuge &gt; Schaltplan von Controller lesen holt den vollständigen Speicherinhalt (EEPROM) über das Netzwerk. Adresse und Port der Steuerung stehen unter Werkzeuge &gt; Einstellungen... im Bereich Steuerung. Gesendet werden nur Lesebefehle, an der Steuerung ändert sich nichts. Nötig ist Firmware ab Version 2.2.</Paragraph>
+            <Paragraph>Die Leiste am unteren Rand zeigt den Fortschritt, der Schaltplan bleibt dabei bedienbar. Danach lässt sich dort das Abbild als Sicherung speichern (.bin) oder wie beim Importieren als neues Projekt öffnen. Schließen verwirft das gelesene Abbild.</Paragraph>
+            <Paragraph>Antwortet die Steuerung nicht, ist oft noch ein anderes Programm mit ihr verbunden, z. B. ioBroker. Wurde die Firmware gerade erst aktualisiert, kann im EEPROM noch der Inhalt einer alten Version stehen, der sich nicht öffnen, aber speichern lässt.</Paragraph>
+
             <Paragraph Style="{StaticResource Heading}">Zuletzt geöffnete Projekte</Paragraph>
             <Paragraph>Datei &gt; Zuletzt geöffnet zeigt die letzten 10 geöffneten oder neu gespeicherten Projekte, das neueste oben. Der Tooltip nennt den vollständigen Pfad. Automatische Sicherungen stehen nicht in der Liste.</Paragraph>
             <Paragraph>Wird eine Datei nicht gefunden, z. B. weil ein Netzlaufwerk nicht verbunden ist, bleibt das aktuelle Projekt offen und der Eintrag lässt sich entfernen. „Liste leeren“ entfernt alle Einträge, die Projektdateien bleiben erhalten.</Paragraph>

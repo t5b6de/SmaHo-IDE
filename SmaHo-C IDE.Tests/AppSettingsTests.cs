@@ -24,6 +24,7 @@ namespace SmaHo_C_IDE.Tests
             Theme = AppTheme.System,
             GridDisplay = new GridDisplaySettings { IsVisible = false, Style = GridDisplayStyle.Lines },
             GateColors = new GateColorSettings { Standard = GateColor.Pink, VirtualIo = GateColor.Gray },
+            Controller = new ControllerSettings { Address = "steuerung.test", Port = 1234 },
             NewProject = new ProjectSettings { GridStepMillimeters = 5 }
         };
 
@@ -80,6 +81,7 @@ namespace SmaHo_C_IDE.Tests
         [DataRow("{ \"gridDisplay\": ")]
         [DataRow("{ \"gridDisplay\": null }")]
         [DataRow("{ \"newProject\": null }")]
+        [DataRow("{ \"controller\": null }")]
         [DataRow("{ \"gateColors\": null }")]
         [DataRow("{ \"gateColors\": { \"delay\": \"Kariert\" } }")]
         [DataRow("{ \"gridDisplay\": { \"style\": \"Kreise\" } }")]
@@ -108,6 +110,55 @@ namespace SmaHo_C_IDE.Tests
             Assert.IsTrue(isDamaged);
             Assert.AreEqual(GridDisplayStyle.Lines, settings.GridDisplay.Style);
             Assert.AreEqual(new ProjectSettings(), settings.NewProject);
+        }
+
+        [TestMethod]
+        [DataRow("\"port\": 0")]
+        [DataRow("\"port\": 65536")]
+        [DataRow("\"address\": null")]
+        [DataRow("\"address\": \"192.0.2.1:8234\"")]
+        public void Ungueltige_Steuerung_verwirft_nur_diese_Angaben(string content)
+        {
+            WriteFile($$"""{ "gridDisplay": { "style": "Lines" }, "controller": { {{content}} } }""");
+
+            var settings = Store.Load(out bool isDamaged);
+
+            Assert.IsTrue(isDamaged);
+            Assert.AreEqual(GridDisplayStyle.Lines, settings.GridDisplay.Style);
+            Assert.AreEqual(new ControllerSettings { Address = "", Port = 8234 }, settings.Controller);
+        }
+
+        [TestMethod]
+        [DataRow("192.0.2.1", "8234", "192.0.2.1", 8234)]
+        [DataRow("  steuerung.test ", "1", "steuerung.test", 1)]
+        [DataRow("::1", "65535", "::1", 65535)]
+        [DataRow("", "8234", "", 8234)]
+        [DataRow("192.0.2.1:8234", "8234", null, 0)]
+        [DataRow("meine Steuerung", "8234", null, 0)]
+        [DataRow("192.0.2.1", "", null, 0)]
+        [DataRow("192.0.2.1", "0", null, 0)]
+        [DataRow("192.0.2.1", "65536", null, 0)]
+        [DataRow("192.0.2.1", "abc", null, 0)]
+        public void Adresse_und_Port_werden_im_Dialog_geprueft(string address, string port, string? savedAddress, int savedPort)
+        {
+            var viewModel = new SettingsDialogViewModel(Custom, new ProjectSettings());
+            var dialog = new SettingsDialog(viewModel);
+            var content = (FrameworkElement)dialog.Content;
+            content.Measure(new Size(440, 900));
+            content.Arrange(new Rect(0, 0, 440, 900));
+            content.UpdateLayout();
+            Assert.AreEqual("steuerung.test", dialog.AppView.ControllerAddressBox.Text);
+            Assert.AreEqual("1234", dialog.AppView.ControllerPortBox.Text);
+
+            dialog.AppView.ControllerAddressBox.Text = address;
+            dialog.AppView.ControllerPortBox.Text = port;
+
+            bool isValid = savedAddress != null;
+            Assert.AreEqual(isValid, dialog.OkButton.IsEnabled);
+            Assert.AreEqual(isValid ? Visibility.Collapsed : Visibility.Visible, dialog.AppView.ControllerErrorLabel.Visibility);
+            Assert.AreEqual(
+                isValid ? new ControllerSettings { Address = savedAddress!, Port = savedPort } : Custom.Controller,
+                viewModel.App.ToSettings().Controller);
         }
 
         [TestMethod]

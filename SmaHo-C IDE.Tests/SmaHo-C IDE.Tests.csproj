@@ -17,6 +17,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Nachgebildete Steuerung, gemeinsam mit den Tests des Protokolls -->
+    <Compile Include="..\SmaHo-C.Protocol.Tests\FakeController.cs" Link="FakeController.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\SmaHo-C IDE\SmaHo-C IDE.csproj" />
   </ItemGroup>
 

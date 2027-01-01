@@ -1,0 +1,47 @@
+<UserControl x:Class="SmaHo_C_IDE.Views.Controls.ControllerReadPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:coloring="clr-namespace:SmaHo_C_IDE.Views.Coloring"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:viewModels="clr-namespace:SmaHo_C_IDE.ViewModels"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=viewModels:ControllerReadViewModel}">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    </UserControl.Resources>
+
+    <Border Background="{DynamicResource {x:Static coloring:SchemeColors.HeaderBackground}}"
+            BorderBrush="{DynamicResource {x:Static coloring:SchemeColors.PanelBorder}}" BorderThickness="0,1,0,0" Padding="8,6">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <StackPanel Orientation="Horizontal" Visibility="{Binding IsReading, Converter={StaticResource BoolToVisibility}}">
+                    <ProgressBar x:Name="ReadProgress" Width="200" Height="14" VerticalAlignment="Center" Margin="12,0,0,0"
+                                 Maximum="{Binding PageCount, Mode=OneTime}" Value="{Binding PagesRead, Mode=OneWay}"
+                                 AutomationProperties.Name="Fortschritt beim Lesen der Steuerung" />
+                    <Button x:Name="CancelButton" Content="Abbrechen" Padding="10,2" Margin="8,0,0,0" VerticalAlignment="Center" Click="CancelButton_Click" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Visibility="{Binding HasImage, Converter={StaticResource BoolToVisibility}}">
+                    <Button x:Name="SaveButton" Content="Abbild speichern..." Padding="10,2" Margin="8,0,0,0" VerticalAlignment="Center" Click="SaveButton_Click"
+                            ToolTip="Den vollständigen Inhalt des EEPROM als Sicherung in eine Datei (.bin) schreiben" />
+                    <Button x:Name="OpenButton" Content="Als Schaltplan öffnen" Padding="10,2" Margin="8,0,0,0" VerticalAlignment="Center" Click="OpenButton_Click"
+                            ToolTip="Aus dem Abbild ein neues Projekt mit automatisch angeordneten Zeichnungen erstellen" />
+                </StackPanel>
+                <Button x:Name="CloseButton" Content="Schließen" Padding="10,2" Margin="8,0,0,0" VerticalAlignment="Center" Click="CloseButton_Click"
+                        Visibility="{Binding CanStart, Converter={StaticResource BoolToVisibility}}" />
+            </StackPanel>
+            <TextBlock x:Name="MessageLabel" Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Foreground" Value="{DynamicResource {x:Static coloring:SchemeColors.BarText}}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsError}" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource {x:Static coloring:SchemeColors.ErrorText}}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </DockPanel>
+    </Border>
+</UserControl>

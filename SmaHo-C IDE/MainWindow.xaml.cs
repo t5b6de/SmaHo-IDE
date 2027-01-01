@@ -62,6 +62,9 @@ namespace SmaHo_C_IDE
         private bool _isLocked;
         private bool _isClosingWhileLocked;
 
+        /// <summary>Lesen der Steuerung; verbindet sich nur über den Menüpunkt.</summary>
+        internal ControllerReadViewModel ControllerRead { get; } = new();
+
         /// <summary>Automatische Sicherung; null = ausgeschaltet, z. B. in Tests.</summary>
         internal AutoBackup? Backups { get; }
 
@@ -131,6 +134,7 @@ namespace SmaHo_C_IDE
             ThemeSwitcher? theme = null)
         {
             InitializeComponent();
+            ControllerPanel.DataContext = ControllerRead;
             _settingsStore = settingsStore;
             _printOutput = printOutput;
             _recentProjects = recentProjects;
@@ -311,7 +315,10 @@ namespace SmaHo_C_IDE
 
             // Erst jetzt ist Ungespeichertes gespeichert oder bewusst verworfen
             if (!e.Cancel)
+            {
+                ControllerRead.Cancel();
                 Backups?.Close();
+            }
         }
 
         /// <summary>
@@ -469,15 +476,64 @@ namespace SmaHo_C_IDE
             if (ChooseImageToSave(_Editor.ProjectName + EepromFile.FileExtension, Path.GetDirectoryName(project)) is not string path)
                 return;
 
-            bool isSaved = TryFileAction("Das EEPROM-Abbild konnte nicht gespeichert werden.", () =>
+            if (SaveImage(path, image))
+                _Editor.ShowInfo($"EEPROM-Abbild \"{Path.GetFileName(path)}\" exportiert.");
+        }
+
+        private bool SaveImage(string path, byte[] image) =>
+            TryFileAction("Das EEPROM-Abbild konnte nicht gespeichert werden.", () =>
             {
                 if (BackupFiles.IsBackup(path) || Path.GetExtension(path).Equals(ProjectSerializer.FileExtension, StringComparison.OrdinalIgnoreCase))
                     throw new IOException("Diese Dateiendung ist Projekten und ihren Sicherungen vorbehalten.");
 
                 EepromFile.Save(path, image);
             });
-            if (isSaved)
-                _Editor.ShowInfo($"EEPROM-Abbild \"{Path.GetFileName(path)}\" exportiert.");
+
+        private async void ReadController_Click(object sender, RoutedEventArgs e) => await ReadControllerAsync();
+
+        /// <summary>
+        /// Liest das EEPROM der Steuerung. Währenddessen lässt sich weiterarbeiten; was mit dem Abbild geschieht, entscheidet
+        /// der Benutzer danach in der Leiste.
+        /// </summary>
+        internal async Task ReadControllerAsync()
+        {
+            if (_isLocked || ControllerRead.IsReading)
+                return;
+
+            if (_Editor.AppSettings.Controller.Address.Length == 0)
+            {
+                if (Confirm("Es ist noch keine Adresse der Steuerung eingetragen (Werkzeuge > Einstellungen..., Bereich \"Steuerung\").\n\nEinstellungen jetzt öffnen?"))
+                    EditSettings();
+                if (_Editor.AppSettings.Controller.Address.Length == 0)
+                    return;
+            }
+
+            await ControllerRead.ReadAsync(_Editor.AppSettings.Controller);
+        }
+
+        private void ControllerPanel_SaveRequested()
+        {
+            if (ControllerRead.Image is { } image
+                && ChooseImageToSave(ControllerRead.ImageName + EepromFile.FileExtension, null) is string path
+                && SaveImage(path, image))
+                _Editor.ShowInfo($"EEPROM der Steuerung als \"{Path.GetFileName(path)}\" gespeichert.");
+        }
+
+        private async void ControllerPanel_OpenRequested() => await OpenControllerImageAsync();
+
+        /// <summary>Öffnet das gelesene Abbild wie eine importierte Datei. Die Leiste bleibt, damit es sich noch speichern lässt.</summary>
+        internal async Task OpenControllerImageAsync()
+        {
+            if (_isLocked || ControllerRead.Image is not { } image || !ConfirmDiscardChanges())
+                return;
+
+            const string oldContent = "Nach dem Flashen kann noch der Inhalt einer Firmware vor Version " + EepromLayout.MinFirmwareVersion + " im EEPROM stehen";
+            await OpenImageAsync(
+                () => image,
+                ControllerRead.ImageName,
+                ControllerRead.ImageName,
+                $"{oldContent}, der anders aufgebaut ist. Das Abbild lässt sich trotzdem als Sicherung speichern.",
+                $"Bitte die Schaltung genau prüfen: {oldContent}.\n\n");
         }
 
         private async void Print(PrintTarget target) => await PrintAsync(target);
@@ -599,8 +655,21 @@ namespace SmaHo_C_IDE
             if (_isLocked || !ConfirmDiscardChanges() || ChooseImageToOpen() is not string path)
                 return;
 
+            await OpenImageAsync(
+                () => EepromFile.Load(path),
+                Path.GetFileName(path),
+                Path.GetFileNameWithoutExtension(path),
+                $"Lesbar sind nur Abbilder für Firmware ab Version {EepromLayout.MinFirmwareVersion}.",
+                warningHint: string.Empty);
+        }
+
+        /// <param name="load">Liefert das Abbild, läuft im Hintergrund.</param>
+        /// <param name="name">Bezeichnung des Abbilds in Meldungen.</param>
+        /// <param name="errorHint">Erklärung, wenn sich das Abbild nicht dekodieren lässt.</param>
+        /// <param name="warningHint">Zusatz, wenn Teile des Abbilds weggelassen wurden.</param>
+        private async Task OpenImageAsync(Func<byte[]> load, string name, string projectName, string errorHint, string warningHint)
+        {
             const string errorText = "Das EEPROM-Abbild konnte nicht importiert werden. Das aktuelle Projekt bleibt unverändert.";
-            string name = Path.GetFileName(path);
             EepromDecodeResult? decoded = null;
             ProjectDocument? project = null;
             bool isOpened = false;
@@ -610,7 +679,7 @@ namespace SmaHo_C_IDE
                 {
                     await Task.Run(() =>
                     {
-                        decoded = EepromDecoder.Decode(EepromFile.Load(path));
+                        decoded = EepromDecoder.Decode(load());
                         if (decoded is { Project: not null, Netlist: not null })
                             project = AutoLayout.Arrange(decoded.Project, decoded.Netlist);
                     });
@@ -627,7 +696,7 @@ namespace SmaHo_C_IDE
                         if (_isClosingWhileLocked)
                             return;
 
-                        _Editor.OpenImported(project, Path.GetFileNameWithoutExtension(path));
+                        _Editor.OpenImported(project, projectName);
                         isOpened = true;
                         Backups?.ProjectOpened(openedFrom: null);
                         await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
@@ -649,9 +718,7 @@ namespace SmaHo_C_IDE
 
             if (!isOpened)
             {
-                ShowError(
-                    $"{errorText}\n\n{DescribeMessages(decoded!, MessageSeverity.Error)}\n\n" +
-                    $"Lesbar sind nur Abbilder für Firmware ab Version {EepromLayout.MinFirmwareVersion}.");
+                ShowError($"{errorText}\n\n{DescribeMessages(decoded!, MessageSeverity.Error)}\n\n{errorHint}");
                 return;
             }
 
@@ -659,7 +726,7 @@ namespace SmaHo_C_IDE
             string warnings = DescribeMessages(decoded!, MessageSeverity.Warning);
             ShowNotice(
                 (project!.Pages.All(p => p.Gates.Count == 0) ? "Das EEPROM-Abbild enthält keine Schaltung.\n\n" : string.Empty) +
-                (warnings.Length > 0 ? $"Diese Teile des Abbilds wurden weggelassen:\n\n{warnings}\n\n" : string.Empty) +
+                (warnings.Length > 0 ? $"Diese Teile des Abbilds wurden weggelassen:\n\n{warnings}\n\n{warningHint}" : string.Empty) +
                 "Ein EEPROM-Abbild enthält nur die Logik, die Zeiten und die Namen der Ein-/Ausgänge. Die Zeichnungen wurden daraus " +
                 "automatisch neu angeordnet.\n\n" +
                 "Nicht enthalten sind die ursprüngliche Anordnung, Texte, Rahmen und Signal-Flaggen sowie unbenutzte Ein-/Ausgänge " +
@@ -815,7 +882,9 @@ namespace SmaHo_C_IDE
 
         private void CheckSchematic_Click(object sender, RoutedEventArgs e) => _Editor.CheckSchematic();
 
-        private void Settings_Click(object sender, RoutedEventArgs e)
+        private void Settings_Click(object sender, RoutedEventArgs e) => EditSettings();
+
+        private void EditSettings()
         {
             var dialog = new SettingsDialogViewModel(_Editor.AppSettings, _Editor.ProjectSettings);
             if (!ShowSettingsDialog(dialog))

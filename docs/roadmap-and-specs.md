@@ -24,7 +24,7 @@ Source of truth: firmware repo `../SmahoC-Firmware/docs/logikprozessor.md` (beha
   - Expected: start menu entry, optional desktop icon, entry in the installed apps with uninstall, update over an existing installation, German texts. Uninstalling keeps projects and asks before removing settings.
   - Opening `.smaho` files by double-click: the setup registers the file type with the icon inside the exe (`DefaultIcon` = `<path>\SmaHo-C IDE.exe,-32513`) and the command `"<path>\SmaHo-C IDE.exe" "%1"` (quotes are needed for paths with spaces). The IDE already opens a file passed on the command line.
   - Suggested tool: Inno Setup, which supports both kinds of installation in one file (check the current license terms). Open: include .NET in the setup (larger, no requirements) or install the runtime (if as a self-contained single file: check that the exe still has both icons, only the other kinds of publishing were tested); code signing, since Windows SmartScreen warns about unsigned setups.
-- Upload to the controller: step E in §3 (on hold). Larger topics such as a language setting: §5.
+- Upload to the controller: step E in §3. Larger topics such as a language setting: §5.
 
 ### Ideas, Not Decided
 - **Live view of the running logic (idea, still vague)**: the controller gets an operating mode in which it reports the states of all gates, and the IDE shows them in the schematic by coloring the wires. Needs an extension of the firmware and the connection to the controller (§3 step E).
@@ -79,30 +79,31 @@ The format is no longer pending. Sources of truth in the firmware repo (firmware
 - **Compiler input**: `ProjectDocument`, not `SchematicEditor`, `NetGraphManager` or `GateConnectionModel`. This keeps the compiler free of WPF and testable directly with `.smaho` files. `GateConnectionModel` would first need an unambiguous gate reference and pin index (see AGENTS.md §5).
 
 ### Compiler Work Steps
-Steps A to D2 are done: `SmaHo-C.Core`, netlist and validation, EEPROM image, schematic check in the IDE (`F7`), adaptation to firmware 2.2. See [compiler.md](compiler.md). The image was checked byte by byte against the worked example in the firmware docs (§7), not yet on a real controller.
+Steps A to D2 are done: `SmaHo-C.Core`, netlist and validation, EEPROM image, schematic check in the IDE (`F7`), adaptation to firmware 2.2. See [compiler.md](compiler.md). The image was checked byte by byte against the worked example in the firmware docs (§7), not yet on a real controller. Of step E, reading is done (see [debugger-protocol.md](debugger-protocol.md)) and tested by the user on the real controller (2027-01-01).
 
-- [ ] **E – `SmaHo-C.Protocol` and upload** (**on hold**, decided 2026-12-25): pipeline step 5. Needs a test controller with firmware >= 2.2. The only spare hardware (main board with LAN-UART extension) is unassembled, runs older firmware and is kept as a replacement in case of failure. Continue with work that needs no controller.
-  - When resumed: read and back up the existing EEPROM to a file before the first write, and refuse to write to firmware < 2.2.
+- [ ] **E – upload**: pipeline step 5, based on `SmaHo-C.Protocol`.
+  - **Hardware** since 2027-01-01: network module (UART-TCP), main board and two extension boards, flashed with the current firmware (sources: SW 2.3, same EEPROM layout as 2.2). Slave board and smart meter interface are not connected. Only the user connects to it. Its EEPROM still holds the content of the old firmware.
+  - Before the first write: back up the existing EEPROM to a file, and refuse to write to firmware < 2.2.
   - Protocol change in 2.2: `VIO_STATE_RES` carries 32 bytes (16 inputs, 16 outputs) instead of 16; derive the block size from the length.
 
-### Splitting the Solution into Libraries (`Core` done, `Protocol` open)
+### Splitting the Solution into Libraries (Done)
 Split only where code has a second user or must stay free of WPF:
 
 | Project | Target | Content | When |
 |---|---|---|---|
 | `SmaHo-C.Core` | `net10.0` | `Models/` (incl. `ProjectDocument`, `ProjectSerializer`), `Compiler/` (netlist, validation, EEPROM image, decoder), `Layout/` | Done |
-| `SmaHo-C.Protocol` | `net10.0` | Packets, commands, CRC, TCP; extracted from `SmaHo-C Debugger` | When the IDE gets the upload |
+| `SmaHo-C.Protocol` | `net10.0` | Packets, commands, CRC, TCP connection; written anew, the Debugger was only a reference | Done |
 | `SmaHo-C IDE` | WPF | References `Core` and `Protocol` | – |
 
-- Tests that need only `Core` go into `SmaHo-C.Core.Tests`, everything that needs the editor or controls into `SmaHo-C IDE.Tests`. The namespaces were kept when moving `Models/` (`SmaHo_C_IDE.Models...`); new code in `Core` follows them.
+- Tests that need only `Core` go into `SmaHo-C.Core.Tests`, those of the connection into `SmaHo-C.Protocol.Tests` (real sockets and waiting times), everything that needs the editor or controls into `SmaHo-C IDE.Tests`. The namespaces were kept when moving `Models/` (`SmaHo_C_IDE.Models...`); new code in `Core` follows them.
 - Router, `NetNode`/`NetSegment`, `EditorPage`, `NetGraphManager`, view models and views stay in the IDE: they use WPF types and have no second user. No separate projects for view models, views or services.
 - `Core` targets `net10.0` and must not reference WPF or the IDE.
 
-## 4. Reverse Flow: MCU Download -> Auto-Layout Schematic (Done for Image Files)
-- **Open: the controller as source** (on hold like the upload, §3 step E). Everything after reading the bytes is done and shared with `Datei > Importieren (EEPROM-Abbild)...`: decoding, layout and opening as a new project, see [compiler.md](compiler.md).
-- **Tested by the user (2026-12-30)**: import of images exported from own schematics. Not tested: an image read from a real controller, there is none with firmware >= 2.2 yet.
+## 4. Reverse Flow: MCU Download -> Auto-Layout Schematic (Done)
+- Sources are an image file and the controller itself ([debugger-protocol.md](debugger-protocol.md), "Reading the Controller"); decoding, layout and opening are shared, see [compiler.md](compiler.md).
+- **Tested by the user (2026-12-30)**: import of images exported from own schematics. Reading the real controller works (2027-01-01). Not tested: opening an image read from it, because its content is still that of the old firmware; repeat after the first upload.
 - **Kept**: logic, gate IDs, times, names of the ports. **Lost**: positions, drawings, signal flags, texts and frames; also unused inputs, outputs and MDS, because nothing in the image shows that they were placed.
-- Read EEPROM pages from controller via `READ_EE` (`0x0A`) / `DATA_EE` (`0xAA`): pages 0–44 for the logic, 320–511 for the names (320–351 virtual inputs, 352–383 virtual outputs, 384–447 inputs, 448–511 outputs). Works outside programming mode.
+- Used pages: 0–44 for the logic, 320–511 for the names (320–351 virtual inputs, 352–383 virtual outputs, 384–447 inputs, 448–511 outputs). The IDE reads all 512, because the image is also the backup.
 - **Distribution over pages (decided 2026-12-30)**: by circuits, i.e. everything that is electrically connected stays together on one page. Small circuits (e.g. input -> T flip-flop -> output) share a page, placed below each other in the order of their lowest input, until it is full; only a large circuit gets a page of its own. A circuit is never cut apart automatically, not even with signal flags. The user joins or rearranges pages afterwards with cut and paste, which keeps the ports. "Full" means one A3 landscape sheet at 1:1.
 - **Project inside the image (option, the user is still thinking about it; for now the image contains only the logic)**: the firmware docs suggest storing IDE data in the free EEPROM area `0x1674`–`0x9FFF` (about 35 KB), which the firmware ignores. With the compressed project file there, own dumps open exactly as drawn. Needs an identifier, a version and a checksum over the logic: if the logic was changed elsewhere, or the project does not fit, only the reconstruction is left. Main concern: higher controller limits would shrink the free area, so large projects may no longer fit. Do not reserve or write the area until this is decided.
 - Coordinates are only persisted once the user saves a `.smaho` (project) file.

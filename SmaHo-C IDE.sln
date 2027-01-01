@@ -15,6 +15,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SmaHo-C.Core.Tests", "SmaHo
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "V1-Konverter", "Tools\V1-Konverter\V1-Konverter.csproj", "{3E0B7A64-5C1D-4B8F-A2E9-71D4C86F9B25}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SmaHo-C.Protocol", "SmaHo-C.Protocol\SmaHo-C.Protocol.csproj", "{00BC586F-5E48-4965-A388-21B49DCDD216}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SmaHo-C.Protocol.Tests", "SmaHo-C.Protocol.Tests\SmaHo-C.Protocol.Tests.csproj", "{4481EDEF-D6F6-45D9-BE6E-39AEAA0D075B}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -45,6 +49,14 @@ Global
 		{3E0B7A64-5C1D-4B8F-A2E9-71D4C86F9B25}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{3E0B7A64-5C1D-4B8F-A2E9-71D4C86F9B25}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{3E0B7A64-5C1D-4B8F-A2E9-71D4C86F9B25}.Release|Any CPU.Build.0 = Release|Any CPU
+		{00BC586F-5E48-4965-A388-21B49DCDD216}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{00BC586F-5E48-4965-A388-21B49DCDD216}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{00BC586F-5E48-4965-A388-21B49DCDD216}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{00BC586F-5E48-4965-A388-21B49DCDD216}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4481EDEF-D6F6-45D9-BE6E-39AEAA0D075B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4481EDEF-D6F6-45D9-BE6E-39AEAA0D075B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4481EDEF-D6F6-45D9-BE6E-39AEAA0D075B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4481EDEF-D6F6-45D9-BE6E-39AEAA0D075B}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

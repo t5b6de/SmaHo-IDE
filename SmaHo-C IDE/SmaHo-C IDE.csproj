@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SmaHo-C.Core\SmaHo-C.Core.csproj" />
+    <ProjectReference Include="..\SmaHo-C.Protocol\SmaHo-C.Protocol.csproj" />
   </ItemGroup>
 
   <ItemGroup>

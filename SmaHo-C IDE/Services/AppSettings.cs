@@ -109,6 +109,22 @@ namespace SmaHo_C_IDE.Services
         internal bool IsValid => IntervalMinutes is >= MinIntervalMinutes and <= MaxIntervalMinutes;
     }
 
+    /// <summary>Netzwerkmodul der Steuerung. Verbunden wird nur auf einen Befehl des Benutzers, nie beim Programmstart.</summary>
+    public sealed record ControllerSettings
+    {
+        public const int MinPort = 1;
+        public const int MaxPort = 65535;
+
+        /// <summary>IP-Adresse oder Name; leer = noch nicht eingetragen.</summary>
+        public string Address { get; init; } = string.Empty;
+
+        public int Port { get; init; } = 8234;
+
+        internal bool IsValid => Address != null && IsValidAddress(Address) && Port is >= MinPort and <= MaxPort;
+
+        internal static bool IsValidAddress(string address) => address.Length == 0 || Uri.CheckHostName(address) != UriHostNameType.Unknown;
+    }
+
     /// <summary>
     /// Programmeinstellungen eines Benutzers, unabhängig von Projekten. Die Startwerte sind die Standardwerte;
     /// sie gelten auch für Angaben, die in einer älteren Einstellungsdatei noch fehlen.
@@ -127,6 +143,8 @@ namespace SmaHo_C_IDE.Services
         public PrintSettings Print { get; init; } = new();
 
         public BackupSettings Backup { get; init; } = new();
+
+        public ControllerSettings Controller { get; init; } = new();
 
         /// <summary>Vorgaben für neue Projekte.</summary>
         public ProjectSettings NewProject { get; init; } = new();

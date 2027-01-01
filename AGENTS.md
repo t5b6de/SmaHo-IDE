@@ -5,8 +5,8 @@
 ## 1. Project Goal
 WPF desktop schematic editor (`.NET 10`, `net10.0-windows`) for a custom Smart Home microcontroller programmed with logic gates (similar to Siemens LOGO!).
 
-- **Forward flow**: draw schematic -> compile to the controller's EEPROM image (done, checked with `F7`) -> upload over TCP (on hold until there is a test controller, roadmap §3).
-- **Reverse flow** (done for image files, from the controller on hold, roadmap §4): read the EEPROM -> reconstruct the schematic with auto-layout. Positions live only in project files.
+- **Forward flow**: draw schematic -> compile to the controller's EEPROM image (done, checked with `F7`) -> upload over TCP (open, roadmap §3).
+- **Reverse flow** (done, from image files and from the controller): read the EEPROM -> reconstruct the schematic with auto-layout. Positions live only in project files.
 - **MCU semantics**: event-driven, not cyclic: only signal *changes* travel from gate to gate through a queue (127 usable entries). Feedback through flip-flops, delays or MDS is fine. A purely combinational loop that keeps toggling (e.g. `NOT` onto itself) **blocks the logic permanently**. The editor only warns; the compiler rejects such loops.
 - What users can do: `README.md` (German). What is open: [docs/roadmap-and-specs.md](docs/roadmap-and-specs.md) §2 and §5.
 
@@ -14,13 +14,14 @@ WPF desktop schematic editor (`.NET 10`, `net10.0-windows`) for a custom Smart H
 | Path | Role |
 |---|---|
 | `SmaHo-C.Core/` | Library without WPF (`net10.0`): `Models/` incl. project file and pin table, `Compiler/`, `Layout/`. Must never reference WPF or the IDE |
+| `SmaHo-C.Protocol/` | Library without WPF (`net10.0`): packets, commands and the TCP connection to the controller. Knows neither `Core` nor the IDE |
 | `SmaHo-C IDE/` | Editor (WPF): `Application/` (logic of editor and pages), `ViewModels/`, `Views/`, `Services/`, `Helper/`, `Printing/` |
-| `SmaHo-C.Core.Tests/`, `SmaHo-C IDE.Tests/` | MSTest; tests that need only `Core` belong into the first |
-| `SmaHo-C Debugger/` | TCP raw-packet debugger, reference for the future upload. Not developed further |
+| `SmaHo-C.Core.Tests/`, `SmaHo-C.Protocol.Tests/`, `SmaHo-C IDE.Tests/` | MSTest; tests that need only `Core` or `Protocol` belong into the first two |
+| `SmaHo-C Debugger/` | TCP raw-packet debugger, only a reference. Not developed further |
 | `../SmahoC-Firmware/docs/` | Sibling repo (may be missing), **source of truth** for gate behaviour (`logikprozessor.md`), EEPROM (`eeprom-speicherlayout.md`) and packets (`uart-protokoll.md`). Target: firmware >= 2.2 |
 
 ## 3. Where to Find What
-Code paths are relative to `SmaHo-C IDE/`; `Models/`, `Compiler/` and `Layout/` lie in `SmaHo-C.Core/`. Test classes are in `SmaHo-C IDE.Tests/`, those marked (C) in `SmaHo-C.Core.Tests/`.
+Code paths are relative to `SmaHo-C IDE/`; `Models/`, `Compiler/` and `Layout/` lie in `SmaHo-C.Core/`. Test classes are in `SmaHo-C IDE.Tests/`, those marked (C) in `SmaHo-C.Core.Tests/`, (P) in `SmaHo-C.Protocol.Tests/`.
 
 | Task | Start in | Read | Tests |
 |---|---|---|---|
@@ -55,6 +56,7 @@ Code paths are relative to `SmaHo-C IDE/`; `Models/`, `Compiler/` and `Layout/` 
 | Reading an EEPROM image back | `Compiler/EepromDecoder.cs` | compiler.md, "Decoding an Image" | `EepromDecoderTests` (C) |
 | Automatic layout of a decoded image | `Layout/AutoLayout.cs`, `CircuitLayout.cs` | compiler.md, "Automatic Layout" | `AutoLayoutTests` (C), `AutoLayoutLoadTests` |
 | Export / import of the EEPROM image (`.bin`) | `MainWindow.ExportImage` / `ImportImageAsync`, `Compiler/EepromFile.cs` | compiler.md, "Exporting the Image" / "Importing an Image" | `ExportImageTests`, `ImportImageTests`, `EepromFileTests` (C) |
+| Connection to the controller, reading its EEPROM | `SmaHo-C.Protocol/ControllerConnection.cs` (from the repository root), `ViewModels/ControllerReadViewModel.cs` | debugger-protocol.md, "Library" / "Reading the Controller" | `ControllerConnectionTests` (P), `ControllerReadTests` |
 | Printing, PDF | `Printing/`, `ViewModels/PrintViewModel.cs` | printing.md | `PrintDialogTests`, `PrintSheetTests` |
 | One-time converter for firmware 1.20 dumps | `Tools/V1-Konverter/` (from the repository root) | Tools/V1-Konverter/LIESMICH.md | `V1ConverterTests` (C) |
 | Debugger, packets | `SmaHo-C Debugger/` | debugger-protocol.md | – |
@@ -70,6 +72,7 @@ Code paths are relative to `SmaHo-C IDE/`; `Models/`, `Compiler/` and `Layout/` 
 - **Routes**: pass `NetSegment.Splits` to every `OrthogonalRouter.Simplify` call on an existing route.
 - **Gate properties** are edited in the shared `GateSettingsDialog`, no separate dialogs or inline editing.
 - **Tests never touch the user's data**: user profile and printers are connected only in `App.OnStartup`, keep it that way. The clipboard is connected by default, so tests must replace `SchematicEditor.Clipboard` (`FakeClipboard`). Use `FakePrintOutput` and temporary folders.
+- **Never connect to the real controller**: only the user does, through the menu. Program start and tests open no connection by themselves; tests use `FakeController` on loopback. No real address, EEPROM image or port name from it in the repository.
 - **Tests never depend on the user's keyboard, mouse or focus** (`TestEnvironment`): Windows reports keys pressed in other programs too. Query modifier keys only through `KeyboardModifiers.Current`, set them in tests with `KeyboardState`. Before keys that a WPF control evaluates itself, call `KeyboardState.ReleaseAllForWpf`. In a window use fixed points, not `Mouse.GetPosition`. Windows shown by tests stay off-screen, not activated and without a taskbar button.
 - **Wording**: user-facing texts are German. A tab is called **"Zeichnung"** there (UI, messages, printout, README), never "Seite"; a printed sheet is a "Blatt". In code, comments and `docs/` it stays `Page` / "Seite" / "page".
 - **Help**: changed tools, mouse actions or shortcuts must be updated in `Views/Dialogs/HelpWindow.xaml`.
@@ -86,7 +89,7 @@ dotnet build "SmaHo-C IDE.sln" --artifacts-path <temporary folder>
 dotnet test "SmaHo-C IDE.Tests" --no-build --artifacts-path <same folder> --filter "FullyQualifiedName~SelectionTests"
 ```
 - Always build into a temporary folder: the IDE is often running and locks its normal output folder.
-- While working, run the test classes from §3; run both test projects completely before finishing. The IDE tests need no visible window. Tests that render images can fail in a locked or disconnected remote desktop session: repeat them before changing code.
+- While working, run the test classes from §3; run all three test projects completely before finishing. The IDE tests need no visible window. Tests that render images can fail in a locked or disconnected remote desktop session: repeat them before changing code.
 
 ## 7. Keeping These Docs Useful
 - `AGENTS.md` is loaded in every session: a new feature gets at most one row in §3 (and a rule in §4 if others can break it). No feature lists, no status reports, no change history.
@@ -102,6 +105,6 @@ dotnet test "SmaHo-C IDE.Tests" --no-build --artifacts-path <same folder> --filt
 | [project-and-settings.md](docs/project-and-settings.md) | Project file, undo, settings, recent projects, backups |
 | [compiler.md](docs/compiler.md) | Netlist, validation, EEPROM image, decoding, automatic layout, schematic check |
 | [printing.md](docs/printing.md) | Sheets, printer, PDF |
-| [debugger-protocol.md](docs/debugger-protocol.md) | Packets and commands of the controller |
+| [debugger-protocol.md](docs/debugger-protocol.md) | Packets and commands of the controller, connection, reading the EEPROM |
 | [how-to.md](docs/how-to.md) | Step-by-step lists for typical extensions |
 | [roadmap-and-specs.md](docs/roadmap-and-specs.md) | Open work, decisions, controller limits and EEPROM format, ideas |

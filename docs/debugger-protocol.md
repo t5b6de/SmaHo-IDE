@@ -1,6 +1,25 @@
-# `SmaHo-C Debugger` & MCU Wire Protocol
+# Connection to the Controller, `SmaHo-C Debugger` & MCU Wire Protocol
 
-Located in `SmaHo-C Debugger/`. Functional WPF TCP client (default `10.0.10.145:8234`) useful as the reference for future IDE <-> MCU communication. The authoritative protocol description is `../SmahoC-Firmware/docs/uart-protokoll.md` (firmware repo); it describes the UART side, the Debugger sends the same packets over TCP.
+Located in `SmaHo-C Debugger/`. Functional WPF TCP client (default `10.0.10.145:8234`) kept as a reference; the IDE uses `SmaHo-C.Protocol` instead. The authoritative protocol description is `../SmahoC-Firmware/docs/uart-protokoll.md` (firmware repo); it describes the UART side, the Debugger sends the same packets over TCP.
+
+## Library `SmaHo-C.Protocol` (`ControllerConnection.cs`, `PacketParser.cs`)
+- `ControllerConnection.ConnectAsync` -> `PingAsync`, `ReadInfoAsync`, `ReadPageAsync`, `ReadEepromAsync`. `HostCommand` contains **only reading commands** until the upload is built; a test checks the list.
+- **One open command** at a time (`ExecuteAsync`), 1 s timeout, 5 attempts (`ConnectionOptions`). Status packets do not say what they belong to, therefore:
+  - `ST G` counts only after the command's own data packet. An earlier one belongs to an older command or its data was lost.
+  - `DATA_EE` must carry the requested page and a correct CRC. Late or duplicate answers to other pages are skipped.
+  - Everything received before sending is dropped. After a failed attempt the next one waits until no answers arrive for 200 ms (at most 1 s), because a late `ST G` could otherwise answer a command that expects only a status.
+  - `ST R` and `ST F` are always events, never answers to the present commands. Events do not extend the timeout.
+- **Parser**: no escaping, so lost bytes can make a `0x5A` inside data look like a start. Impossible lengths, also per known command, are skipped; an unfinished packet is dropped after a pause of 300 ms. Unknown commands are accepted.
+- `ControllerException` carries a `ControllerError` (for code and tests) and a German message for the user.
+- **For the upload**: `ExecuteAsync` repeats commands, so use it only for those that have the same effect twice. `WRITE_EE` does (compare the echo), `ENTER_CFG` does not: in programming mode it is answered with `ST I`. `INFO_REQ` is also refused there, so read the version first.
+
+## Reading the Controller (`ControllerReadViewModel`, `Views/Controls/ControllerReadPanel`)
+- `Werkzeuge > Schaltplan von Controller lesen` -> `MainWindow.ReadControllerAsync`. Address and port are an application setting (`AppSettings.Controller`, no default address); without an address a prompt leads to the settings.
+- The editor stays **usable while reading**. Progress, result and errors are therefore shown in a panel above the status bar, not in message boxes that would appear in the middle of an edit. Only the user starts the next step there: save the image (`.bin`, all 64 KiB, the backup needed before an upload) or open it.
+- Opening shares `OpenImageAsync` with the import of a file ([compiler.md](compiler.md), "Importing an Image"); the prompt for unsaved changes comes at that point. The panel stays open afterwards so that the image can still be saved.
+- **All 512 pages** are read, not only the used ones, because the image is also the backup. There is no partial result.
+- **Version**: firmware < 2.2 is refused before reading. The version says nothing about the content: after flashing, the EEPROM may still hold the layout of an older firmware (seen on the real controller). The decoder usually refuses it; the messages name this cause. All `0xFF` is a valid empty configuration.
+- Closing the window cancels reading. Nothing connects at program start.
 
 ## Frame Format (`Packet.cs`, `MainWindow.xaml.cs`)
 ```

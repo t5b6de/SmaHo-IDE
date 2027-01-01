@@ -80,6 +80,30 @@
             </StackPanel>
         </GroupBox>
 
+        <GroupBox Header="Steuerung" Padding="8" Margin="0,8,0,0">
+            <StackPanel>
+                <DockPanel>
+                    <TextBox x:Name="ControllerPortBox" DockPanel.Dock="Right" Width="60" Text="{Binding ControllerPort, UpdateSourceTrigger=PropertyChanged}" />
+                    <Label DockPanel.Dock="Right" Content="P_ort:" Target="{Binding ElementName=ControllerPortBox}" Padding="0" VerticalAlignment="Center" Margin="12,0,8,0" />
+                    <Label Content="A_dresse:" Target="{Binding ElementName=ControllerAddressBox}" Width="100" Padding="0" VerticalAlignment="Center" />
+                    <TextBox x:Name="ControllerAddressBox" Text="{Binding ControllerAddress, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="IP-Adresse oder Name des Netzwerkmoduls der Steuerung" />
+                </DockPanel>
+                <TextBlock x:Name="ControllerErrorLabel" Text="{Binding ControllerErrorText}" TextWrapping="Wrap" Margin="0,6,0,0"
+                           Foreground="{DynamicResource {x:Static coloring:SchemeColors.ErrorText}}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <Trigger Property="Text" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </GroupBox>
+
         <GroupBox Header="Vorgaben für neue Projekte" Padding="8" Margin="0,8,0,0">
             <dialogs:ProjectSettingsView DataContext="{Binding NewProject}" />
         </GroupBox>
